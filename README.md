@@ -13,6 +13,8 @@ Panel de administración con **Wails v3 + Angular 22**; portal público con **Go
 - **Catálogo de documentos definido en código**: cédula frontal, cédula trasera, pasaporte, foto de perfil y acta de matrimonio (PDF opcional).
 - El **empleado los captura desde el portal** con cámara en vivo o subiendo un archivo, según lo permita el admin.
 - El **admin no sube archivos**: solo ve, descarga, abre los PDF con el visor del sistema y aprueba o rechaza cada documento con motivo.
+- **Versionado de documentos**: un reemplazo queda en espera y no invalida el documento vigente; al aprobarlo pasa a ser el vigente y el anterior queda en el historial. La ficha solo cuenta la última versión aprobada.
+- **Solicitud de actualización**: el admin puede pedir una nueva versión sin invalidar la vigente.
 - **Configuración antes de compartir**: qué datos puede editar el empleado, qué documentos ve y si puede elegir archivo o solo capturar en vivo.
 - Edad, antigüedad y estado de completitud calculados.
 - Credenciales del portal consultables y copiables por el administrador.
@@ -55,7 +57,7 @@ wails3 task build    # binario de producción
 5. **Compartir → Configuración del portal**: marca los datos editables y los documentos visibles.
 6. **Generar enlace** y mándalo a los empleados.
 7. Cada empleado entra, revisa **Datos**, sube sus documentos en **Archivos** y toma foto de su cédula frontal/trasera, pasaporte y perfil.
-8. El admin revisa cada documento en la ficha: **Aprobar / Rechazar** con motivo.
+8. El admin revisa cada versión pendiente en la ficha: **Aprobar / Rechazar** con motivo. Aprobar la promueve a vigente; la anterior pasa al historial.
 9. **Dejar de compartir** cierra el túnel y todas las sesiones.
 
 No hay tokens: el enlace es directamente la URL aleatoria del túnel.
@@ -83,7 +85,10 @@ Definido en `internal/model/catalog.go`:
 | Acta de matrimonio | no | solo archivo PDF (15 MB) |
 
 - Agregar un documento nuevo es **una entrada más** en el catálogo: la ficha, el portal y la validación del backend se generan desde ahí.
-- Cada categoría guarda un solo archivo; al reemplazar se borra el anterior.
+- Cada categoría tiene **una versión vigente** y, como máximo, **una versión pendiente**. Subir un reemplazo no toca la vigente: queda en revisión.
+- Al aprobar la pendiente, pasa a vigente y la anterior se conserva en el **historial**. La ficha solo cuenta la última aprobada.
+- Rechazar una pendiente no invalida la vigente; el empleado ve el motivo y puede volver a intentarlo. Se conserva solo el último rechazo.
+- El admin puede consultar el historial de versiones aprobadas por documento y descargar cualquiera; el empleado no accede a versiones anteriores.
 - Estados de revisión: `pending` → `approved` / `rejected` (con motivo visible para el empleado).
 - Los documentos obligatorios no se pueden ocultar desde la configuración; el acta es opcional y empieza oculta.
 - El empleado ve el estado de sus documentos, pero no puede descargarlos; solo el admin accede a las imágenes y PDFs.
@@ -106,7 +111,7 @@ Solo lectura siempre: nombres, cédula, pasaporte, nacimiento, género, nacional
 ## Notificaciones
 
 - **Admin**: recibe avisos cuando un empleado sube/reemplaza un documento o actualiza sus datos. Se muestran en el ítem **Notificaciones** del rail, con badge de no leídas.
-- **Empleado**: recibe avisos cuando el admin aprueba o rechaza un documento, con el motivo del rechazo. Se muestran en la campana del portal.
+- **Empleado**: recibe avisos cuando el admin aprueba o rechaza una versión (con el motivo del rechazo) o solicita actualizar un documento. Se muestran en la campana del portal.
 - El admin se actualiza en vivo por Wails; el portal refresca el contador cada 30 s.
 - Las notificaciones se guardan en SQLite, sobreviven al cierre y se marcan leídas manualmente o con “Marcar todas”.
 - Eventos repetidos sin leer se agrupan para no llenar la bandeja; las leídas con más de 90 días se limpian al arrancar.
@@ -130,7 +135,7 @@ Al arrancar por primera vez, si existe la carpeta antigua `hipertronics-usuarios
 
 ### Esquema y versiones
 
-Todavía no hay historial de migraciones: el esquema es único (`PRAGMA user_version = 2`). Si la app encuentra una base de datos de una versión anterior, **la recrea** al arrancar. Haz copia de `data.db` antes de actualizar si contiene datos que quieras conservar.
+Todavía no hay historial de migraciones: el esquema es único (`PRAGMA user_version = 3`). Si la app encuentra una base de datos de una versión anterior, **la recrea** al arrancar. Haz copia de `data.db` antes de actualizar si contiene datos que quieras conservar.
 
 ## Seguridad
 
@@ -187,7 +192,7 @@ cd frontend && npx ng test --watch=false
 cd frontend && npx ng build
 ```
 
-Se prueba: importación única con el CSV real, cédula/pasaporte obligatorios, cargas familiares, política del portal, actualización de perfil permitida/ignorada, captura con validación de imagen y CSRF, revisión de documentos, ocultamiento de documentos al empleado, notificaciones (creación, dedupe, lecturas, aislamiento por usuario y migración aditiva) y recreación del esquema antiguo.
+Se prueba: importación única con el CSV real, cédula/pasaporte obligatorios, cargas familiares, política del portal, actualización de perfil permitida/ignorada, captura con validación de imagen y CSRF, versionado de documentos (pendiente, vigente, historial, rechazo y solicitud de actualización), ocultamiento de documentos al empleado, notificaciones (creación, dedupe, lecturas, aislamiento por usuario y migración aditiva) y recreación del esquema antiguo.
 
 Prueba manual recomendada: abrir el enlace compartido desde el móvil, capturar los cuatro documentos, aprobar/rechazar desde la ficha y comprobar que el empleado no puede descargarlos.
 

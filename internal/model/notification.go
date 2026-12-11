@@ -4,10 +4,11 @@ const (
 	AudienceAdmin = "admin"
 	AudienceUser  = "user"
 
-	NotificationDocumentUploaded = "document_uploaded"
-	NotificationDocumentApproved = "document_approved"
-	NotificationDocumentRejected = "document_rejected"
-	NotificationProfileUpdated   = "profile_updated"
+	NotificationDocumentUploaded     = "document_uploaded"
+	NotificationDocumentApproved     = "document_approved"
+	NotificationDocumentRejected     = "document_rejected"
+	NotificationDocumentUpdateNeeded = "document_update_needed"
+	NotificationProfileUpdated       = "profile_updated"
 )
 
 // Notification is a persisted inbox item for the admin or an employee.

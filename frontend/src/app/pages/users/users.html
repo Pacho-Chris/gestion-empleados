@@ -106,8 +106,12 @@
                 }
               </td>
               <td class="col-docs nowrap">
-                <strong class="docs-count">{{ user.DocsUploaded }}/{{ requiredDocs() }}</strong>
-                <span class="cell-sub">{{ user.DocsApproved }} {{ user.DocsApproved === 1 ? 'aprobado' : 'aprobados' }}</span>
+                <strong class="docs-count">{{ user.DocsApproved }}/{{ requiredDocs() }}</strong>
+                @if (user.DocsPending) {
+                  <span class="cell-sub">{{ user.DocsPending }} en revisión</span>
+                } @else {
+                  <span class="cell-sub">Sin pendientes</span>
+                }
               </td>
               <td class="col-status">
                 @if (complete(user)) {

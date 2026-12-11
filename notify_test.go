@@ -37,7 +37,7 @@ func TestNotifierAdminEvents(t *testing.T) {
 	if len(items) != 1 {
 		t.Fatalf("upload notifications = %d, want 1 (deduped)", len(items))
 	}
-	if !strings.Contains(items[0].Body, "reemplazó Pasaporte") {
+	if !strings.Contains(items[0].Body, "envió una nueva versión de Pasaporte") {
 		t.Fatalf("deduped upload body = %q", items[0].Body)
 	}
 	if len(emitted) != 2 {
@@ -115,7 +115,7 @@ func TestReviewCreatesUserNotification(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	file, _, err := st.ReplaceDocument(created.User.ID, "passport", stored, "passport.jpg", "image/jpeg", hash, size, "portal", model.ReviewPending)
+	file, _, err := st.StageDocument(created.User.ID, "passport", stored, "passport.jpg", "image/jpeg", hash, size, "portal", model.ReviewPending)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -157,5 +157,41 @@ func TestNotificationServiceAdminInbox(t *testing.T) {
 	count, _ = service.UnreadCount()
 	if count != 0 {
 		t.Fatalf("unread after mark = %d", count)
+	}
+}
+
+func TestUpdateRequestCreatesUserNotification(t *testing.T) {
+	users, files, st, stg := newServices(t)
+	files.notifier = notify.New(st)
+
+	created, err := users.Create(UserInput{
+		Username:       "update.ana",
+		FullName:       "Ana Actualización",
+		CedulaNumber:   "1111111111",
+		PassportNumber: "UP123456",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	stored, hash, size, err := stg.Save(created.User.ID, []byte{0xFF, 0xD8, 0xFF, 0xDB})
+	if err != nil {
+		t.Fatal(err)
+	}
+	file, _, err := st.StageDocument(created.User.ID, "cedula_front", stored, "cedula_front.jpg", "image/jpeg", hash, size, "portal", model.ReviewPending)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := files.Review(file.ID, model.ReviewApproved, ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := files.RequestUpdate(created.User.ID, "cedula_front", "La cédula está vencida"); err != nil {
+		t.Fatal(err)
+	}
+	items, _ := st.ListNotifications(model.AudienceUser, created.User.ID, 10)
+	if len(items) == 0 || items[0].Kind != model.NotificationDocumentUpdateNeeded {
+		t.Fatalf("update request notifications = %+v", items)
+	}
+	if !strings.Contains(items[0].Body, "La cédula está vencida") {
+		t.Fatalf("update request body = %q", items[0].Body)
 	}
 }

@@ -84,6 +84,9 @@
 .doc-meta-line { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
 .doc-meta-line .cell-sub { margin-top: 0; }
 .doc-admin-note { font-size: 11px; color: var(--stamp-red); line-height: 1.4; }
+.doc-admin-note.request { color: var(--stamp-ochre); }
+.doc-admin-row.pending { background: #fbf7ec; }
+.doc-admin-row.rejected { background: var(--paper-2); }
 .doc-admin-actions {
   display: flex;
   flex-wrap: wrap;

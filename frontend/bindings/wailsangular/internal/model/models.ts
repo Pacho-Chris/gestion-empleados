@@ -160,7 +160,7 @@ export enum FieldKind {
 };
 
 /**
- * File is metadata for a stored document.
+ * File is metadata for a stored document version.
  */
 export interface File {
     "ID": number;
@@ -176,6 +176,9 @@ export interface File {
     "ReviewNote": string;
     "ReviewedAt": string;
     "UploadedAt": string;
+    "SupersededAt": string;
+    "UpdateRequestedAt": string;
+    "UpdateRequestNote": string;
 }
 
 /**
@@ -307,4 +310,5 @@ export interface User {
     "DependentCount": number;
     "DocsUploaded": number;
     "DocsApproved": number;
+    "DocsPending": number;
 }

@@ -141,9 +141,9 @@
   <div class="upload-head">
     <div>
       <h2>Mis documentos</h2>
-      <p>{{.DocsPresent}} de {{.DocsTotal}} cargados · {{.DocsApproved}} aprobados</p>
+      <p>{{.DocsApproved}} de {{.DocsTotal}} aprobados{{if .DocsPending}} · {{.DocsPending}} en revisión{{end}}</p>
     </div>
-    <span class="progress-pill">{{.DocsPresent}}/{{.DocsTotal}}</span>
+    <span class="progress-pill">{{.DocsApproved}}/{{.DocsTotal}}</span>
   </div>
 
   {{if .DocsError}}<div class="alert error">{{.DocsError}}</div>{{end}}
@@ -159,21 +159,33 @@
       {{if .Present}}
       <p class="doc-meta">Cargado el {{date .UploadedAt}}</p>
       {{if .ReviewNote}}<p class="doc-note">{{.ReviewNote}}</p>{{end}}
+      {{else if .Pending}}
+      <p class="doc-meta">Enviado el {{date .UploadedAt}}</p>
+      {{else if eq .Status "rejected"}}
+      <p class="doc-meta">Enviado el {{date .UploadedAt}}</p>
+      {{if .ReviewNote}}<p class="doc-note">{{.ReviewNote}}</p>{{end}}
       {{else}}
       <p class="doc-hint">{{.Hint}}</p>
       {{end}}
+      {{if and .Pending .Present}}
+      <p class="doc-pending"><span class="status pending">En revisión</span> Nueva versión enviada el {{date .PendingUploadedAt}}</p>
+      {{end}}
+      {{if and .UpdateRequested (not .Pending)}}
+      <div class="alert info doc-request">El administrador solicita actualizar este documento.{{if .UpdateRequestNote}} {{.UpdateRequestNote}}{{end}}</div>
+      {{end}}
+      {{if .LastRejectedNote}}<p class="doc-note">Último intento rechazado: {{.LastRejectedNote}}</p>{{end}}
       {{if and (not .FileOnly) (not .AllowUpload)}}
       <p class="doc-meta">Solo se puede capturar en vivo.</p>
       {{end}}
       <div class="doc-actions">
         {{if not .FileOnly}}
         <button type="button" class="btn sm" data-doc="{{.Key}}" data-capture="{{.Capture}}" data-label="{{.Label}}">
-          {{if .Present}}Reemplazar{{else}}Tomar foto{{end}}
+          {{if or .Present .Pending}}Reemplazar{{else}}Tomar foto{{end}}
         </button>
         {{end}}
         {{if .AllowUpload}}
         <label class="file-btn">
-          {{if .Present}}Reemplazar archivo{{else}}Elegir archivo{{end}} (máx. {{.MaxSizeMB}} MB)
+          {{if or .Present .Pending}}Reemplazar archivo{{else}}Elegir archivo{{end}} (máx. {{.MaxSizeMB}} MB)
           <input type="file" accept="{{.Accept}}" data-upload="{{.Key}}">
         </label>
         {{end}}

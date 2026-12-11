@@ -734,6 +734,20 @@ func (s *FileService) DocDataURL(userID int64, category string) (string, error) 
 	if err != nil {
 		return "", err
 	}
+	return s.docDataURL(rec)
+}
+
+// DocDataURLByID returns a data URL for a specific document version. The admin
+// ficha uses it for current, pending and historical thumbnails.
+func (s *FileService) DocDataURLByID(id int64) (string, error) {
+	rec, err := s.store.GetFileRecord(id)
+	if err != nil {
+		return "", err
+	}
+	return s.docDataURL(rec)
+}
+
+func (s *FileService) docDataURL(rec store.FileRecord) (string, error) {
 	if !strings.HasPrefix(rec.Mime, "image/") {
 		return "", fmt.Errorf("el documento no es una imagen")
 	}
@@ -785,7 +799,8 @@ func documentExtension(mimeType string) string {
 	}
 }
 
-// Review approves or rejects an employee document. A rejection requires a
+// Review approves or rejects a pending document version. Approving promotes it
+// and keeps the previous approved version in history. A rejection requires a
 // reason so the employee knows what to fix.
 func (s *FileService) Review(id int64, status, note string) (model.File, error) {
 	if status != model.ReviewApproved && status != model.ReviewRejected {
@@ -802,7 +817,13 @@ func (s *FileService) Review(id int64, status, note string) (model.File, error) 
 	if status == model.ReviewRejected && note == "" {
 		return model.File{}, fmt.Errorf("indica el motivo del rechazo")
 	}
-	reviewed, err := s.store.ReviewFile(id, status, note)
+
+	var reviewed model.File
+	if status == model.ReviewApproved {
+		reviewed, err = s.store.ApproveDocument(id)
+	} else {
+		reviewed, err = s.store.RejectDocument(id, note)
+	}
 	if err != nil {
 		return model.File{}, err
 	}
@@ -813,6 +834,38 @@ func (s *FileService) Review(id int64, status, note string) (model.File, error) 
 		}
 	}
 	return reviewed, nil
+}
+
+// RequestUpdate asks the employee for a new version without invalidating the
+// current approved document.
+func (s *FileService) RequestUpdate(userID int64, category, note string) (model.File, error) {
+	if _, ok := model.DocumentByKey(category); !ok {
+		return model.File{}, fmt.Errorf("categoría de documento no válida")
+	}
+	file, err := s.store.RequestDocumentUpdate(userID, category, strings.TrimSpace(note))
+	if err != nil {
+		return model.File{}, err
+	}
+	_ = s.store.AddAudit("admin", "document.update_requested", "file", category)
+	if s.notifier != nil {
+		if user, userErr := s.store.GetUser(userID); userErr == nil {
+			_ = s.notifier.DocumentUpdateRequested(user, file)
+		}
+	}
+	return file, nil
+}
+
+// CancelUpdate removes a pending update request from the current document.
+func (s *FileService) CancelUpdate(userID int64, category string) (model.File, error) {
+	if _, ok := model.DocumentByKey(category); !ok {
+		return model.File{}, fmt.Errorf("categoría de documento no válida")
+	}
+	file, err := s.store.CancelDocumentUpdate(userID, category)
+	if err != nil {
+		return model.File{}, err
+	}
+	_ = s.store.AddAudit("admin", "document.update_cancelled", "file", category)
+	return file, nil
 }
 
 func (s *FileService) Export(id int64) (string, error) {

@@ -370,14 +370,15 @@ table.table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
   display: flex;
   align-items: center;
   gap: 8px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   margin-top: 1px;
   color: var(--muted);
   font-size: 11px;
   max-width: 320px;
 }
 .cell-meta > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cell-meta-city { border-left: 1px solid var(--rule); padding-left: 8px; }
+.cell-meta > span:first-child { min-width: 0; }
+.cell-meta-city { border-left: 1px solid var(--rule); padding-left: 8px; flex: 0 0 auto; }
 
 .cell-sub { display: block; margin-top: 1px; font-size: 11px; color: var(--muted); }
 
@@ -753,3 +754,20 @@ app-root, app-users, app-share, app-user-detail, app-user-form { display: block;
   .rail-nav a { padding: 7px 9px; font-size: 12px; gap: 7px; }
   .rail-nav a svg { width: 14px; height: 14px; flex-basis: 14px; }
 }
+
+/* ============================================================
+   Historial de versiones de documentos
+   ============================================================ */
+
+.doc-history { display: flex; flex-direction: column; }
+.doc-history-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--rule-soft);
+}
+.doc-history-row:last-child { border-bottom: 0; }
+.doc-history-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.doc-history-main strong { font-size: 12.5px; font-weight: 600; }
+.doc-history-actions { display: flex; gap: 5px; flex: 0 0 auto; }

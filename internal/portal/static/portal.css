@@ -293,6 +293,8 @@ h2 { font-size: 15px; font-weight: 600; letter-spacing: -0.01em; }
 .doc-head strong { font-size: 12.5px; font-weight: 600; }
 .doc-meta, .doc-hint { color: var(--muted); font-size: 10.5px; }
 .doc-note { color: #7c2b20; font-size: 10.5px; }
+.doc-pending { display: flex; align-items: center; gap: 6px; color: var(--stamp-ochre); font-size: 10.5px; }
+.doc-request { margin-top: 2px; font-size: 10.5px; }
 
 .status {
   flex: 0 0 auto;

@@ -65,6 +65,7 @@ type User struct {
 	DependentCount   int
 	DocsUploaded     int
 	DocsApproved     int
+	DocsPending      int
 }
 
 // Dependent is a family member registered under an employee (the "Cargas"
@@ -137,21 +138,24 @@ type ImportStatus struct {
 	ImportedAt string
 }
 
-// File is metadata for a stored document.
+// File is metadata for a stored document version.
 type File struct {
-	ID           int64
-	UserID       int64
-	Username     string
-	Category     string
-	OriginalName string
-	Mime         string
-	Size         int64
-	SHA256       string
-	Source       string
-	ReviewStatus string
-	ReviewNote   string
-	ReviewedAt   string
-	UploadedAt   string
+	ID                int64
+	UserID            int64
+	Username          string
+	Category          string
+	OriginalName      string
+	Mime              string
+	Size              int64
+	SHA256            string
+	Source            string
+	ReviewStatus      string
+	ReviewNote        string
+	ReviewedAt        string
+	UploadedAt        string
+	SupersededAt      string
+	UpdateRequestedAt string
+	UpdateRequestNote string
 }
 
 // ShareState describes whether the public tunnel is currently sharing and,

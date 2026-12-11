@@ -556,3 +556,92 @@ func TestClosedPortalDoesNotShowLogin(t *testing.T) {
 		t.Fatalf("closed portal: code=%d body=%s", code, body)
 	}
 }
+
+func TestPortalReplacementWaitsForApproval(t *testing.T) {
+	_, srv, st, userID := setup(t)
+	client := newClient(t)
+	base := srv.URL
+	login(t, client, base)
+	csrf := portalCSRF(t, client, base)
+
+	status, body := postDoc(t, client, base, "cedula_front", csrf, pngBytes)
+	if status != http.StatusOK || !strings.Contains(body, "Queda pendiente de revisión") {
+		t.Fatalf("first upload: code=%d body=%s", status, body)
+	}
+	files, _ := st.ListFilesByUser(userID)
+	if len(files) != 1 {
+		t.Fatalf("first upload files = %+v", files)
+	}
+	first := files[0]
+	if _, err := st.ApproveDocument(first.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	status, body = postDoc(t, client, base, "cedula_front", csrf, pngBytes)
+	if status != http.StatusOK || !strings.Contains(body, "sigue vigente") {
+		t.Fatalf("replacement upload: code=%d body=%s", status, body)
+	}
+	current, err := st.CurrentDocument(userID, "cedula_front")
+	if err != nil || current.ID != first.ID {
+		t.Fatalf("replacement must keep the current version: %+v, err = %v", current, err)
+	}
+	files, _ = st.ListFilesByUser(userID)
+	if len(files) != 2 {
+		t.Fatalf("replacement files = %+v", files)
+	}
+	var pending model.File
+	for _, file := range files {
+		if file.ReviewStatus == model.ReviewPending {
+			pending = file
+		}
+	}
+	if pending.ID == 0 {
+		t.Fatal("pending replacement not found")
+	}
+	if _, err := st.ApproveDocument(pending.ID); err != nil {
+		t.Fatal(err)
+	}
+	current, err = st.CurrentDocument(userID, "cedula_front")
+	if err != nil || current.ID != pending.ID {
+		t.Fatalf("approved replacement is not current: %+v, err = %v", current, err)
+	}
+
+	status, body = postDoc(t, client, base, "cedula_front", csrf, pngBytes)
+	if status != http.StatusOK {
+		t.Fatalf("third upload: code=%d body=%s", status, body)
+	}
+	files, _ = st.ListFilesByUser(userID)
+	var rejected model.File
+	for _, file := range files {
+		if file.ReviewStatus == model.ReviewPending {
+			rejected = file
+		}
+	}
+	if rejected.ID == 0 {
+		t.Fatalf("third upload is not pending: %+v", files)
+	}
+	if _, err := st.RejectDocument(rejected.ID, "La imagen está borrosa"); err != nil {
+		t.Fatal(err)
+	}
+	current, err = st.CurrentDocument(userID, "cedula_front")
+	if err != nil || current.ID != pending.ID {
+		t.Fatalf("rejection changed the current version: %+v, err = %v", current, err)
+	}
+	code, page := getBody(t, client, base+"/portal/archivos")
+	if code != http.StatusOK || !strings.Contains(page, "La imagen está borrosa") || !strings.Contains(page, "Último intento rechazado") {
+		t.Fatalf("rejected note missing from portal: code=%d body=%s", code, page)
+	}
+
+	status, body = postDoc(t, client, base, "cedula_front", csrf, pngBytes)
+	if status != http.StatusOK {
+		t.Fatalf("fourth upload: code=%d body=%s", status, body)
+	}
+	files, _ = st.ListFilesByUser(userID)
+	if len(files) != 3 { // current + history + new pending
+		t.Fatalf("retry should discard the rejected attempt: %+v", files)
+	}
+	current, err = st.CurrentDocument(userID, "cedula_front")
+	if err != nil || current.ID != pending.ID {
+		t.Fatalf("retry changed the current version: %+v, err = %v", current, err)
+	}
+}

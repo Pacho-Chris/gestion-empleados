@@ -59,19 +59,24 @@ type Server struct {
 
 // DocSlot is one document tile in the employee portal.
 type DocSlot struct {
-	Key         string
-	Label       string
-	Hint        string
-	Capture     string
-	FileOnly    bool
-	AllowUpload bool
-	Accept      string
-	MaxSizeMB   int
-	Present     bool
-	Status      string
-	StatusLabel string
-	ReviewNote  string
-	UploadedAt  string
+	Key               string
+	Label             string
+	Hint              string
+	Capture           string
+	FileOnly          bool
+	AllowUpload       bool
+	Accept            string
+	MaxSizeMB         int
+	Present           bool
+	Status            string
+	StatusLabel       string
+	ReviewNote        string
+	UploadedAt        string
+	Pending           bool
+	PendingUploadedAt string
+	UpdateRequested   bool
+	UpdateRequestNote string
+	LastRejectedNote  string
 }
 
 // Field is one editable portal input.
@@ -103,6 +108,7 @@ type pageData struct {
 	DocsPresent         int
 	DocsTotal           int
 	DocsApproved        int
+	DocsPending         int
 	Sections            []FieldSection
 	ReadOnly            []Field
 	ActivePage          string
@@ -574,19 +580,23 @@ func (s *Server) handleDocumentUpload(w http.ResponseWriter, r *http.Request) {
 		s.renderDocError(w, info, "No se pudo guardar la imagen.")
 		return
 	}
-	savedFile, oldStored, err := s.store.ReplaceDocument(info.UserID, category, stored, originalName, mimeType, hash, size, "portal", model.ReviewPending)
+
+	_, currentErr := s.store.CurrentDocument(info.UserID, category)
+	hadCurrent := currentErr == nil
+
+	savedFile, oldStored, err := s.store.StageDocument(info.UserID, category, stored, originalName, mimeType, hash, size, "portal", model.ReviewPending)
 	if err != nil {
 		_ = s.storage.Delete(info.UserID, stored)
 		s.renderDocError(w, info, "No se pudo registrar el documento.")
 		return
 	}
-	if oldStored != "" {
-		_ = s.storage.Delete(info.UserID, oldStored)
+	for _, name := range oldStored {
+		_ = s.storage.Delete(info.UserID, name)
 	}
 	_ = s.store.AddAudit("user", "document.capture", "file", category)
 	if s.notifier != nil {
 		if user, userErr := s.store.GetUser(info.UserID); userErr == nil {
-			_ = s.notifier.DocumentUploaded(user, savedFile, oldStored != "")
+			_ = s.notifier.DocumentUploaded(user, savedFile, hadCurrent)
 		}
 	}
 
@@ -595,7 +605,11 @@ func (s *Server) handleDocumentUpload(w http.ResponseWriter, r *http.Request) {
 		s.renderDocError(w, info, err.Error())
 		return
 	}
-	dataPage.Notice = def.Label + " cargada. Queda pendiente de revisión."
+	if hadCurrent {
+		dataPage.Notice = def.Label + " enviada. Queda en revisión; tu versión aprobada sigue vigente."
+	} else {
+		dataPage.Notice = def.Label + " cargada. Queda pendiente de revisión."
+	}
 	s.render(w, "docs", dataPage, http.StatusOK)
 }
 
@@ -665,7 +679,7 @@ func (s *Server) pageFor(info store.SessionInfo, title string) (pageData, error)
 		Profile: &user,
 		Sharing: true,
 	}
-	data.Docs, data.DocsPresent, data.DocsTotal, data.DocsApproved = buildDocSlots(policy, files)
+	data.Docs, data.DocsPresent, data.DocsTotal, data.DocsApproved, data.DocsPending = buildDocSlots(policy, files)
 	data.Sections = buildFieldSections(policy, user, nil)
 	data.ReadOnly = buildReadOnlyFields(policy, user)
 	if unread, countErr := s.store.UnreadNotificationCount(model.AudienceUser, info.UserID); countErr == nil {
@@ -705,14 +719,38 @@ func buildReadOnlyFields(policy model.PortalPolicy, user model.User) []Field {
 	return fields
 }
 
-func buildDocSlots(policy model.PortalPolicy, files []model.File) ([]DocSlot, int, int, int) {
-	byCategory := make(map[string]model.File, len(files))
-	for _, file := range files {
-		byCategory[file.Category] = file
+func buildDocSlots(policy model.PortalPolicy, files []model.File) ([]DocSlot, int, int, int, int) {
+	type documentSet struct {
+		current  *model.File
+		pending  *model.File
+		rejected *model.File
 	}
+	byCategory := make(map[string]*documentSet, len(files))
+	for i := range files {
+		file := &files[i]
+		set := byCategory[file.Category]
+		if set == nil {
+			set = &documentSet{}
+			byCategory[file.Category] = set
+		}
+		switch {
+		case file.ReviewStatus == model.ReviewApproved && file.SupersededAt == "":
+			if set.current == nil || file.ReviewedAt > set.current.ReviewedAt {
+				set.current = file
+			}
+		case file.ReviewStatus == model.ReviewPending:
+			if set.pending == nil || file.UploadedAt > set.pending.UploadedAt {
+				set.pending = file
+			}
+		case file.ReviewStatus == model.ReviewRejected:
+			if set.rejected == nil || file.UploadedAt > set.rejected.UploadedAt {
+				set.rejected = file
+			}
+		}
+	}
+
 	slots := make([]DocSlot, 0, len(model.DocumentCatalog))
-	present := 0
-	approved := 0
+	present, approved, pending := 0, 0, 0
 	for _, def := range model.DocumentCatalog {
 		if !policy.ShowsDocument(def.Key) {
 			continue
@@ -727,23 +765,41 @@ func buildDocSlots(policy model.PortalPolicy, files []model.File) ([]DocSlot, in
 			Accept:      def.Accept,
 			MaxSizeMB:   int(def.MaxSize / (1 << 20)),
 		}
-		if file, ok := byCategory[def.Key]; ok {
+		set := byCategory[def.Key]
+		if set != nil && set.current != nil {
 			slot.Present = true
-			slot.Status = file.ReviewStatus
-			slot.StatusLabel = reviewLabel(file.ReviewStatus)
-			slot.ReviewNote = file.ReviewNote
-			slot.UploadedAt = file.UploadedAt
+			slot.Status = set.current.ReviewStatus
+			slot.StatusLabel = reviewLabel(set.current.ReviewStatus)
+			slot.ReviewNote = set.current.ReviewNote
+			slot.UploadedAt = set.current.UploadedAt
+			slot.UpdateRequested = set.current.UpdateRequestedAt != ""
+			slot.UpdateRequestNote = set.current.UpdateRequestNote
 			present++
-			if file.ReviewStatus == model.ReviewApproved {
-				approved++
-			}
+			approved++
+		} else if set != nil && set.pending != nil {
+			slot.Status = model.ReviewPending
+			slot.StatusLabel = reviewLabel(model.ReviewPending)
+			slot.UploadedAt = set.pending.UploadedAt
+		} else if set != nil && set.rejected != nil {
+			slot.Status = model.ReviewRejected
+			slot.StatusLabel = reviewLabel(model.ReviewRejected)
+			slot.ReviewNote = set.rejected.ReviewNote
+			slot.UploadedAt = set.rejected.UploadedAt
 		} else {
 			slot.Status = "missing"
 			slot.StatusLabel = "Pendiente"
 		}
+		if set != nil && set.pending != nil {
+			slot.Pending = true
+			slot.PendingUploadedAt = set.pending.UploadedAt
+			pending++
+		}
+		if set != nil && set.rejected != nil && set.current != nil {
+			slot.LastRejectedNote = set.rejected.ReviewNote
+		}
 		slots = append(slots, slot)
 	}
-	return slots, present, len(slots), approved
+	return slots, present, len(slots), approved, pending
 }
 
 func reviewLabel(status string) string {

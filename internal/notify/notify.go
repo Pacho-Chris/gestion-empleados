@@ -48,8 +48,8 @@ func (s *Service) DocumentUploaded(user model.User, file model.File, replaced bo
 	action := "subió"
 	title := "Documento cargado"
 	if replaced {
-		action = "reemplazó"
-		title = "Documento reemplazado"
+		action = "envió una nueva versión de"
+		title = "Nueva versión de documento"
 	}
 	_, err := s.admin(model.NewNotification{
 		Kind:       model.NotificationDocumentUploaded,
@@ -83,6 +83,24 @@ func (s *Service) DocumentReviewed(user model.User, file model.File, status, not
 		EntityType: "file",
 		EntityID:   file.ID,
 		DedupeKey:  fmt.Sprintf("doc_review:%d", file.ID),
+	})
+	return err
+}
+
+func (s *Service) DocumentUpdateRequested(user model.User, file model.File) error {
+	label := documentLabel(file.Category)
+	body := fmt.Sprintf("El administrador solicita actualizar “%s”.", label)
+	if note := strings.TrimSpace(file.UpdateRequestNote); note != "" {
+		body += " " + note
+	}
+	_, err := s.user(user.ID, model.NewNotification{
+		Kind:       model.NotificationDocumentUpdateNeeded,
+		Title:      "Actualiza tu documento",
+		Body:       body,
+		Link:       "/portal/archivos",
+		EntityType: "file",
+		EntityID:   file.ID,
+		DedupeKey:  fmt.Sprintf("doc_update:%d:%s", file.ID, file.UpdateRequestedAt),
 	})
 	return err
 }

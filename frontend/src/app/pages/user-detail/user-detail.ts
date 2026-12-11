@@ -50,6 +50,7 @@ export class UserDetail implements OnInit {
   protected readonly policy = signal<PortalPolicy | null>(null);
   protected readonly thumbnails = signal<Record<string, string>>({});
   protected readonly viewer = signal<{ label: string; src: string } | null>(null);
+  protected readonly historyOpen = signal<{ label: string; files: UserFile[] } | null>(null);
   protected readonly loading = signal(true);
   protected readonly error = signal('');
   protected readonly notice = signal('');
@@ -73,7 +74,10 @@ export class UserDetail implements OnInit {
     const user = this.user();
     return user ? fichaComplete(user, this.requiredDocs()) : false;
   });
-  protected readonly photoURL = computed(() => this.thumbnails()['profile_photo'] ?? '');
+  protected readonly photoURL = computed(() => {
+    const current = this.currentFile('profile_photo');
+    return current ? (this.thumbnails()[String(current.ID)] ?? '') : '';
+  });
 
   protected readonly formatDate = formatDate;
   protected readonly formatDay = formatDay;
@@ -128,8 +132,8 @@ export class UserDetail implements OnInit {
       this.documents().map(async (file) => {
         if (isPdf(file.Mime)) return null;
         try {
-          const dataURL = await FileService.DocDataURL(this.userID, file.Category);
-          return [file.Category, dataURL] as const;
+          const dataURL = await FileService.DocDataURLByID(file.ID);
+          return [String(file.ID), dataURL] as const;
         } catch {
           return null;
         }
@@ -142,27 +146,40 @@ export class UserDetail implements OnInit {
     this.thumbnails.set(map);
   }
 
+  protected currentFile(key: string): UserFile | undefined {
+    return this.documents().find(
+      (file) => file.Category === key && file.ReviewStatus === REVIEW_APPROVED && !file.SupersededAt,
+    );
+  }
+
+  protected pendingFile(key: string): UserFile | undefined {
+    return this.documents().find((file) => file.Category === key && file.ReviewStatus === 'pending');
+  }
+
+  protected rejectedFile(key: string): UserFile | undefined {
+    return this.documents().find((file) => file.Category === key && file.ReviewStatus === REVIEW_REJECTED);
+  }
+
+  protected approvedFiles(key: string): UserFile[] {
+    return this.documents()
+      .filter((file) => file.Category === key && file.ReviewStatus === REVIEW_APPROVED)
+      .sort((a, b) => (b.ReviewedAt || b.UploadedAt).localeCompare(a.ReviewedAt || a.UploadedAt));
+  }
+
+  protected historyFiles(key: string): UserFile[] {
+    return this.approvedFiles(key);
+  }
+
+  protected isCurrent(file: UserFile): boolean {
+    return file.ReviewStatus === REVIEW_APPROVED && !file.SupersededAt;
+  }
+
   protected docVisible(key: string): boolean {
     return (this.policy()?.VisibleDocs ?? []).includes(key);
   }
 
-  protected docFile(key: string): UserFile | undefined {
-    return this.documents().find((file) => file.Category === key);
-  }
-
-  protected docThumb(key: string): string {
-    return this.thumbnails()[key] ?? '';
-  }
-
-  protected statusLabel(file: UserFile): string {
-    switch (file.ReviewStatus) {
-      case REVIEW_APPROVED:
-        return 'Aprobado';
-      case REVIEW_REJECTED:
-        return 'Rechazado';
-      default:
-        return 'En revisión';
-    }
+  protected docThumb(file: UserFile | undefined): string {
+    return file ? (this.thumbnails()[String(file.ID)] ?? '') : '';
   }
 
   protected async reviewDoc(file: UserFile, status: string): Promise<void> {
@@ -207,11 +224,12 @@ export class UserDetail implements OnInit {
   }
 
   protected async openViewer(file: UserFile, label: string): Promise<void> {
-    let src = this.thumbnails()[file.Category];
+    const key = String(file.ID);
+    let src = this.thumbnails()[key];
     if (!src) {
       try {
-        src = await FileService.DocDataURL(this.userID, file.Category);
-        this.thumbnails.update((map) => ({ ...map, [file.Category]: src as string }));
+        src = await FileService.DocDataURLByID(file.ID);
+        this.thumbnails.update((map) => ({ ...map, [key]: src as string }));
       } catch (err) {
         this.error.set(describeError(err));
         return;
@@ -225,6 +243,40 @@ export class UserDetail implements OnInit {
     this.viewer.set(null);
   }
 
+  protected openHistory(doc: DocumentDef): void {
+    const files = this.historyFiles(doc.Key);
+    if (!files.length) return;
+    this.historyOpen.set({ label: doc.Label, files });
+  }
+
+  protected closeHistory(): void {
+    this.historyOpen.set(null);
+  }
+
+  protected async requestUpdate(doc: DocumentDef): Promise<void> {
+    const note = prompt(
+      `Solicitar una nueva versión de “${doc.Label}”.\n\nPuedes dejar una nota para el empleado (opcional):`,
+    );
+    if (note === null) return;
+    try {
+      await FileService.RequestUpdate(this.userID, doc.Key, note.trim());
+      await this.reloadDocuments();
+      this.notice.set('Solicitud de actualización enviada.');
+    } catch (err) {
+      this.error.set(describeError(err));
+    }
+  }
+
+  protected async cancelUpdate(doc: DocumentDef): Promise<void> {
+    try {
+      await FileService.CancelUpdate(this.userID, doc.Key);
+      await this.reloadDocuments();
+      this.notice.set('Solicitud de actualización cancelada.');
+    } catch (err) {
+      this.error.set(describeError(err));
+    }
+  }
+
   @HostListener('document:keydown.escape')
   protected onEscape(): void {
     if (this.viewer()) this.closeViewer();
@@ -236,10 +288,6 @@ export class UserDetail implements OnInit {
     } catch (err) {
       this.error.set(describeError(err));
     }
-  }
-
-  protected docLabel(doc: DocumentDef): string {
-    return doc.Label;
   }
 
   protected async save(input: UserInput): Promise<void> {

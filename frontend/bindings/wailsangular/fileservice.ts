@@ -10,10 +10,25 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 import * as model$0 from "./internal/model/models.js";
 
 /**
+ * CancelUpdate removes a pending update request from the current document.
+ */
+export function CancelUpdate(userID: number, category: string): $CancellablePromise<model$0.File> {
+    return $Call.ByID(2465872796, userID, category);
+}
+
+/**
  * DocDataURL returns a data URL for an admin thumbnail of a document category.
  */
 export function DocDataURL(userID: number, category: string): $CancellablePromise<string> {
     return $Call.ByID(917996080, userID, category);
+}
+
+/**
+ * DocDataURLByID returns a data URL for a specific document version. The admin
+ * ficha uses it for current, pending and historical thumbnails.
+ */
+export function DocDataURLByID(id: number): $CancellablePromise<string> {
+    return $Call.ByID(4002955112, id);
 }
 
 export function Export(id: number): $CancellablePromise<string> {
@@ -34,7 +49,16 @@ export function OpenDocument(id: number): $CancellablePromise<void> {
 }
 
 /**
- * Review approves or rejects an employee document. A rejection requires a
+ * RequestUpdate asks the employee for a new version without invalidating the
+ * current approved document.
+ */
+export function RequestUpdate(userID: number, category: string, note: string): $CancellablePromise<model$0.File> {
+    return $Call.ByID(837291125, userID, category, note);
+}
+
+/**
+ * Review approves or rejects a pending document version. Approving promotes it
+ * and keeps the previous approved version in history. A rejection requires a
  * reason so the employee knows what to fix.
  */
 export function Review(id: number, status: string, note: string): $CancellablePromise<model$0.File> {
