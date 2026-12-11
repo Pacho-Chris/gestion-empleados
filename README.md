@@ -17,6 +17,7 @@ Panel de administración con **Wails v3 + Angular 22**; portal público con **Go
 - Edad, antigüedad y estado de completitud calculados.
 - Credenciales del portal consultables y copiables por el administrador.
 - **Portal del empleado con dos secciones**: **Datos** (perfil editable) y **Archivos** (documentos).
+- **Notificaciones persistentes** para admin y empleado: campana, badge y bandeja, con actualización en vivo en el admin y polling en el portal.
 - Login público por **usuario + contraseña**.
 - Un enlace temporal para todos los empleados.
 - El túnel de Cloudflare se crea solo al pulsar **Generar enlace** y se destruye al **Dejar de compartir**.
@@ -102,6 +103,15 @@ Solo lectura siempre: nombres, cédula, pasaporte, nacimiento, género, nacional
 - Los cambios de contacto se aplican al instante y quedan en auditoría.
 - El backend valida la política: aunque se manipule el HTML, un campo no habilitado se ignora.
 
+## Notificaciones
+
+- **Admin**: recibe avisos cuando un empleado sube/reemplaza un documento o actualiza sus datos. Se muestran en el ítem **Notificaciones** del rail, con badge de no leídas.
+- **Empleado**: recibe avisos cuando el admin aprueba o rechaza un documento, con el motivo del rechazo. Se muestran en la campana del portal.
+- El admin se actualiza en vivo por Wails; el portal refresca el contador cada 30 s.
+- Las notificaciones se guardan en SQLite, sobreviven al cierre y se marcan leídas manualmente o con “Marcar todas”.
+- Eventos repetidos sin leer se agrupan para no llenar la bandeja; las leídas con más de 90 días se limpian al arrancar.
+- La tabla se agrega de forma aditiva: **no se recrea la base ni se pierden datos**.
+
 ## Cómo se guardan los datos
 
 En Linux:
@@ -150,19 +160,21 @@ Todavía no hay historial de migraciones: el esquema es único (`PRAGMA user_ver
 ```
 wails-angular/
 ├── main.go                     # arranque, servicios Wails y portal
-├── services.go                 # UserService, FileService, ImportService, SettingsService, ShareService
+├── services.go                 # UserService, FileService, ImportService, SettingsService, NotificationService, ShareService
 ├── internal/
 │   ├── auth/                   # Argon2id, tokens, generador, rate limit
 │   ├── importer/               # parseo y validación del CSV (sin DB)
 │   ├── model/                  # tipos compartidos + catálogo de documentos y campos
+│   ├── notify/                 # textos y creación de notificaciones
 │   ├── portal/                 # servidor HTTP, plantillas, HTMX, captura de cámara
 │   ├── storage/                # guardado de documentos
-│   ├── store/                  # SQLite, fichas, cargas, documentos y política
+│   ├── store/                  # SQLite, fichas, cargas, documentos, política y notificaciones
 │   └── tunnel/                 # cloudflared, espera y verificación de la URL
 ├── frontend/src/app/
 │   ├── pages/users/            # listado e importador CSV
 │   ├── pages/user-detail/      # ficha, documentos, cargas y credenciales
 │   ├── pages/share/            # configuración del portal y enlace
+│   ├── pages/notifications/    # bandeja del admin
 │   └── components/user-form/
 └── build/                      # iconos y empaquetado
 ```
@@ -175,7 +187,7 @@ cd frontend && npx ng test --watch=false
 cd frontend && npx ng build
 ```
 
-Se prueba: importación única con el CSV real, cédula/pasaporte obligatorios, cargas familiares, política del portal, actualización de perfil permitida/ignorada, captura con validación de imagen y CSRF, revisión de documentos, ocultamiento de documentos al empleado y recreación del esquema antiguo.
+Se prueba: importación única con el CSV real, cédula/pasaporte obligatorios, cargas familiares, política del portal, actualización de perfil permitida/ignorada, captura con validación de imagen y CSRF, revisión de documentos, ocultamiento de documentos al empleado, notificaciones (creación, dedupe, lecturas, aislamiento por usuario y migración aditiva) y recreación del esquema antiguo.
 
 Prueba manual recomendada: abrir el enlace compartido desde el móvil, capturar los cuatro documentos, aprobar/rechazar desde la ficha y comprobar que el empleado no puede descargarlos.
 

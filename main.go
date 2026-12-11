@@ -5,11 +5,13 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
 	"wailsangular/internal/brand"
 	"wailsangular/internal/model"
+	"wailsangular/internal/notify"
 	"wailsangular/internal/portal"
 	"wailsangular/internal/storage"
 	"wailsangular/internal/store"
@@ -40,10 +42,14 @@ func main() {
 		log.Fatalf("no se pudo preparar el almacenamiento: %v", err)
 	}
 
+	_ = st.CleanupReadNotifications(time.Now().AddDate(0, 0, -90))
+	notifier := notify.New(st)
+
 	portalSrv, err := portal.New(st, stg, portalAddr)
 	if err != nil {
 		log.Fatalf("no se pudo preparar el portal: %v", err)
 	}
+	portalSrv.SetNotifier(notifier)
 	portalSrv.SetSharing(false)
 	_ = st.DeleteAllSessions()
 
@@ -55,15 +61,17 @@ func main() {
 	shareSvc := &ShareService{store: st, tunnel: tunnelMgr, portal: portalSrv}
 
 	application.RegisterEvent[model.ShareState]("share-state")
+	application.RegisterEvent[model.Notification]("notification")
 
 	app := application.New(application.Options{
 		Name:        brand.Name,
 		Description: brand.Description,
 		Services: []application.Service{
 			application.NewService(&UserService{store: st, storage: stg}),
-			application.NewService(&FileService{store: st, storage: stg}),
+			application.NewService(&FileService{store: st, storage: stg, notifier: notifier}),
 			application.NewService(&ImportService{store: st}),
 			application.NewService(&SettingsService{store: st}),
+			application.NewService(&NotificationService{store: st}),
 			application.NewService(shareSvc),
 		},
 		Assets: application.AssetOptions{
@@ -77,6 +85,10 @@ func main() {
 	shareSvc.notify = func(state model.ShareState) {
 		app.Event.Emit("share-state", state)
 	}
+
+	notifier.SetAdminHook(func(item model.Notification) {
+		app.Event.Emit("notification", item)
+	})
 
 	app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title:            brand.Name + " — " + brand.Tagline,

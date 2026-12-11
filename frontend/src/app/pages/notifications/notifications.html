@@ -1,0 +1,35 @@
+<div class="page-head">
+  <div>
+    <h1 class="page-title">Notificaciones</h1>
+    <p class="page-sub">
+      {{ unread() ? unread() + ' sin leer' : 'Todo al día' }} · documentos y cambios de tus empleados
+    </p>
+  </div>
+  @if (unread() > 0) {
+    <button type="button" class="btn ghost sm" (click)="markAll()">Marcar todas como leídas</button>
+  }
+</div>
+
+@if (loading() && !items().length) {
+  <div class="card loading">Cargando notificaciones…</div>
+} @else if (items().length) {
+  <section class="card">
+    <div class="notif-list">
+      @for (item of items(); track item.ID) {
+        <button type="button" class="notif-item" [class.unread]="!item.Read" (click)="open(item)">
+          <span class="notif-dot" aria-hidden="true"></span>
+          <span class="notif-main">
+            <strong>{{ item.Title }}</strong>
+            <span>{{ item.Body }}</span>
+            <time>{{ formatDate(item.CreatedAt) }}</time>
+          </span>
+        </button>
+      }
+    </div>
+  </section>
+} @else {
+  <div class="card empty-state">
+    <strong>No hay notificaciones</strong>
+    <span>Cuando un empleado suba un documento o actualice sus datos, aparecerá aquí.</span>
+  </div>
+}

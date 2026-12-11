@@ -155,6 +155,21 @@ button:focus-visible {
 }
 .rail-nav a.active svg { color: var(--seal); }
 
+.rail-badge {
+  margin-left: auto;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  background: var(--stamp-red);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+}
+
 .rail-note {
   margin: auto 18px 0;
   padding-top: 14px;

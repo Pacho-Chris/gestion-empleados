@@ -18,5 +18,10 @@ export const routes: Routes = [
     title: `Compartir · ${BRAND.name}`,
     loadComponent: () => import('./pages/share/share').then((m) => m.Share),
   },
+  {
+    path: 'notificaciones',
+    title: `Notificaciones · ${BRAND.name}`,
+    loadComponent: () => import('./pages/notifications/notifications').then((m) => m.Notifications),
+  },
   { path: '**', redirectTo: 'usuarios' },
 ];

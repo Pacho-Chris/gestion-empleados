@@ -3,12 +3,14 @@
 
 import * as FileService from "./fileservice.js";
 import * as ImportService from "./importservice.js";
+import * as NotificationService from "./notificationservice.js";
 import * as SettingsService from "./settingsservice.js";
 import * as ShareService from "./shareservice.js";
 import * as UserService from "./userservice.js";
 export {
     FileService,
     ImportService,
+    NotificationService,
     SettingsService,
     ShareService,
     UserService

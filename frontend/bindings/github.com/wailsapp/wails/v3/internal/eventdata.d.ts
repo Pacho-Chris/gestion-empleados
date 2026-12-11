@@ -12,6 +12,7 @@ import type * as model$0 from "../../../../../wailsangular/internal/model/models
 declare module "@wailsio/runtime" {
     namespace Events {
         interface CustomEvents {
+            "notification": model$0.Notification;
             "share-state": model$0.ShareState;
         }
     }

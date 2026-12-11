@@ -16,6 +16,8 @@
 
     {{if eq .ActivePage "archivos"}}
       {{template "docs" .}}
+    {{else if eq .ActivePage "notificaciones"}}
+      {{template "notifications" .}}
     {{else}}
       {{template "profile" .}}
     {{end}}

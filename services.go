@@ -19,6 +19,7 @@ import (
 	"wailsangular/internal/brand"
 	"wailsangular/internal/importer"
 	"wailsangular/internal/model"
+	"wailsangular/internal/notify"
 	"wailsangular/internal/portal"
 	"wailsangular/internal/storage"
 	"wailsangular/internal/store"
@@ -715,8 +716,9 @@ func foldRune(r rune) rune {
 }
 
 type FileService struct {
-	store   *store.Store
-	storage *storage.Storage
+	store    *store.Store
+	storage  *storage.Storage
+	notifier *notify.Service
 }
 
 func (s *FileService) List(userID int64) ([]model.File, error) {
@@ -805,6 +807,11 @@ func (s *FileService) Review(id int64, status, note string) (model.File, error) 
 		return model.File{}, err
 	}
 	_ = s.store.AddAudit("admin", "document."+status, "file", file.Category)
+	if s.notifier != nil {
+		if user, userErr := s.store.GetUser(file.UserID); userErr == nil {
+			_ = s.notifier.DocumentReviewed(user, reviewed, status, note)
+		}
+	}
 	return reviewed, nil
 }
 
@@ -832,6 +839,27 @@ func (s *FileService) Export(id int64) (string, error) {
 	}
 	_ = s.store.AddAudit("admin", "file.download.admin", "file", rec.OriginalName)
 	return path, nil
+}
+
+// NotificationService exposes the admin inbox through Wails.
+type NotificationService struct {
+	store *store.Store
+}
+
+func (s *NotificationService) List(limit int) ([]model.Notification, error) {
+	return s.store.ListNotifications(model.AudienceAdmin, 0, limit)
+}
+
+func (s *NotificationService) UnreadCount() (int, error) {
+	return s.store.UnreadNotificationCount(model.AudienceAdmin, 0)
+}
+
+func (s *NotificationService) MarkRead(id int64) error {
+	return s.store.MarkNotificationRead(id, model.AudienceAdmin, 0)
+}
+
+func (s *NotificationService) MarkAllRead() error {
+	return s.store.MarkAllNotificationsRead(model.AudienceAdmin, 0)
 }
 
 // SettingsService exposes the document/field catalogs and the portal policy

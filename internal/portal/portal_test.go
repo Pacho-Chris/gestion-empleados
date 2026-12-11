@@ -15,6 +15,7 @@ import (
 
 	"wailsangular/internal/auth"
 	"wailsangular/internal/model"
+	"wailsangular/internal/notify"
 	"wailsangular/internal/portal"
 	"wailsangular/internal/storage"
 	"wailsangular/internal/store"
@@ -59,6 +60,7 @@ func setup(t *testing.T) (*portal.Server, *httptest.Server, *store.Store, int64)
 	if err != nil {
 		t.Fatal(err)
 	}
+	p.SetNotifier(notify.New(st))
 	p.SetSharing(true)
 	srv := httptest.NewServer(p.Handler())
 	t.Cleanup(srv.Close)
@@ -383,6 +385,139 @@ func TestPortalPdfDocument(t *testing.T) {
 	status, body = postDoc(t, client, base, "marriage_certificate", page, pngBytes)
 	if status != http.StatusOK || !strings.Contains(body, "Formato no admitido") {
 		t.Fatalf("image in PDF slot: code=%d body=%s", status, body)
+	}
+}
+
+func TestPortalCreatesAdminNotifications(t *testing.T) {
+	_, srv, st, _ := setup(t)
+	client := newClient(t)
+	base := srv.URL
+	login(t, client, base)
+	csrf := portalCSRF(t, client, base)
+
+	resp, err := client.PostForm(base+"/portal/profile", url.Values{
+		"_csrf": {csrf},
+		"Phone": {"0999999999"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+
+	status, body := postDoc(t, client, base, "cedula_front", csrf, pngBytes)
+	if status != http.StatusOK {
+		t.Fatalf("document upload: code=%d body=%s", status, body)
+	}
+
+	items, err := st.ListNotifications(model.AudienceAdmin, 0, 10)
+	if err != nil || len(items) < 2 {
+		t.Fatalf("admin notifications = %+v, err = %v", items, err)
+	}
+	kinds := map[string]bool{}
+	for _, item := range items {
+		kinds[item.Kind] = true
+	}
+	if !kinds[model.NotificationProfileUpdated] || !kinds[model.NotificationDocumentUploaded] {
+		t.Fatalf("missing admin notification kinds: %+v", kinds)
+	}
+}
+
+func TestPortalNotificationsPageAndOwnership(t *testing.T) {
+	_, srv, st, userID := setup(t)
+	client := newClient(t)
+	base := srv.URL
+	login(t, client, base)
+	csrf := portalCSRF(t, client, base)
+
+	own, err := st.UpsertNotification(model.NewNotification{
+		Audience: model.AudienceUser,
+		UserID:   userID,
+		Kind:     model.NotificationDocumentApproved,
+		Title:    "Documento aprobado",
+		Body:     "Tu Cédula — frontal fue aprobada.",
+		Link:     "/portal/archivos",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	otherUser, err := st.CreateUser(store.NewUser{Username: "otro", FullName: "Otro Empleado", PasswordHash: "x"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	otherNote, err := st.UpsertNotification(model.NewNotification{
+		Audience: model.AudienceUser,
+		UserID:   otherUser.ID,
+		Kind:     model.NotificationDocumentRejected,
+		Title:    "Documento rechazado",
+		Body:     "Notificación de otro empleado",
+		Link:     "/portal/archivos",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	code, body := getBody(t, client, base+"/portal/notificaciones")
+	if code != http.StatusOK || !strings.Contains(body, "Documento aprobado") || !strings.Contains(body, "Marcar todas") {
+		t.Fatalf("notifications page: code=%d body=%s", code, body)
+	}
+	if strings.Contains(body, "Notificación de otro empleado") {
+		t.Fatal("notifications page leaked another employee's notification")
+	}
+	code, countBody := getBody(t, client, base+"/portal/notificaciones/contador")
+	if code != http.StatusOK || !strings.Contains(countBody, "notif-badge") {
+		t.Fatalf("count partial: code=%d body=%s", code, countBody)
+	}
+
+	// Another employee's notification cannot be marked by this session.
+	resp, err := client.PostForm(base+"/portal/notificaciones/"+strconv.FormatInt(otherNote.ID, 10)+"/leer", url.Values{
+		"_csrf": {csrf},
+		"next":  {"/portal/archivos"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	otherItems, _ := st.ListNotifications(model.AudienceUser, otherUser.ID, 10)
+	if len(otherItems) != 1 || otherItems[0].Read {
+		t.Fatalf("another employee's notification was marked: %+v", otherItems)
+	}
+
+	resp, err = client.PostForm(base+"/portal/notificaciones/"+strconv.FormatInt(own.ID, 10)+"/leer", url.Values{
+		"_csrf": {csrf},
+		"next":  {"/portal/archivos"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	ownItems, _ := st.ListNotifications(model.AudienceUser, userID, 10)
+	if len(ownItems) != 1 || !ownItems[0].Read {
+		t.Fatalf("own notification was not marked: %+v", ownItems)
+	}
+
+	unread, _ := st.UnreadNotificationCount(model.AudienceUser, userID)
+	if unread != 0 {
+		t.Fatalf("unread after reading = %d", unread)
+	}
+
+	// Mark-all flow.
+	if _, err := st.UpsertNotification(model.NewNotification{
+		Audience: model.AudienceUser,
+		UserID:   userID,
+		Kind:     model.NotificationProfileUpdated,
+		Title:    "Dato actualizado",
+		Body:     "Prueba",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	resp, err = client.PostForm(base+"/portal/notificaciones/leer-todas", url.Values{"_csrf": {csrf}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	unread, _ = st.UnreadNotificationCount(model.AudienceUser, userID)
+	if unread != 0 {
+		t.Fatalf("unread after mark all = %d", unread)
 	}
 }
 

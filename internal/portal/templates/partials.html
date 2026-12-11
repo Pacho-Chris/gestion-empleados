@@ -26,6 +26,7 @@
     </a>
     {{if .User}}
     <div class="user-box">
+      {{template "notif-bell" .}}
       <div class="user-name">
         <strong>{{.User.FullName}}</strong>
         <span>@{{.User.Username}}</span>
@@ -38,6 +39,17 @@
     {{end}}
   </div>
 </header>
+{{end}}
+
+{{define "notif-bell"}}
+<a id="notif-bell" class="notif-bell" href="/portal/notificaciones" aria-label="Notificaciones" title="Notificaciones"
+   hx-get="/portal/notificaciones/contador" hx-trigger="load, every 30s" hx-swap="outerHTML">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+    <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"></path>
+    <path d="M10 21h4"></path>
+  </svg>
+  {{if .UnreadNotifications}}<span class="notif-badge">{{.UnreadNotifications}}</span>{{end}}
+</a>
 {{end}}
 
 {{define "footer"}}
@@ -171,6 +183,46 @@
   </div>
 
   <input type="hidden" id="docs-csrf" value="{{.CSRF}}">
+</section>
+{{end}}
+
+{{define "notifications"}}
+<section class="card upload-card">
+  <div class="upload-head">
+    <div>
+      <h2>Notificaciones</h2>
+      <p>{{len .Notifications}} aviso(s) · {{.UnreadNotifications}} sin leer</p>
+    </div>
+    {{if .UnreadNotifications}}
+    <form method="post" action="/portal/notificaciones/leer-todas">
+      <input type="hidden" name="_csrf" value="{{.CSRF}}">
+      <button class="btn ghost sm" type="submit">Marcar todas</button>
+    </form>
+    {{end}}
+  </div>
+
+  {{if .Error}}<div class="alert error">{{.Error}}</div>{{end}}
+
+  {{if .Notifications}}
+  <div class="notif-list">
+    {{range .Notifications}}
+    <form method="post" action="/portal/notificaciones/{{.ID}}/leer" class="notif-item{{if not .Read}} unread{{end}}">
+      <input type="hidden" name="_csrf" value="{{$.CSRF}}">
+      <input type="hidden" name="next" value="{{.Link}}">
+      <button type="submit" class="notif-button">
+        <span class="notif-dot" aria-hidden="true"></span>
+        <span class="notif-main">
+          <strong>{{.Title}}</strong>
+          <span>{{.Body}}</span>
+          <time>{{date .CreatedAt}}</time>
+        </span>
+      </button>
+    </form>
+    {{end}}
+  </div>
+  {{else}}
+  <p class="empty">No tienes notificaciones.</p>
+  {{end}}
 </section>
 {{end}}
 

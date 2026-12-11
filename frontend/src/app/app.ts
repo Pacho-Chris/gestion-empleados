@@ -1,6 +1,7 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { BRAND } from './core/brand';
+import { NotificationCenter } from './core/notifications';
 
 @Component({
   selector: 'app-root',
@@ -9,4 +10,6 @@ import { BRAND } from './core/brand';
 })
 export class App {
   protected readonly brand = BRAND;
+  private readonly notifications = inject(NotificationCenter);
+  protected readonly unread = this.notifications.unread;
 }

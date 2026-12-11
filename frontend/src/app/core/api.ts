@@ -4,6 +4,7 @@ import type { Catalog, User } from '../../../bindings/wailsangular/internal/mode
 export {
   FileService,
   ImportService,
+  NotificationService,
   SettingsService,
   ShareService,
   UserService,
@@ -23,6 +24,7 @@ export type {
   File,
   ImportResult,
   ImportStatus,
+  Notification,
   PortalCredentials,
   PortalPolicy,
   ResetPasswordResult,

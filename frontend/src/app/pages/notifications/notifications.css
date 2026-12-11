@@ -1,0 +1,44 @@
+:host { display: block; }
+
+.notif-list { display: flex; flex-direction: column; }
+.notif-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  width: 100%;
+  padding: 14px 18px;
+  border: 0;
+  border-top: 1px solid var(--rule-soft);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.notif-item:first-child { border-top: 0; }
+.notif-item:hover { background: var(--paper-2); }
+.notif-dot {
+  width: 7px;
+  height: 7px;
+  flex: 0 0 7px;
+  margin-top: 6px;
+  border-radius: 50%;
+  background: var(--rule);
+}
+.notif-item.unread .notif-dot { background: var(--stamp-red); }
+.notif-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.notif-main strong { font-size: 13px; font-weight: 600; }
+.notif-main span { font-size: 12px; color: var(--muted); }
+.notif-main time { margin-top: 2px; font-size: 10.5px; color: var(--muted); }
+.notif-item.unread .notif-main strong { color: var(--seal); }
+
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 32px 22px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 12px;
+}
+.empty-state strong { color: var(--ink); font-size: 14px; }

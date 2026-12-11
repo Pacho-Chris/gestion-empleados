@@ -13,6 +13,8 @@ import (
 	"net"
 	"net/http"
 	"regexp"
+	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -22,6 +24,7 @@ import (
 	"wailsangular/internal/auth"
 	"wailsangular/internal/brand"
 	"wailsangular/internal/model"
+	"wailsangular/internal/notify"
 	"wailsangular/internal/storage"
 	"wailsangular/internal/store"
 )
@@ -41,6 +44,7 @@ const (
 type Server struct {
 	store     *store.Store
 	storage   *storage.Storage
+	notifier  *notify.Service
 	addr      string
 	limiter   *auth.Limiter
 	templates *template.Template
@@ -88,21 +92,23 @@ type FieldSection struct {
 }
 
 type pageData struct {
-	Title        string
-	CSRF         string
-	Error        string
-	Notice       string
-	DocsError    string
-	User         *store.SessionInfo
-	Profile      *model.User
-	Docs         []DocSlot
-	DocsPresent  int
-	DocsTotal    int
-	DocsApproved int
-	Sections     []FieldSection
-	ReadOnly     []Field
-	ActivePage   string
-	Sharing      bool
+	Title               string
+	CSRF                string
+	Error               string
+	Notice              string
+	DocsError           string
+	User                *store.SessionInfo
+	Profile             *model.User
+	Docs                []DocSlot
+	DocsPresent         int
+	DocsTotal           int
+	DocsApproved        int
+	Sections            []FieldSection
+	ReadOnly            []Field
+	ActivePage          string
+	UnreadNotifications int
+	Notifications       []model.Notification
+	Sharing             bool
 }
 
 func New(st *store.Store, stg *storage.Storage, addr string) (*Server, error) {
@@ -131,6 +137,11 @@ func New(st *store.Store, stg *storage.Storage, addr string) (*Server, error) {
 // enabled only while cloudflared is alive and sharing.
 func (s *Server) SetSharing(active bool) {
 	s.sharing.Store(active)
+}
+
+// SetNotifier wires the notification service used by portal actions.
+func (s *Server) SetNotifier(service *notify.Service) {
+	s.notifier = service
 }
 
 func (s *Server) Sharing() bool { return s.sharing.Load() }
@@ -203,6 +214,10 @@ func (s *Server) routes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /login", s.handleLogin)
 	mux.HandleFunc("GET /portal", s.handleProfilePage)
 	mux.HandleFunc("GET /portal/archivos", s.handleDocumentsPage)
+	mux.HandleFunc("GET /portal/notificaciones", s.handleNotificationsPage)
+	mux.HandleFunc("GET /portal/notificaciones/contador", s.handleNotificationCount)
+	mux.HandleFunc("POST /portal/notificaciones/{id}/leer", s.handleNotificationRead)
+	mux.HandleFunc("POST /portal/notificaciones/leer-todas", s.handleNotificationsReadAll)
 	mux.HandleFunc("POST /portal/profile", s.handleProfile)
 	mux.HandleFunc("POST /portal/docs/{category}", s.handleDocumentUpload)
 	mux.HandleFunc("POST /portal/logout", s.handleLogout)
@@ -319,6 +334,82 @@ func (s *Server) handleDocumentsPage(w http.ResponseWriter, r *http.Request) {
 	s.render(w, "portal.html", data, http.StatusOK)
 }
 
+func (s *Server) handleNotificationsPage(w http.ResponseWriter, r *http.Request) {
+	info, ok := s.currentSession(r)
+	if !ok {
+		http.Redirect(w, r, "/", http.StatusSeeOther)
+		return
+	}
+	data, err := s.pageFor(info, "Notificaciones")
+	if err != nil {
+		s.render(w, "closed.html", pageData{Title: "Error", Error: err.Error()}, http.StatusInternalServerError)
+		return
+	}
+	items, err := s.store.ListNotifications(model.AudienceUser, info.UserID, 100)
+	if err != nil {
+		data.Error = "No se pudieron cargar las notificaciones."
+	}
+	data.Notifications = items
+	data.ActivePage = "notificaciones"
+	s.render(w, "portal.html", data, http.StatusOK)
+}
+
+func (s *Server) handleNotificationCount(w http.ResponseWriter, r *http.Request) {
+	info, ok := s.currentSession(r)
+	if !ok {
+		http.Error(w, "No autorizado", http.StatusUnauthorized)
+		return
+	}
+	data, err := s.pageFor(info, "Notificaciones")
+	if err != nil {
+		http.Error(w, "Error", http.StatusInternalServerError)
+		return
+	}
+	s.render(w, "notif-bell", data, http.StatusOK)
+}
+
+func (s *Server) handleNotificationRead(w http.ResponseWriter, r *http.Request) {
+	info, ok := s.currentSession(r)
+	if !ok {
+		http.Redirect(w, r, "/", http.StatusSeeOther)
+		return
+	}
+	if err := r.ParseForm(); err != nil || !validCSRF(r, info.CSRF) {
+		http.Error(w, "Solicitud no válida", http.StatusBadRequest)
+		return
+	}
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		http.Redirect(w, r, "/portal/notificaciones", http.StatusSeeOther)
+		return
+	}
+	_ = s.store.MarkNotificationRead(id, model.AudienceUser, info.UserID)
+	http.Redirect(w, r, safeNotificationNext(r.FormValue("next")), http.StatusSeeOther)
+}
+
+func (s *Server) handleNotificationsReadAll(w http.ResponseWriter, r *http.Request) {
+	info, ok := s.currentSession(r)
+	if !ok {
+		http.Redirect(w, r, "/", http.StatusSeeOther)
+		return
+	}
+	if err := r.ParseForm(); err != nil || !validCSRF(r, info.CSRF) {
+		http.Error(w, "Solicitud no válida", http.StatusBadRequest)
+		return
+	}
+	_ = s.store.MarkAllNotificationsRead(model.AudienceUser, info.UserID)
+	http.Redirect(w, r, "/portal/notificaciones", http.StatusSeeOther)
+}
+
+func safeNotificationNext(next string) string {
+	switch next {
+	case "/portal", "/portal/archivos", "/portal/notificaciones":
+		return next
+	default:
+		return "/portal/notificaciones"
+	}
+}
+
 // --- profile ---
 
 func (s *Server) handleProfile(w http.ResponseWriter, r *http.Request) {
@@ -382,6 +473,7 @@ func (s *Server) handleProfile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	previous, previousErr := s.store.GetUser(info.UserID)
 	if err := s.store.UpdatePortalProfile(info.UserID, update); err != nil {
 		s.renderDocsOrProfile(w, "profile", info, "No se pudieron guardar los datos.", "")
 		return
@@ -390,7 +482,24 @@ func (s *Server) handleProfile(w http.ResponseWriter, r *http.Request) {
 	for key := range submitted {
 		keys = append(keys, key)
 	}
-	_ = s.store.AddAudit("user", "portal.profile_update", "user", strings.Join(keys, ","))
+	sort.Strings(keys)
+	changedKeys := keys
+	if previousErr == nil {
+		changed := make([]string, 0, len(submitted))
+		for key, value := range submitted {
+			if userFieldValue(previous, key) != value {
+				changed = append(changed, key)
+			}
+		}
+		sort.Strings(changed)
+		changedKeys = changed
+	}
+	_ = s.store.AddAudit("user", "portal.profile_update", "user", strings.Join(changedKeys, ","))
+	if s.notifier != nil && len(changedKeys) > 0 {
+		if user, userErr := s.store.GetUser(info.UserID); userErr == nil {
+			_ = s.notifier.ProfileUpdated(user, changedKeys)
+		}
+	}
 
 	data, err := s.pageFor(info, "Mis datos")
 	if err != nil {
@@ -465,7 +574,7 @@ func (s *Server) handleDocumentUpload(w http.ResponseWriter, r *http.Request) {
 		s.renderDocError(w, info, "No se pudo guardar la imagen.")
 		return
 	}
-	_, oldStored, err := s.store.ReplaceDocument(info.UserID, category, stored, originalName, mimeType, hash, size, "portal", model.ReviewPending)
+	savedFile, oldStored, err := s.store.ReplaceDocument(info.UserID, category, stored, originalName, mimeType, hash, size, "portal", model.ReviewPending)
 	if err != nil {
 		_ = s.storage.Delete(info.UserID, stored)
 		s.renderDocError(w, info, "No se pudo registrar el documento.")
@@ -475,6 +584,11 @@ func (s *Server) handleDocumentUpload(w http.ResponseWriter, r *http.Request) {
 		_ = s.storage.Delete(info.UserID, oldStored)
 	}
 	_ = s.store.AddAudit("user", "document.capture", "file", category)
+	if s.notifier != nil {
+		if user, userErr := s.store.GetUser(info.UserID); userErr == nil {
+			_ = s.notifier.DocumentUploaded(user, savedFile, oldStored != "")
+		}
+	}
 
 	dataPage, err := s.pageFor(info, "Mis documentos")
 	if err != nil {
@@ -554,6 +668,9 @@ func (s *Server) pageFor(info store.SessionInfo, title string) (pageData, error)
 	data.Docs, data.DocsPresent, data.DocsTotal, data.DocsApproved = buildDocSlots(policy, files)
 	data.Sections = buildFieldSections(policy, user, nil)
 	data.ReadOnly = buildReadOnlyFields(policy, user)
+	if unread, countErr := s.store.UnreadNotificationCount(model.AudienceUser, info.UserID); countErr == nil {
+		data.UnreadNotifications = unread
+	}
 	return data, nil
 }
 

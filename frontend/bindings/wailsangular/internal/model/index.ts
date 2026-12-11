@@ -20,6 +20,7 @@ export type {
     File,
     ImportResult,
     ImportStatus,
+    Notification,
     PortalCredentials,
     PortalPolicy,
     ResetPasswordResult,

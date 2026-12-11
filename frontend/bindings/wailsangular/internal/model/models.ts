@@ -196,6 +196,23 @@ export interface ImportStatus {
 }
 
 /**
+ * Notification is a persisted inbox item for the admin or an employee.
+ */
+export interface Notification {
+    "ID": number;
+    "Audience": string;
+    "UserID": number;
+    "Kind": string;
+    "Title": string;
+    "Body": string;
+    "Link": string;
+    "EntityType": string;
+    "EntityID": number;
+    "Read": boolean;
+    "CreatedAt": string;
+}
+
+/**
  * PortalCredentials is the admin-only view of an employee's portal access.
  * Password is the stored plaintext copy, so the admin can always copy it.
  */
