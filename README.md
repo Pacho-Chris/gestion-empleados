@@ -41,7 +41,7 @@ cloudflared --version
 ## Arrancar
 
 ```bash
-cd wails-angular
+cd gestion-empleados
 
 wails3 task dev      # desarrollo con hot reload
 wails3 task build    # binario de producción
@@ -199,7 +199,7 @@ Todavía no hay historial de migraciones: el esquema es único (`PRAGMA user_ver
 ## Estructura
 
 ```
-wails-angular/
+gestion-empleados/
 ├── main.go                     # arranque, servicios Wails y portal
 ├── services.go                 # UserService, FileService, ImportService, SettingsService, NotificationService, ShareService
 ├── internal/
