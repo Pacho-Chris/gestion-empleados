@@ -93,12 +93,16 @@ export class Share implements OnInit, OnDestroy {
     return (this.policy()?.AllowUploadDocs ?? []).includes(key);
   }
 
-  protected toggleUpload(key: string, event: Event): void {
-    const checked = (event.target as HTMLInputElement).checked;
+  protected uploadMode(key: string): 'upload' | 'live' {
+    return this.uploadEnabled(key) ? 'upload' : 'live';
+  }
+
+  protected setUploadMode(key: string, event: Event): void {
+    const upload = (event.target as HTMLSelectElement).value === 'upload';
     this.policy.update((policy) => {
       if (!policy) return policy;
       const current = policy.AllowUploadDocs ?? [];
-      const docs = checked ? [...current, key] : current.filter((item) => item !== key);
+      const docs = upload ? [...current, key] : current.filter((item) => item !== key);
       return { ...policy, AllowUploadDocs: docs };
     });
   }

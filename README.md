@@ -87,7 +87,7 @@ Definido en `internal/model/catalog.go`:
 - Los documentos obligatorios no se pueden ocultar desde la configuración; el acta es opcional y empieza oculta.
 - El empleado ve el estado de sus documentos, pero no puede descargarlos; solo el admin accede a las imágenes y PDFs.
 - Límite: imágenes 6 MB (reducidas a 1600 px JPEG en el navegador); PDF 15 MB.
-- En **Configuración del portal** se puede desmarcar “Permitir archivo” por documento para exigir captura en vivo. El acta PDF no tiene cámara.
+- En **Configuración del portal** cada documento tiene un **método de carga**: “Cámara o archivo” o “Solo cámara”. El acta PDF usa “Solo archivo (PDF)” fijo.
 - Las imágenes se abren en un visor dentro de la ficha; los PDF se abren con el visor predeterminado del sistema.
 - Si no hay cámara o se niega el permiso, el empleado puede **elegir un archivo** cuando el admin lo permite.
 

@@ -36,10 +36,11 @@
           </section>
           <section>
             <h3 class="config-title">Documentos visibles</h3>
+            <p class="config-hint">Visibilidad: si aparece en el portal. Método: cómo lo completa el empleado.</p>
             <div class="check-list">
               @for (doc of documents(); track doc.Key) {
                 <div class="check-row doc-policy-row">
-                  <label class="check-inline">
+                  <label class="check-inline doc-visibility">
                     <input
                       type="checkbox"
                       [checked]="doc.Required || docVisible(doc.Key)"
@@ -51,15 +52,22 @@
                       <span class="badge gray">Obligatorio</span>
                     }
                   </label>
-                  <label class="check-inline upload-check" [class.disabled]="isFileOnly(doc) || !docVisible(doc.Key)">
-                    <input
-                      type="checkbox"
-                      [checked]="isFileOnly(doc) || uploadEnabled(doc.Key)"
-                      [disabled]="isFileOnly(doc) || !docVisible(doc.Key)"
-                      (change)="toggleUpload(doc.Key, $event)"
-                    />
-                    <span>{{ isFileOnly(doc) ? 'Solo archivo' : 'Permitir archivo' }}</span>
-                  </label>
+                  <div class="doc-method">
+                    @if (isFileOnly(doc)) {
+                      <span class="method-file-only">Solo archivo (PDF)</span>
+                    } @else {
+                      <select
+                        class="method-select"
+                        aria-label="Método de carga"
+                        [disabled]="!docVisible(doc.Key)"
+                        [value]="uploadMode(doc.Key)"
+                        (change)="setUploadMode(doc.Key, $event)"
+                      >
+                        <option value="upload">Cámara o archivo</option>
+                        <option value="live">Solo cámara</option>
+                      </select>
+                    }
+                  </div>
                 </div>
               }
             </div>

@@ -27,6 +27,7 @@
   color: var(--ink);
   letter-spacing: 0.01em;
 }
+.config-hint { margin: -1px 0 7px; font-size: 10.5px; color: var(--muted); line-height: 1.4; }
 .check-list { display: flex; flex-direction: column; }
 .check-row {
   display: flex;
@@ -46,7 +47,19 @@
 }
 .check-inline { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
 .check-inline.disabled { opacity: 0.5; }
-.upload-check { font-size: 10.5px; color: var(--muted); }
+.doc-visibility { flex: 1; }
+.doc-method { flex: 0 0 auto; }
+.method-select {
+  padding: 3px 6px;
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 10.5px;
+  cursor: pointer;
+}
+.method-select:disabled { opacity: 0.5; cursor: not-allowed; }
+.method-file-only { font-size: 10.5px; color: var(--muted); }
 
 .config-actions { display: flex; justify-content: flex-end; margin-top: 16px; }
 
@@ -110,7 +123,7 @@
   .config-grid { grid-template-columns: 1fr; gap: 18px; }
   .share-form { flex-direction: column; align-items: stretch; }
   .doc-policy-row { align-items: flex-start; padding: 7px 0; }
-  .upload-check { flex-basis: 100%; margin-left: 20px; }
+  .doc-method { flex-basis: 100%; margin-left: 20px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
