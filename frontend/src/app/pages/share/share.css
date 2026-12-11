@@ -15,9 +15,10 @@
 
 .config-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
   gap: 24px;
 }
+.config-grid > section { min-width: 0; }
 .config-title {
   margin: 0 0 7px;
   padding-bottom: 6px;
@@ -42,12 +43,13 @@
 
 .doc-policy-row {
   justify-content: space-between;
-  gap: 10px;
+  align-items: flex-start;
+  gap: 6px 10px;
   flex-wrap: wrap;
 }
 .check-inline { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
 .check-inline.disabled { opacity: 0.5; }
-.doc-visibility { flex: 1; }
+.doc-visibility { flex: 1 1 220px; min-width: 0; }
 .doc-method { flex: 0 0 auto; }
 .method-select {
   padding: 3px 6px;
@@ -114,16 +116,15 @@
 }
 .note strong { color: var(--ink); font-size: 11.5px; font-weight: 600; }
 
-@media (max-width: 1020px) {
+@media (max-width: 1240px) {
   .share-layout { grid-template-columns: 1fr; }
-  .config-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media (max-width: 700px) {
   .config-grid { grid-template-columns: 1fr; gap: 18px; }
   .share-form { flex-direction: column; align-items: stretch; }
-  .doc-policy-row { align-items: flex-start; padding: 7px 0; }
-  .doc-method { flex-basis: 100%; margin-left: 20px; }
+  .doc-policy-row { padding: 7px 0; }
+  .doc-method { flex-basis: calc(100% - 20px); margin-left: 20px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
