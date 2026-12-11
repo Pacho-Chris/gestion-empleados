@@ -8,7 +8,7 @@ Panel de administración con **Wails v3 + Angular 22**; portal público con **Go
 
 - Ficha completa por empleado: identificación, datos personales, contacto, emergencia y datos laborales.
 - **Cédula y pasaporte obligatorios** en el alta/edición manual, con unicidad.
-- **Importación inicial desde CSV** con vista previa y una sola carga permitida.
+- **Importación inicial desde JSON** con vista previa y una sola carga permitida.
 - **Cargas familiares** por empleado (hijos, cónyuge, padre/madre u otros) con edad calculada.
 - **Catálogo de documentos definido en código**: cédula frontal, cédula trasera, pasaporte, foto de perfil y acta de matrimonio (PDF opcional).
 - El **empleado los captura desde el portal** con cámara en vivo o subiendo un archivo, según lo permita el admin.
@@ -50,10 +50,10 @@ wails3 task build    # binario de producción
 
 ## Flujo de uso
 
-1. **Empleados → Importar CSV**: selecciona `DETALLE PARA FICHAS LIDENAR.csv`.
-2. Revisa la vista previa: empleados, cargas, usuarios propuestos, errores y advertencias (el CSV no trae pasaporte).
+1. **Empleados → Importar fichas**: selecciona el `.json` generado con la plantilla.
+2. Revisa la vista previa: empleados, cargas, usuarios propuestos, errores y advertencias.
 3. Confirma la importación. Solo se permite **una vez**; después el botón queda bloqueado.
-4. Completa el **número de pasaporte** de cada ficha (el CSV solo trae la cédula).
+4. Completa el **número de pasaporte** de cada ficha si el archivo no lo traía.
 5. **Compartir → Configuración del portal**: marca los datos editables y los documentos visibles.
 6. **Generar enlace** y mándalo a los empleados.
 7. Cada empleado entra, revisa **Datos**, sube sus documentos en **Archivos** y toma foto de su cédula frontal/trasera, pasaporte y perfil.
@@ -62,15 +62,51 @@ wails3 task build    # binario de producción
 
 No hay tokens: el enlace es directamente la URL aleatoria del túnel.
 
-## Importación del CSV
+## Importación de fichas (JSON)
 
-- Columnas mapeadas por **encabezado** (sin importar el orden); separador `;` o `,`, BOM y `NA`/vacíos se toleran.
-- Fechas `D/M/YYYY` se convierten a ISO (`YYYY-MM-DD`).
-- `# DE IDENTIFICACION` se guarda como **cédula** (única). Si el CSV tuviera una columna de pasaporte, también se importa; si no, queda pendiente.
+La carga inicial acepta **JSON** y es global y única: si hay errores no se escribe nada y se puede corregir el archivo y reintentar.
+
+El documento completo está en `frontend/public/plantilla-empleados.json` y se puede descargar desde el modal con **Descargar plantilla JSON**. Estructura mínima:
+
+```json
+{
+  "schemaVersion": 1,
+  "employees": [
+    {
+      "identification": "1234567890",
+      "fullName": "PEREZ GOMEZ JUAN CARLOS",
+      "birthDate": "1990-05-17",
+      "workEmail": "jperez@example.com",
+      "dependents": [
+        {
+          "fullName": "PEREZ GOMEZ ANA SOFIA",
+          "relationship": "Hijo/a",
+          "birthDate": "2016-08-09",
+          "declaredAge": 9
+        }
+      ]
+    }
+  ]
+}
+```
+
+Reglas del formato:
+
+- `schemaVersion` debe ser `1`; también se acepta un array de empleados en la raíz.
+- `identification` y `fullName` son obligatorios. El resto puede ser `null` o faltar.
+- Fechas en ISO `YYYY-MM-DD` (también se toleran `D/M/YYYY` y `D-M-YYYY`).
+- Cédulas, pasaportes y teléfonos van como **string** para conservar ceros a la izquierda.
+- `relationship` usa `Hijo/a`, `Cónyuge/Pareja`, `Padre/Madre` u `Otro`.
+- Cargas familiares en `dependents[]`, sin límite de hijos.
+- Un campo desconocido o una cédula duplicada produce un error por empleado en la vista previa.
+- `employmentStatus` distinto de `ACTIVO` deja la ficha visible pero deshabilita el acceso al portal.
 - Usuario del portal derivado del mail empresarial (o personal, o el nombre) y contraseña aleatoria de 16 caracteres.
-- Los pares `edad N` / `fecha de nacimiento N` se convierten en cargas `Hijo N` (el CSV no trae el nombre del hijo; se puede editar después).
-- `ESTATUS` distinto de `ACTIVO` deja la ficha visible pero deshabilita el acceso al portal.
-- Si hay errores, no se escribe nada y se puede corregir el archivo y reintentar.
+
+### Generar el JSON con una IA
+
+El modal incluye **Copiar prompt para IA**: copia un prompt con una verificación previa, el esquema, una ayuda de mapeo para tablas con encabezados similares y las reglas de validación. Si la IA no puede identificar la cédula, los nombres o el mapeo de una columna, debe preguntar antes de generar el JSON. El texto vive en `frontend/public/prompt-importacion.txt`.
+
+> **Privacidad:** el archivo contiene cédulas, direcciones y contactos. Usa una IA local o aprobada por la empresa. Si usas una IA en la nube, elimina columnas innecesarias y evita pegar datos reales de más. La app valida y muestra una vista previa antes de escribir nada, pero la revisión final siempre es responsabilidad del administrador.
 
 ## Catálogo de documentos
 
@@ -168,7 +204,7 @@ wails-angular/
 ├── services.go                 # UserService, FileService, ImportService, SettingsService, NotificationService, ShareService
 ├── internal/
 │   ├── auth/                   # Argon2id, tokens, generador, rate limit
-│   ├── importer/               # parseo y validación del CSV (sin DB)
+│   ├── importer/               # parseo y validación del JSON (sin DB)
 │   ├── model/                  # tipos compartidos + catálogo de documentos y campos
 │   ├── notify/                 # textos y creación de notificaciones
 │   ├── portal/                 # servidor HTTP, plantillas, HTMX, captura de cámara
@@ -176,7 +212,7 @@ wails-angular/
 │   ├── store/                  # SQLite, fichas, cargas, documentos, política y notificaciones
 │   └── tunnel/                 # cloudflared, espera y verificación de la URL
 ├── frontend/src/app/
-│   ├── pages/users/            # listado e importador CSV
+│   ├── pages/users/            # listado e importador JSON
 │   ├── pages/user-detail/      # ficha, documentos, cargas y credenciales
 │   ├── pages/share/            # configuración del portal y enlace
 │   ├── pages/notifications/    # bandeja del admin
@@ -192,13 +228,13 @@ cd frontend && npx ng test --watch=false
 cd frontend && npx ng build
 ```
 
-Se prueba: importación única con el CSV real, cédula/pasaporte obligatorios, cargas familiares, política del portal, actualización de perfil permitida/ignorada, captura con validación de imagen y CSRF, versionado de documentos (pendiente, vigente, historial, rechazo y solicitud de actualización), ocultamiento de documentos al empleado, notificaciones (creación, dedupe, lecturas, aislamiento por usuario y migración aditiva) y recreación del esquema antiguo.
+Se prueba: importación única con JSON, cédula/pasaporte obligatorios, cargas familiares, duplicados, fechas inválidas, campos desconocidos, política del portal, actualización de perfil permitida/ignorada, captura con validación de imagen y CSRF, versionado de documentos (pendiente, vigente, historial, rechazo y solicitud de actualización), ocultamiento de documentos al empleado, notificaciones (creación, dedupe, lecturas, aislamiento por usuario y migración aditiva) y recreación del esquema antiguo.
 
 Prueba manual recomendada: abrir el enlace compartido desde el móvil, capturar los cuatro documentos, aprobar/rechazar desde la ficha y comprobar que el empleado no puede descargarlos.
 
 ## Limitaciones actuales
 
-- La importación CSV es global y única; para rehacerla hay que borrar la base de datos.
+- La importación inicial es global y única; para rehacerla hay que borrar la base de datos.
 - Sin recuperación de contraseña por email: el admin la consulta o la resetea.
 - Sin cifrado de la base de datos local ni de las imágenes de identidad.
 - Sin named tunnel ni modo headless 24/7.
