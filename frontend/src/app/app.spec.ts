@@ -20,6 +20,6 @@ describe('App', () => {
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
     const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('.brand-text strong')?.textContent).toContain(BRAND.name);
+    expect(compiled.querySelector('.rail-brand-text strong')?.textContent).toContain(BRAND.name);
   });
 });

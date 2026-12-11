@@ -2,7 +2,11 @@
   <div>
     <h1 class="page-title">Empleados</h1>
     <p class="page-sub">
-      {{ filtered().length }} de {{ users().length }} ficha(s) · datos personales, laborales y cargas familiares
+      @if (query()) {
+        {{ filtered().length }} de {{ users().length }} {{ users().length === 1 ? 'ficha' : 'fichas' }}
+      } @else {
+        {{ users().length }} {{ users().length === 1 ? 'ficha' : 'fichas' }} · datos personales, laborales y cargas familiares
+      }
     </p>
   </div>
   <div class="page-actions">
@@ -37,101 +41,102 @@
 }
 
 <div class="card">
-  <div class="card-head">
-    <div>
-      <h2 class="section-title">Fichas</h2>
-      <p class="section-sub">Cada empleado entra al portal con su propio usuario y contraseña</p>
-    </div>
+  <div class="toolbar">
     <label class="search-box users-filter">
-      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
         <circle cx="11" cy="11" r="7"></circle>
         <path d="m20 20-3.5-3.5"></path>
       </svg>
-      <input type="search" [value]="query()" (input)="onSearch($event)" placeholder="Buscar por nombre, cédula o cargo…" />
+      <input type="search" [value]="query()" (input)="onSearch($event)" placeholder="Nombre, cédula, cargo o ciudad" aria-label="Buscar empleados" />
     </label>
+    <span class="toolbar-meta">Fichas ordenadas por nombre</span>
   </div>
 
-  <div class="card-body tight">
-    @if (loading()) {
-      <p class="loading">Cargando empleados…</p>
-    } @else if (filtered().length) {
-      <div class="table-wrap">
-        <table class="table">
-          <thead>
+  @if (loading()) {
+    <p class="loading">Cargando empleados…</p>
+  } @else if (filtered().length) {
+    <div class="table-wrap">
+      <table class="table employees-table">
+        <thead>
+          <tr>
+            <th>Empleado</th>
+            <th>Cédula</th>
+            <th>Pasaporte</th>
+            <th>Cargo</th>
+            <th>Documentos</th>
+            <th>Estado</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (user of filtered(); track user.ID) {
             <tr>
-              <th>Empleado</th>
-              <th>Cédula</th>
-              <th>Pasaporte</th>
-              <th>Cargo</th>
-              <th>Docs</th>
-              <th>Estado</th>
-              <th></th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (user of filtered(); track user.ID) {
-              <tr>
-                <td>
-                  <a class="cell-user" [routerLink]="['/usuarios', user.ID]">
-                    <span class="avatar">{{ initials(user.FullName, user.Username) }}</span>
-                    <span>
-                      <strong>{{ fullName(user.FullName, user.Username) }}</strong>
-                      <span>{{ user.Email || user.PersonalEmail || 'Sin correo' }}{{ user.City ? ' · ' + user.City : '' }}</span>
+              <td class="col-person">
+                <a class="cell-user" [routerLink]="['/usuarios', user.ID]">
+                  <span class="avatar">{{ initials(user.FullName, user.Username) }}</span>
+                  <span>
+                    <strong>{{ fullName(user.FullName, user.Username) }}</strong>
+                    <span class="cell-meta">
+                      <span>{{ user.Email || user.PersonalEmail || 'Sin correo' }}</span>
+                      @if (user.City) {
+                        <span class="cell-meta-city">{{ user.City }}</span>
+                      }
                     </span>
-                  </a>
-                </td>
-                <td>
-                  @if (user.CedulaNumber) {
-                    <span class="mono">{{ user.CedulaNumber }}</span>
-                  } @else {
-                    <span class="muted">—</span>
-                  }
-                </td>
-                <td>
-                  @if (user.PassportNumber) {
-                    <span class="mono">{{ user.PassportNumber }}</span>
-                  } @else {
-                    <span class="badge gray">Pendiente</span>
-                  }
-                </td>
-                <td>
-                  <strong>{{ user.Position || '—' }}</strong>
-                  @if (user.FunctionalArea) {
-                    <span class="cell-sub">{{ user.FunctionalArea }}</span>
-                  }
-                </td>
-                <td>
-                  <strong>{{ user.DocsUploaded }}/{{ requiredDocs() }}</strong>
-                  <span class="cell-sub">{{ user.DocsApproved }} aprobado(s)</span>
-                </td>
-                <td>
-                  @if (complete(user)) {
-                    <span class="badge green">Completo</span>
-                  } @else {
-                    <span class="badge red">Incompleto</span>
-                  }
-                  @if (user.Status !== 'active') {
-                    <span class="badge gray">Acceso off</span>
-                  }
-                </td>
-                <td class="right">
-                  <a class="btn ghost sm" [routerLink]="['/usuarios', user.ID]">Ver ficha</a>
-                </td>
-              </tr>
-            }
-          </tbody>
-        </table>
-      </div>
-    } @else {
-      <p class="empty">
-        @if (users().length) {
-          No hay empleados que coincidan con “{{ query() }}”.
-        } @else {
-          Aún no hay empleados. Importa el CSV o crea el primero con “Nuevo empleado”.
-        }
-      </p>
-    }
-  </div>
+                  </span>
+                </a>
+              </td>
+              <td class="col-id">
+                @if (user.CedulaNumber) {
+                  <span class="mono">{{ user.CedulaNumber }}</span>
+                } @else {
+                  <span class="muted">—</span>
+                }
+              </td>
+              <td class="col-passport">
+                @if (user.PassportNumber) {
+                  <span class="mono">{{ user.PassportNumber }}</span>
+                } @else {
+                  <span class="badge gray">Pendiente</span>
+                }
+              </td>
+              <td class="col-role">
+                <strong>{{ user.Position || '—' }}</strong>
+                @if (user.FunctionalArea) {
+                  <span class="cell-sub">{{ user.FunctionalArea }}</span>
+                }
+              </td>
+              <td class="col-docs nowrap">
+                <strong class="docs-count">{{ user.DocsUploaded }}/{{ requiredDocs() }}</strong>
+                <span class="cell-sub">{{ user.DocsApproved }} {{ user.DocsApproved === 1 ? 'aprobado' : 'aprobados' }}</span>
+              </td>
+              <td class="col-status">
+                @if (complete(user)) {
+                  <span class="badge green">Completo</span>
+                } @else {
+                  <span class="badge red">Incompleto</span>
+                }
+                @if (user.Status !== 'active') {
+                  <span class="badge gray">Acceso off</span>
+                }
+              </td>
+              <td class="col-action right nowrap">
+                <a class="row-link" [routerLink]="['/usuarios', user.ID]">Ver ficha</a>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  } @else {
+    <div class="empty">
+      @if (users().length) {
+        <p>No hay empleados que coincidan con “{{ query() }}”.</p>
+      } @else {
+        <p>Aún no hay empleados. Importa el CSV de fichas o crea el primero.</p>
+        <button type="button" class="btn sm" (click)="openCreate()">Crear el primer empleado</button>
+      }
+    </div>
+  }
 </div>
 
 @if (importOpen()) {
@@ -153,7 +158,7 @@
           <label class="file-pick">
             <span class="label">Archivo CSV</span>
             <input type="file" accept=".csv,text/csv" (change)="onCSVSelected($event)" />
-            <span class="hint">{{ importFileName() || 'Selecciona “DETALLE PARA FICHAS LIDENAR.csv” u otro con el mismo encabezado.' }}</span>
+            <span class="hint">{{ importFileName() || 'Selecciona el CSV de fichas. Debe incluir el mismo encabezado que la plantilla.' }}</span>
           </label>
         }
 
@@ -169,15 +174,15 @@
           <div class="metrics mt">
             <div class="metric">
               <strong>{{ preview.Employees }}</strong>
-              <span>empleado(s)</span>
+              <span>{{ preview.Employees === 1 ? 'empleado' : 'empleados' }}</span>
             </div>
             <div class="metric">
               <strong>{{ preview.Dependents }}</strong>
-              <span>carga(s) familiar(es)</span>
+              <span>{{ preview.Dependents === 1 ? 'carga familiar' : 'cargas familiares' }}</span>
             </div>
             <div class="metric">
               <strong>{{ preview.Errors?.length || 0 }}</strong>
-              <span>error(es)</span>
+              <span>{{ (preview.Errors?.length || 0) === 1 ? 'error' : 'errores' }}</span>
             </div>
           </div>
 

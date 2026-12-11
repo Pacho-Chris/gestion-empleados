@@ -6,7 +6,6 @@ import { UserService, type User, type UserInput } from '../../core/api';
   selector: 'app-user-form',
   imports: [ReactiveFormsModule],
   templateUrl: './user-form.html',
-  styleUrl: './user-form.css',
 })
 export class UserForm {
   readonly mode = input<'create' | 'edit'>('create');

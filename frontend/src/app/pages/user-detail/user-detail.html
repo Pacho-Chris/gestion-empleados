@@ -9,7 +9,7 @@
 } @else if (error() && !user()) {
   <div class="alert error">{{ error() }}</div>
 } @else if (user(); as user) {
-  <div class="page-head">
+  <section class="card identity">
     <div class="profile-head">
       <span class="avatar avatar-lg">
         @if (photoURL()) {
@@ -18,14 +18,14 @@
           {{ initials(user.FullName, user.Username) }}
         }
       </span>
-      <div>
+      <div class="identity-main">
         <h1 class="page-title">{{ fullName(user.FullName, user.Username) }}</h1>
-        <p class="page-sub">
-          &#64;{{ user.Username }}
-          @if (user.Position) { · {{ user.Position }} }
-          @if (user.CedulaNumber) { · C.I. {{ user.CedulaNumber }} }
+        <p class="identity-meta">
+          <span class="mono">&#64;{{ user.Username }}</span>
+          @if (user.Position) { <span>{{ user.Position }}</span> }
+          @if (user.CedulaNumber) { <span>C.I. {{ user.CedulaNumber }}</span> }
         </p>
-        <p class="page-sub">
+        <div class="identity-badges">
           @if (complete()) {
             <span class="badge green">Ficha completa</span>
           } @else {
@@ -37,7 +37,7 @@
           } @else {
             <span class="badge gray">Acceso deshabilitado</span>
           }
-        </p>
+        </div>
       </div>
     </div>
     <div class="page-actions">
@@ -46,7 +46,7 @@
       </button>
       <button type="button" class="btn danger" (click)="deleteUser()">Eliminar</button>
     </div>
-  </div>
+  </section>
 
   @if (error()) {
     <div class="alert error mb">{{ error() }}</div>
@@ -56,10 +56,10 @@
   }
   @if (!complete()) {
     <div class="alert error mb">
-      Ficha incompleta:
-      @if (!user.PassportNumber) { falta el número de pasaporte. }
+      <strong>Ficha incompleta.</strong>
+      @if (!user.PassportNumber) { Falta el número de pasaporte. }
       @if (user.DocsApproved < requiredDocs()) {
-        faltan documentos aprobados ({{ user.DocsApproved }}/{{ requiredDocs() }}). El empleado los carga desde el portal.
+        Faltan documentos aprobados ({{ user.DocsApproved }}/{{ requiredDocs() }}). El empleado los carga desde el portal.
       }
     </div>
   }
@@ -68,8 +68,8 @@
     <section class="card">
       <div class="card-head">
         <div>
-          <h2 class="section-title">Ficha del empleado</h2>
-          <p class="section-sub">Datos personales, de contacto y laborales</p>
+          <h2 class="section-title">Datos del empleado</h2>
+          <p class="section-sub">Identificación, contacto y datos laborales</p>
         </div>
         @if (!editing()) {
           <button type="button" class="btn ghost sm" (click)="editing.set(true)">Editar</button>
@@ -146,7 +146,7 @@
           </dl>
 
           <p class="hint mt">
-            Creada {{ formatDate(user.CreatedAt) }} · Actualizada {{ formatDate(user.UpdatedAt) }}
+            Creada el {{ formatDate(user.CreatedAt) }}. Actualizada el {{ formatDate(user.UpdatedAt) }}.
           </p>
         }
       </div>
@@ -158,7 +158,7 @@
           <div>
             <h2 class="section-title">Documentos</h2>
             <p class="section-sub">
-              {{ user.DocsUploaded }}/{{ requiredDocs() }} cargados · {{ user.DocsApproved }} aprobados
+              {{ user.DocsUploaded }}/{{ requiredDocs() }} cargados · {{ user.DocsApproved }} {{ user.DocsApproved === 1 ? 'aprobado' : 'aprobados' }}
             </p>
           </div>
         </div>
@@ -177,9 +177,12 @@
                     }
                     <div class="doc-admin-main">
                       <strong>{{ doc.Label }}</strong>
-                      <span class="cell-sub">
-                        {{ statusLabel(file) }} · {{ formatDate(file.UploadedAt) }}
-                        @if (isPdf(file.Mime)) { · {{ formatBytes(file.Size) }} }
+                      <span class="doc-meta-line">
+                        <span class="badge {{ file.ReviewStatus === 'approved' ? 'green' : file.ReviewStatus === 'rejected' ? 'red' : 'ochre' }}">
+                          {{ statusLabel(file) }}
+                        </span>
+                        <span class="cell-sub">{{ formatDate(file.UploadedAt) }}</span>
+                        @if (isPdf(file.Mime)) { <span class="cell-sub">{{ formatBytes(file.Size) }}</span> }
                       </span>
                       @if (file.ReviewNote) {
                         <span class="doc-admin-note">{{ file.ReviewNote }}</span>
@@ -192,10 +195,10 @@
                         <button type="button" class="btn ghost sm" (click)="openViewer(file, doc.Label)">Ver</button>
                       }
                       @if (file.ReviewStatus !== 'approved') {
-                        <button type="button" class="btn ghost sm" (click)="reviewDoc(file, 'approved')">Aprobar</button>
+                        <button type="button" class="btn approve sm" (click)="reviewDoc(file, 'approved')">Aprobar</button>
                       }
                       @if (file.ReviewStatus !== 'rejected') {
-                        <button type="button" class="btn ghost sm" (click)="reviewDoc(file, 'rejected')">Rechazar</button>
+                        <button type="button" class="btn reject sm" (click)="reviewDoc(file, 'rejected')">Rechazar</button>
                       }
                       <button type="button" class="btn ghost sm" (click)="downloadDoc(file)">Descargar</button>
                     </div>
@@ -263,7 +266,7 @@
     <div class="card-head">
       <div>
         <h2 class="section-title">Cargas familiares</h2>
-        <p class="section-sub">{{ dependents().length }} carga(s) registrada(s) · hijos, cónyuge u otros</p>
+        <p class="section-sub">{{ dependents().length }} {{ dependents().length === 1 ? 'carga registrada' : 'cargas registradas' }} · hijos, cónyuge u otros</p>
       </div>
       <button type="button" class="btn ghost sm" (click)="openDependent()">+ Agregar carga</button>
     </div>
@@ -273,7 +276,7 @@
         <div class="list">
           @for (dep of dependents(); track dep.ID) {
             <div class="dependent-row">
-              <span class="list-icon gray" aria-hidden="true">👪</span>
+              <span class="dep-mark" aria-hidden="true">{{ initials(dep.FullName, dep.Relationship) }}</span>
               <span class="list-main">
                 <strong>{{ dep.FullName }}</strong>
                 <span>

@@ -3,7 +3,12 @@
   {{template "topbar" .}}
   <main class="container narrow">
     <div class="card center">
-      <div class="lock">🔒</div>
+      <div class="lock">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+          <rect x="4" y="10" width="16" height="10" rx="1.5"></rect>
+          <path d="M8 10V7a4 4 0 0 1 8 0v3"></path>
+        </svg>
+      </div>
       <h1>Acceso no habilitado</h1>
       <p class="muted lead">El administrador no está compartiendo el portal en este momento.</p>
       <p class="muted mt">Pide un enlace nuevo al administrador cuando vuelva a habilitarlo.</p>

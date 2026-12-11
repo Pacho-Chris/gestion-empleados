@@ -1,34 +1,33 @@
 <div class="app-shell">
-  <header class="topbar">
-    <div class="topbar-inner">
-      <a class="brand" routerLink="/usuarios">
-        <span class="logo">{{ brand.logo }}</span>
-        <span class="brand-text">
-          <strong>{{ brand.name }}</strong>
-          <span class="brand-divider"></span>
-          <span class="brand-sub">{{ brand.tagline }}</span>
-        </span>
-      </a>
+  <aside class="rail">
+    <a class="rail-brand" routerLink="/usuarios" aria-label="Gestión de Empleados">
+      <span class="rail-mark">{{ brand.logo }}</span>
+      <span class="rail-brand-text">
+        <strong>{{ brand.name }}</strong>
+        <span>{{ brand.tagline }}</span>
+      </span>
+    </a>
 
-      <nav class="main-nav" aria-label="Secciones">
-        <a routerLink="/usuarios" routerLinkActive="active" ariaCurrentWhenActive="page">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-            <circle cx="9" cy="8" r="3.5"></circle>
-            <path d="M2.5 20c.8-3.4 3.4-5 6.5-5s5.7 1.6 6.5 5"></path>
-            <path d="M16.5 5.5a3 3 0 0 1 0 5.6M18 20c-.2-1.9-.8-3.4-1.8-4.5"></path>
-          </svg>
-          Empleados
-        </a>
-        <a routerLink="/compartir" routerLinkActive="active" ariaCurrentWhenActive="page">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-            <path d="M10 13a5 5 0 0 0 7.5.5l2-2a5 5 0 0 0-7-7l-1.2 1.2"></path>
-            <path d="M14 11a5 5 0 0 0-7.5-.5l-2 2a5 5 0 0 0 7 7l1.2-1.2"></path>
-          </svg>
-          Compartir
-        </a>
-      </nav>
-    </div>
-  </header>
+    <nav class="rail-nav" aria-label="Secciones">
+      <a routerLink="/usuarios" routerLinkActive="active" ariaCurrentWhenActive="page">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+          <circle cx="9" cy="8" r="3.5"></circle>
+          <path d="M2.5 20c.8-3.4 3.4-5 6.5-5s5.7 1.6 6.5 5"></path>
+          <path d="M16.5 5.5a3 3 0 0 1 0 5.6M18 20c-.2-1.9-.8-3.4-1.8-4.5"></path>
+        </svg>
+        Empleados
+      </a>
+      <a routerLink="/compartir" routerLinkActive="active" ariaCurrentWhenActive="page">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+          <path d="M10 13a5 5 0 0 0 7.5.5l2-2a5 5 0 0 0-7-7l-1.2 1.2"></path>
+          <path d="M14 11a5 5 0 0 0-7.5-.5l-2 2a5 5 0 0 0 7 7l1.2-1.2"></path>
+        </svg>
+        Compartir
+      </a>
+    </nav>
+
+    <p class="rail-note">Los datos y documentos permanecen en este equipo.</p>
+  </aside>
 
   <main class="page">
     <router-outlet />
