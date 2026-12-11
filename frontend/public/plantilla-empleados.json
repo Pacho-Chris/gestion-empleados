@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "employees": [
+    {
+      "identification": "1234567890",
+      "passport": null,
+      "fullName": "PEREZ GOMEZ JUAN CARLOS",
+      "employmentStatus": "ACTIVO",
+      "gender": "MASCULINO",
+      "birthDate": "1990-05-17",
+      "nationality": "ECUATORIANA",
+      "educationLevel": "SUPERIOR",
+      "profession": "INGENIERO",
+      "homePhone": null,
+      "mobilePhone": "0999999999",
+      "personalEmail": "juan.perez@example.com",
+      "address": "CALLE EJEMPLO 123",
+      "maritalStatus": "CASADO",
+      "marriageDate": "2015-02-14",
+      "emergencyContactName": "MARIA GOMEZ",
+      "emergencyContactPhone": "0988888888",
+      "conadisCard": null,
+      "functionalArea": "ADMINISTRATIVO",
+      "position": "ANALISTA",
+      "managerName": "PEDRO RAMIREZ",
+      "managerPhone": "0977777777",
+      "hireDate": "2020-01-15",
+      "workPhone": null,
+      "workEmail": "jperez@example.com",
+      "city": "CUENCA",
+      "officeAddress": "AV. EJEMPLO 456, OFICINA 2",
+      "dependents": [
+        {
+          "fullName": "PEREZ GOMEZ ANA SOFIA",
+          "relationship": "Hijo/a",
+          "birthDate": "2016-08-09",
+          "declaredAge": 9
+        },
+        {
+          "fullName": "PEREZ GOMEZ LUIS ANDRES",
+          "relationship": "Hijo/a",
+          "birthDate": "2019-11-30",
+          "declaredAge": 6
+        }
+      ]
+    }
+  ]
+}

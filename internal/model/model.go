@@ -96,17 +96,19 @@ type PortalCredentials struct {
 	Password string
 }
 
-// ImportResult summarizes a successful one-time CSV import.
+// ImportResult summarizes a successful one-time import.
 type ImportResult struct {
 	Employees  int
 	Dependents int
 	ImportedAt string
 }
 
-// CSVIssue is a validated problem from a CSV row, surfaced in the preview.
+// CSVIssue is a validated problem from an import file, surfaced in the
+// preview. Employee labels the affected employee for JSON imports.
 type CSVIssue struct {
-	Row     int
-	Message string
+	Row      int
+	Employee string
+	Message  string
 }
 
 // CSVRowPreview is one employee row as it would be imported.
@@ -120,8 +122,9 @@ type CSVRowPreview struct {
 }
 
 // CSVPreview is the non-destructive result shown before confirming the
-// one-time import.
+// one-time import. Format is "csv" or "json".
 type CSVPreview struct {
+	Format          string
 	AlreadyImported bool
 	ImportedAt      string
 	Employees       int
@@ -131,7 +134,7 @@ type CSVPreview struct {
 	Warnings        []CSVIssue
 }
 
-// ImportStatus tells the UI whether the one-time CSV load already happened.
+// ImportStatus tells the UI whether the one-time load already happened.
 type ImportStatus struct {
 	Imported   bool
 	ImportedAt string

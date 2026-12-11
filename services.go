@@ -448,14 +448,15 @@ func portalStatus(employmentStatus string) string {
 	return model.StatusDisabled
 }
 
-// --- CSV import ---
+// --- one-time import (CSV or JSON) ---
 
-// ImportService performs the one-time initial load of employees from the CSV.
+// ImportService performs the one-time initial load of employees from a CSV or
+// JSON file.
 type ImportService struct {
 	store *store.Store
 }
 
-// Status reports whether the initial CSV load already happened.
+// Status reports whether the initial load already happened.
 func (s *ImportService) Status() (model.ImportStatus, error) {
 	imported, importedAt, err := s.store.ImportStatus()
 	if err != nil {
@@ -464,7 +465,14 @@ func (s *ImportService) Status() (model.ImportStatus, error) {
 	return model.ImportStatus{Imported: imported, ImportedAt: importedAt}, nil
 }
 
+// PreviewCSV keeps the original binding for callers that only speak CSV.
 func (s *ImportService) PreviewCSV(data []byte) (model.CSVPreview, error) {
+	return s.PreviewFile("import.csv", data)
+}
+
+// PreviewFile parses a CSV or JSON file and reports what would be imported
+// without writing anything.
+func (s *ImportService) PreviewFile(name string, data []byte) (model.CSVPreview, error) {
 	preview := model.CSVPreview{Rows: []model.CSVRowPreview{}, Errors: []model.CSVIssue{}, Warnings: []model.CSVIssue{}}
 
 	imported, importedAt, err := s.store.ImportStatus()
@@ -474,12 +482,13 @@ func (s *ImportService) PreviewCSV(data []byte) (model.CSVPreview, error) {
 	preview.AlreadyImported = imported
 	preview.ImportedAt = importedAt
 
-	parsed := importer.Parse(data)
+	parsed := importer.ParseFile(name, data)
+	preview.Format = parsed.Format
 	for _, issue := range parsed.Errors {
-		preview.Errors = append(preview.Errors, model.CSVIssue{Row: issue.Row, Message: issue.Message})
+		preview.Errors = append(preview.Errors, model.CSVIssue{Row: issue.Row, Employee: issue.Employee, Message: issue.Message})
 	}
 	for _, issue := range parsed.Warnings {
-		preview.Warnings = append(preview.Warnings, model.CSVIssue{Row: issue.Row, Message: issue.Message})
+		preview.Warnings = append(preview.Warnings, model.CSVIssue{Row: issue.Row, Employee: issue.Employee, Message: issue.Message})
 	}
 
 	taken, err := s.store.ListUsernames()
@@ -493,8 +502,9 @@ func (s *ImportService) PreviewCSV(data []byte) (model.CSVPreview, error) {
 		}
 		if exists {
 			preview.Errors = append(preview.Errors, model.CSVIssue{
-				Row:     emp.Row,
-				Message: fmt.Sprintf("La cédula %s ya existe en la base de datos.", emp.CedulaNumber),
+				Row:      emp.Row,
+				Employee: emp.FullName,
+				Message:  fmt.Sprintf("La cédula %s ya existe en la base de datos.", emp.CedulaNumber),
 			})
 			continue
 		}
@@ -513,7 +523,13 @@ func (s *ImportService) PreviewCSV(data []byte) (model.CSVPreview, error) {
 	return preview, nil
 }
 
+// ImportCSV keeps the original binding for callers that only speak CSV.
 func (s *ImportService) ImportCSV(data []byte) (model.ImportResult, error) {
+	return s.ImportFile("import.csv", data)
+}
+
+// ImportFile performs the one-time load from a CSV or JSON file.
+func (s *ImportService) ImportFile(name string, data []byte) (model.ImportResult, error) {
 	imported, _, err := s.store.ImportStatus()
 	if err != nil {
 		return model.ImportResult{}, err
@@ -522,7 +538,7 @@ func (s *ImportService) ImportCSV(data []byte) (model.ImportResult, error) {
 		return model.ImportResult{}, store.ErrAlreadyImported
 	}
 
-	parsed := importer.Parse(data)
+	parsed := importer.ParseFile(name, data)
 	if len(parsed.Errors) > 0 {
 		return model.ImportResult{}, fmt.Errorf("el archivo tiene %d error(es); revisa la vista previa", len(parsed.Errors))
 	}
@@ -602,7 +618,8 @@ func (s *ImportService) ImportCSV(data []byte) (model.ImportResult, error) {
 	if err != nil {
 		return model.ImportResult{}, err
 	}
-	_ = s.store.AddAudit("admin", "user.import_csv", "user", fmt.Sprintf("%d empleados, %d cargas", users, dependents))
+	_ = s.store.AddAudit("admin", "user.import_file", "user",
+		fmt.Sprintf("%s: %d empleados, %d cargas", parsed.Format, users, dependents))
 	return model.ImportResult{Employees: users, Dependents: dependents, ImportedAt: importedAt}, nil
 }
 

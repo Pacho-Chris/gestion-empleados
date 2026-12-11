@@ -17,9 +17,9 @@
       [disabled]="importStatus()?.Imported"
     >
       @if (importStatus()?.Imported) {
-        CSV ya cargado
+        Carga ya realizada
       } @else {
-        Importar CSV
+        Importar fichas
       }
     </button>
     <button type="button" class="btn" (click)="openCreate()">+ Nuevo empleado</button>
@@ -28,7 +28,7 @@
 
 @if (importStatus()?.Imported && importStatus()?.ImportedAt) {
   <div class="alert success mb">
-    La carga inicial desde CSV se realizó el {{ formatDate(importStatus()?.ImportedAt) }}. Solo se permite una vez.
+    La carga inicial se realizó el {{ formatDate(importStatus()?.ImportedAt) }}. Solo se permite una vez.
   </div>
 }
 
@@ -132,7 +132,7 @@
       @if (users().length) {
         <p>No hay empleados que coincidan con “{{ query() }}”.</p>
       } @else {
-        <p>Aún no hay empleados. Importa el CSV de fichas o crea el primero.</p>
+        <p>Aún no hay empleados. Importa el archivo de fichas (CSV o JSON) o crea el primero.</p>
         <button type="button" class="btn sm" (click)="openCreate()">Crear el primer empleado</button>
       }
     </div>
@@ -144,8 +144,10 @@
     <div class="modal" (click)="$event.stopPropagation()">
       <div class="modal-head">
         <div>
-          <h2 class="modal-title">Importar fichas desde CSV</h2>
-          <p class="modal-sub">Carga inicial única. Se guardan fichas, cargas familiares y credenciales del portal.</p>
+          <h2 class="modal-title">Importar fichas</h2>
+          <p class="modal-sub">
+            Carga inicial única desde JSON (recomendado) o CSV. Se guardan fichas, cargas familiares y credenciales del portal.
+          </p>
         </div>
         <button type="button" class="icon-btn" (click)="closeImport()" aria-label="Cerrar">✕</button>
       </div>
@@ -156,10 +158,25 @@
           </div>
         } @else {
           <label class="file-pick">
-            <span class="label">Archivo CSV</span>
-            <input type="file" accept=".csv,text/csv" (change)="onCSVSelected($event)" />
-            <span class="hint">{{ importFileName() || 'Selecciona el CSV de fichas. Debe incluir el mismo encabezado que la plantilla.' }}</span>
+            <span class="label">Archivo JSON o CSV</span>
+            <input type="file" accept=".json,.csv,application/json,text/csv" (change)="onFileSelected($event)" />
+            <span class="hint">{{ importFileName() || 'Selecciona el JSON generado con la plantilla o el CSV de fichas original.' }}</span>
           </label>
+
+          <div class="import-tools">
+            <button type="button" class="btn ghost sm" (click)="downloadTemplate()">Descargar plantilla JSON</button>
+            <button type="button" class="btn ghost sm" (click)="copyImportPrompt()">
+              {{ promptCopied() ? 'Prompt copiado ✓' : 'Copiar prompt para IA' }}
+            </button>
+          </div>
+
+          <div class="issue-box warning mt">
+            <strong>Privacidad de los datos</strong>
+            <p class="hint">
+              El archivo contiene cédulas, direcciones y contactos. Usa una IA local o aprobada por la empresa;
+              si usas una IA en la nube, evita pegar datos reales innecesarios. Siempre revisa la vista previa antes de confirmar.
+            </p>
+          </div>
         }
 
         @if (importError()) {
@@ -171,6 +188,8 @@
         }
 
         @if (importPreview(); as preview) {
+          <p class="hint mt">Formato detectado: {{ preview.Format === 'json' ? 'JSON' : 'CSV' }}</p>
+
           <div class="metrics mt">
             <div class="metric">
               <strong>{{ preview.Employees }}</strong>
@@ -195,7 +214,11 @@
               <strong>Corrige el archivo antes de importar:</strong>
               <ul class="issue-list">
                 @for (issue of preview.Errors; track $index) {
-                  <li>@if (issue.Row) { Fila {{ issue.Row }}: } {{ issue.Message }}</li>
+                  <li>
+                    @if (issue.Employee) { Empleado <strong>{{ issue.Employee }}</strong>: }
+                    @else if (issue.Row) { Fila {{ issue.Row }}: }
+                    {{ issue.Message }}
+                  </li>
                 }
               </ul>
             </div>
@@ -206,7 +229,11 @@
               <strong>Advertencias (no bloquean la carga):</strong>
               <ul class="issue-list">
                 @for (issue of preview.Warnings; track $index) {
-                  <li>@if (issue.Row) { Fila {{ issue.Row }}: } {{ issue.Message }}</li>
+                  <li>
+                    @if (issue.Employee) { Empleado <strong>{{ issue.Employee }}</strong>: }
+                    @else if (issue.Row) { Fila {{ issue.Row }}: }
+                    {{ issue.Message }}
+                  </li>
                 }
               </ul>
             </div>
@@ -217,7 +244,7 @@
               <table class="table">
                 <thead>
                   <tr>
-                    <th>Fila</th>
+                    <th>#</th>
                     <th>Empleado</th>
                     <th>Cédula</th>
                     <th>Pasaporte</th>

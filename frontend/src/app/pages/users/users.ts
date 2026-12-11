@@ -47,6 +47,7 @@ export class Users implements OnInit {
   protected readonly importFileName = signal('');
   protected readonly importPreview = signal<CSVPreview | null>(null);
   protected readonly importNotice = signal('');
+  protected readonly promptCopied = signal(false);
 
   private importData = '';
 
@@ -154,7 +155,7 @@ export class Users implements OnInit {
     this.created.set(null);
   }
 
-  // ---- Importación CSV ----
+  // ---- Importación (CSV o JSON) ----
 
   protected openImport(): void {
     this.importOpen.set(true);
@@ -162,6 +163,7 @@ export class Users implements OnInit {
     this.importNotice.set('');
     this.importPreview.set(null);
     this.importFileName.set('');
+    this.promptCopied.set(false);
     this.importData = '';
   }
 
@@ -169,7 +171,7 @@ export class Users implements OnInit {
     this.importOpen.set(false);
   }
 
-  protected async onCSVSelected(event: Event): Promise<void> {
+  protected async onFileSelected(event: Event): Promise<void> {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
     if (!file) return;
@@ -181,13 +183,43 @@ export class Users implements OnInit {
     try {
       const buffer = await file.arrayBuffer();
       const base64 = bytesToBase64(buffer);
-      const preview = await ImportService.PreviewCSV(base64);
+      const preview = await ImportService.PreviewFile(file.name, base64);
       this.importData = base64;
       this.importPreview.set(preview);
     } catch (err) {
       this.importError.set(describeError(err));
     } finally {
       this.importBusy.set(false);
+    }
+  }
+
+  protected async downloadTemplate(): Promise<void> {
+    try {
+      const response = await fetch('/plantilla-empleados.json');
+      if (!response.ok) throw new Error('No se pudo descargar la plantilla');
+      const text = await response.text();
+      const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'plantilla-empleados.json';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (err) {
+      this.importError.set(describeError(err));
+    }
+  }
+
+  protected async copyImportPrompt(): Promise<void> {
+    try {
+      const response = await fetch('/prompt-importacion.txt');
+      if (!response.ok) throw new Error('No se pudo leer el prompt de importación');
+      await copyText(await response.text());
+      this.promptCopied.set(true);
+      setTimeout(() => this.promptCopied.set(false), 1800);
+    } catch (err) {
+      this.importError.set(describeError(err));
     }
   }
 
@@ -201,7 +233,7 @@ export class Users implements OnInit {
     this.importBusy.set(true);
     this.importError.set('');
     try {
-      const result = await ImportService.ImportCSV(this.importData);
+      const result = await ImportService.ImportFile(this.importFileName(), this.importData);
       this.importOpen.set(false);
       this.importNotice.set(
         `Carga completada: ${result.Employees} empleado(s) y ${result.Dependents} carga(s) familiar(es).`,

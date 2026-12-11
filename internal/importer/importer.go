@@ -18,10 +18,13 @@ import (
 	"wailsangular/internal/model"
 )
 
-// Issue is a per-row problem found while parsing the CSV.
+// Issue is a problem found while parsing an import file. Row is the physical
+// row for CSV imports and the employee position for JSON imports; Employee is
+// a human label ("APELLIDOS Y NOMBRES") when the format allows one.
 type Issue struct {
-	Row     int
-	Message string
+	Row      int
+	Employee string
+	Message  string
 }
 
 // Dependent is a family member extracted from the "HIJOS" / "edad N" /
@@ -66,8 +69,9 @@ type Employee struct {
 	Dependents       []Dependent
 }
 
-// Preview is the non-destructive result of parsing a CSV file.
+// Preview is the non-destructive result of parsing an import file.
 type Preview struct {
+	Format    string // "csv" or "json"
 	Employees []Employee
 	Errors    []Issue
 	Warnings  []Issue
@@ -76,7 +80,7 @@ type Preview struct {
 // Parse reads a CSV file and returns every valid employee plus row-level
 // issues. It never fails: structural problems are reported in Errors.
 func Parse(data []byte) Preview {
-	p := Preview{}
+	p := Preview{Format: "csv"}
 	text := decodeText(data)
 	if strings.TrimSpace(text) == "" {
 		p.Errors = append(p.Errors, Issue{Message: "El archivo está vacío."})
@@ -411,21 +415,54 @@ func leadingInt(value string) (int, bool) {
 	return n, err == nil
 }
 
-var dateLayouts = []string{"2/1/2006", "02/01/2006", "2-1-2006", "02-01-2006", "2006-01-02", "2/1/06"}
+var dateLayouts = []string{
+	"2006-01-02",
+	"2/1/2006", "02/01/2006",
+	"2-1-2006", "02-01-2006",
+	"2/1/06",
+	"2006-01-02T15:04:05Z07:00",
+	"2006-01-02T15:04:05",
+}
 
-func parseDateField(row int, raw, label string, issues *[]Issue) string {
+// parseDate normalizes a date to ISO (YYYY-MM-DD). The second result is false
+// when the value is present but invalid; empty values are valid and return "".
+func parseDate(raw string) (string, bool) {
 	raw = clean(raw)
 	if raw == "" {
-		return ""
+		return "", true
 	}
 	for _, layout := range dateLayouts {
 		if t, err := time.Parse(layout, raw); err == nil {
 			if t.Year() < 1900 || t.Year() > 2100 {
-				break
+				return "", false
 			}
-			return t.Format("2006-01-02")
+			return t.Format("2006-01-02"), true
 		}
 	}
-	*issues = append(*issues, Issue{Row: row, Message: fmt.Sprintf("La %s no es válida (%q).", label, raw)})
-	return ""
+	return "", false
+}
+
+func parseDateField(row int, raw, label string, issues *[]Issue) string {
+	value, ok := parseDate(raw)
+	if !ok {
+		*issues = append(*issues, Issue{Row: row, Message: fmt.Sprintf("La %s no es válida (%q).", label, clean(raw))})
+	}
+	return value
+}
+
+// ageFromISO returns whole years elapsed from an ISO date, or 0 when unknown.
+func ageFromISO(value string) int {
+	birth, err := time.Parse("2006-01-02", value)
+	if err != nil {
+		return 0
+	}
+	now := time.Now()
+	age := now.Year() - birth.Year()
+	if now.Month() < birth.Month() || (now.Month() == birth.Month() && now.Day() < birth.Day()) {
+		age--
+	}
+	if age < 0 || age > model.DependentAgeMax {
+		return 0
+	}
+	return age
 }

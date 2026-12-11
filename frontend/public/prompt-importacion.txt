@@ -1,0 +1,91 @@
+Convierte la tabla de empleados que te adjunto al siguiente JSON de importación.
+
+Devuelve ÚNICAMENTE el JSON, sin explicaciones, sin comentarios y sin bloques de código Markdown.
+
+PRIVACIDAD
+Los datos incluyen cédulas, direcciones y contactos personales. Antes de pegar la tabla, elimina las columnas que no se usan y, si es posible, usa una IA local o aprobada por la empresa. No inventes ni completes datos que no estén en la tabla.
+
+ESQUEMA
+{
+  "schemaVersion": 1,
+  "employees": [
+    {
+      "identification": "string",
+      "passport": "string o null",
+      "fullName": "string",
+      "employmentStatus": "string o null",
+      "gender": "string o null",
+      "birthDate": "YYYY-MM-DD o null",
+      "nationality": "string o null",
+      "educationLevel": "string o null",
+      "profession": "string o null",
+      "homePhone": "string o null",
+      "mobilePhone": "string o null",
+      "personalEmail": "string o null",
+      "address": "string o null",
+      "maritalStatus": "string o null",
+      "marriageDate": "YYYY-MM-DD o null",
+      "emergencyContactName": "string o null",
+      "emergencyContactPhone": "string o null",
+      "conadisCard": "string o null",
+      "functionalArea": "string o null",
+      "position": "string o null",
+      "managerName": "string o null",
+      "managerPhone": "string o null",
+      "hireDate": "YYYY-MM-DD o null",
+      "workPhone": "string o null",
+      "workEmail": "string o null",
+      "city": "string o null",
+      "officeAddress": "string o null",
+      "dependents": [
+        {
+          "fullName": "string",
+          "relationship": "Hijo/a | Cónyuge/Pareja | Padre/Madre | Otro",
+          "birthDate": "YYYY-MM-DD o null",
+          "declaredAge": 0
+        }
+      ]
+    }
+  ]
+}
+
+MAPEO SI LA TABLA ES "DETALLE PARA FICHAS"
+- "# DE IDENTIFICACION" -> identification (siempre string, conserva ceros a la izquierda)
+- "APELLIDOS Y NOMBRES" -> fullName
+- "ESTATUS" -> employmentStatus (cópialo tal cual)
+- "GENERO" -> gender
+- "FECHA DE NACIMIENTO" -> birthDate
+- "NACIONALIDAD" -> nationality
+- "NIVEL DE EDUCACION" -> educationLevel
+- "PROFESION" -> profession
+- "TELEFONO CASA" -> homePhone
+- "TELEFONO CELULAR PERSONAL" -> mobilePhone
+- "MAIL PERSONAL" -> personalEmail
+- "DIRECCION CASA" -> address
+- "ESTADO CIVIL" -> maritalStatus
+- "FECHA MATRIMONIO O UNION DE HECHO" -> marriageDate
+- "NUMERO EN CASO DE EMERGENCIA" -> emergencyContactPhone
+- "NOMBRES CONTACTO EN CASO DE EMERGENCIA" -> emergencyContactName
+- "CARNET CONADIS" -> conadisCard
+- "AREA FUNCIONAL" -> functionalArea
+- "CARGO" -> position
+- "JEFE DIRECTO" -> managerName
+- "CONTACTO JEFE DIRECTO" -> managerPhone
+- "FECHA DE INGRESO" -> hireDate
+- "NUMERO EMPRESARIAL" -> workPhone
+- "MAIL EMPRESARIAL" -> workEmail
+- "CIUDAD" -> city
+- "DIRECCION OFICINA" -> officeAddress
+- "HIJOS", "edad N" y "fecha de nacimiento N" -> dependents[] (si no hay nombre, usa "Hijo N")
+- Ignora "EDAD" y "TIEMPO EN LA EMPRESA": se calculan solos.
+
+REGLAS OBLIGATORIAS
+1. Un objeto por cada fila de la tabla. No omitas filas ni fusiones empleados.
+2. identification y fullName son obligatorios; si falta uno, deja el campo como null e igualmente incluye la fila.
+3. Las fechas van en formato YYYY-MM-DD. Si la fecha original es dd/mm/yyyy, conviértela. Si no se puede interpretar, usa null.
+4. Cédulas, pasaportes, teléfonos y códigos van SIEMPRE como string entre comillas, nunca como número.
+5. Valores vacíos, "NA", "N/A" o "-" se convierten en null.
+6. No inventes valores, no deduzcas edades ni relaciones que no estén en la tabla.
+7. Cada hijo, cónyuge o familiar incluido en la tabla debe ir en el array "dependents" del empleado correspondiente.
+8. declaredAge es un número entero. Si no aparece la edad, calcula los años cumplidos a la fecha de hoy usando birthDate; si tampoco hay fecha, usa 0.
+9. Responde solo con el JSON completo, empezando por { y terminando por }.
