@@ -29,7 +29,7 @@ const (
 type User struct {
 	ID       int64
 	Username string
-	// FullName keeps "APELLIDOS Y NOMBRES" as a single value; the CSV does not
+	// FullName keeps the full name as a single value; the source table does not
 	// reliably separate first names from last names.
 	FullName         string
 	CedulaNumber     string
@@ -96,21 +96,23 @@ type PortalCredentials struct {
 	Password string
 }
 
-// ImportResult summarizes a successful one-time CSV import.
+// ImportResult summarizes a successful one-time import.
 type ImportResult struct {
 	Employees  int
 	Dependents int
 	ImportedAt string
 }
 
-// CSVIssue is a validated problem from a CSV row, surfaced in the preview.
-type CSVIssue struct {
-	Row     int
-	Message string
+// ImportIssue is a validated problem from an import file, surfaced in the
+// preview. Employee labels the affected employee.
+type ImportIssue struct {
+	Row      int
+	Employee string
+	Message  string
 }
 
-// CSVRowPreview is one employee row as it would be imported.
-type CSVRowPreview struct {
+// ImportRowPreview is one employee row as it would be imported.
+type ImportRowPreview struct {
 	Row            int
 	CedulaNumber   string
 	PassportNumber string
@@ -119,19 +121,19 @@ type CSVRowPreview struct {
 	Username       string
 }
 
-// CSVPreview is the non-destructive result shown before confirming the
+// ImportPreview is the non-destructive result shown before confirming the
 // one-time import.
-type CSVPreview struct {
+type ImportPreview struct {
 	AlreadyImported bool
 	ImportedAt      string
 	Employees       int
 	Dependents      int
-	Rows            []CSVRowPreview
-	Errors          []CSVIssue
-	Warnings        []CSVIssue
+	Rows            []ImportRowPreview
+	Errors          []ImportIssue
+	Warnings        []ImportIssue
 }
 
-// ImportStatus tells the UI whether the one-time CSV load already happened.
+// ImportStatus tells the UI whether the one-time load already happened.
 type ImportStatus struct {
 	Imported   bool
 	ImportedAt string

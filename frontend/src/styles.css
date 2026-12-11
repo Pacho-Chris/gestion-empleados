@@ -530,7 +530,7 @@ input[type='checkbox'] { width: 14px; height: 14px; accent-color: var(--seal); f
 .mb { margin-bottom: 14px; }
 
 /* ============================================================
-   Importación CSV
+   Importación JSON
    ============================================================ */
 
 .file-pick {
@@ -560,6 +560,8 @@ input[type='checkbox'] { width: 14px; height: 14px; accent-color: var(--seal); f
   border-color: var(--muted);
 }
 
+.import-tools { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+
 .metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; border: 1px solid var(--rule); background: var(--rule); }
 .metric {
   display: flex;
@@ -583,6 +585,7 @@ input[type='checkbox'] { width: 14px; height: 14px; accent-color: var(--seal); f
 .issue-box.error { background: var(--stamp-red-soft); border-color: #dbb8b0; border-left-color: var(--stamp-red); color: #7c2b20; }
 .issue-box.warning { background: var(--stamp-ochre-soft); border-color: #dbc29a; border-left-color: var(--stamp-ochre); color: #6d4d14; }
 .issue-list { margin: 6px 0 0; padding-left: 16px; display: flex; flex-direction: column; gap: 3px; }
+.issue-box p { margin: 5px 0 0; }
 
 .scroll-y { max-height: 300px; overflow-y: auto; }
 
