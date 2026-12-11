@@ -1,0 +1,395 @@
+<div class="crumbs">
+  <a routerLink="/usuarios">Empleados</a>
+  <span>/</span>
+  <span>{{ user()?.FullName || 'Ficha' }}</span>
+</div>
+
+@if (loading()) {
+  <div class="card loading">Cargando ficha…</div>
+} @else if (error() && !user()) {
+  <div class="alert error">{{ error() }}</div>
+} @else if (user(); as user) {
+  <div class="page-head">
+    <div class="profile-head">
+      <span class="avatar avatar-lg">
+        @if (photoURL()) {
+          <img [src]="photoURL()" alt="Foto de perfil" />
+        } @else {
+          {{ initials(user.FullName, user.Username) }}
+        }
+      </span>
+      <div>
+        <h1 class="page-title">{{ fullName(user.FullName, user.Username) }}</h1>
+        <p class="page-sub">
+          &#64;{{ user.Username }}
+          @if (user.Position) { · {{ user.Position }} }
+          @if (user.CedulaNumber) { · C.I. {{ user.CedulaNumber }} }
+        </p>
+        <p class="page-sub">
+          @if (complete()) {
+            <span class="badge green">Ficha completa</span>
+          } @else {
+            <span class="badge red">Ficha incompleta</span>
+          }
+          <span class="badge gray">{{ user.DocsApproved }}/{{ requiredDocs() }} documentos aprobados</span>
+          @if (user.Status === 'active') {
+            <span class="badge green">Acceso activo</span>
+          } @else {
+            <span class="badge gray">Acceso deshabilitado</span>
+          }
+        </p>
+      </div>
+    </div>
+    <div class="page-actions">
+      <button type="button" class="btn ghost" (click)="toggleStatus()">
+        {{ user.Status === 'active' ? 'Deshabilitar acceso' : 'Habilitar acceso' }}
+      </button>
+      <button type="button" class="btn danger" (click)="deleteUser()">Eliminar</button>
+    </div>
+  </div>
+
+  @if (error()) {
+    <div class="alert error mb">{{ error() }}</div>
+  }
+  @if (notice()) {
+    <div class="alert success mb">{{ notice() }}</div>
+  }
+  @if (!complete()) {
+    <div class="alert error mb">
+      Ficha incompleta:
+      @if (!user.PassportNumber) { falta el número de pasaporte. }
+      @if (user.DocsApproved < requiredDocs()) {
+        faltan documentos aprobados ({{ user.DocsApproved }}/{{ requiredDocs() }}). El empleado los carga desde el portal.
+      }
+    </div>
+  }
+
+  <div class="detail-grid">
+    <section class="card">
+      <div class="card-head">
+        <div>
+          <h2 class="section-title">Ficha del empleado</h2>
+          <p class="section-sub">Datos personales, de contacto y laborales</p>
+        </div>
+        @if (!editing()) {
+          <button type="button" class="btn ghost sm" (click)="editing.set(true)">Editar</button>
+        }
+      </div>
+
+      <div class="card-body">
+        @if (editing()) {
+          <app-user-form
+            mode="edit"
+            [initial]="user"
+            [busy]="busy()"
+            [showCancel]="true"
+            submitLabel="Guardar cambios"
+            (save)="save($event)"
+            (cancel)="editing.set(false)"
+          />
+        } @else {
+          <h3 class="data-group-title">Identificación</h3>
+          <dl class="data-list">
+            <div><dt>Cédula</dt><dd>{{ user.CedulaNumber || '—' }}</dd></div>
+            <div><dt>Pasaporte</dt><dd>{{ user.PassportNumber || 'Pendiente' }}</dd></div>
+            <div>
+              <dt>Nacimiento</dt>
+              <dd>
+                @if (user.BirthDate) {
+                  {{ formatDay(user.BirthDate) }} · {{ ageFrom(user.BirthDate) }} años
+                } @else { — }
+              </dd>
+            </div>
+            <div><dt>Género</dt><dd>{{ user.Gender || '—' }}</dd></div>
+            <div><dt>Nacionalidad</dt><dd>{{ user.Nationality || '—' }}</dd></div>
+            <div><dt>Estado civil</dt><dd>{{ user.MaritalStatus || '—' }}</dd></div>
+            <div><dt>Matrimonio / unión</dt><dd>{{ user.MarriageDate ? formatDay(user.MarriageDate) : '—' }}</dd></div>
+            <div><dt>Nivel de educación</dt><dd>{{ user.EducationLevel || '—' }}</dd></div>
+            <div><dt>Profesión</dt><dd>{{ user.Profession || '—' }}</dd></div>
+            <div><dt>Carnet CONADIS</dt><dd>{{ user.ConadisCard || '—' }}</dd></div>
+          </dl>
+
+          <h3 class="data-group-title">Contacto personal</h3>
+          <dl class="data-list">
+            <div><dt>Mail empresarial</dt><dd>{{ user.Email || '—' }}</dd></div>
+            <div><dt>Mail personal</dt><dd>{{ user.PersonalEmail || '—' }}</dd></div>
+            <div><dt>Celular personal</dt><dd>{{ user.Phone || '—' }}</dd></div>
+            <div><dt>Teléfono casa</dt><dd>{{ user.HomePhone || '—' }}</dd></div>
+            <div><dt>Ciudad</dt><dd>{{ user.City || '—' }}</dd></div>
+            <div class="full"><dt>Dirección casa</dt><dd>{{ user.Address || '—' }}</dd></div>
+          </dl>
+
+          <h3 class="data-group-title">Contacto en caso de emergencia</h3>
+          <dl class="data-list">
+            <div><dt>Nombres</dt><dd>{{ user.EmergencyName || '—' }}</dd></div>
+            <div><dt>Número</dt><dd>{{ user.EmergencyPhone || '—' }}</dd></div>
+          </dl>
+
+          <h3 class="data-group-title">Datos laborales</h3>
+          <dl class="data-list">
+            <div><dt>Estatus</dt><dd>{{ user.EmploymentStatus || '—' }}</dd></div>
+            <div>
+              <dt>Fecha de ingreso</dt>
+              <dd>
+                @if (user.HireDate) {
+                  {{ formatDay(user.HireDate) }} · {{ tenureFrom(user.HireDate) }}
+                } @else { — }
+              </dd>
+            </div>
+            <div><dt>Área funcional</dt><dd>{{ user.FunctionalArea || '—' }}</dd></div>
+            <div><dt>Cargo</dt><dd>{{ user.Position || '—' }}</dd></div>
+            <div><dt>Jefe directo</dt><dd>{{ user.ManagerName || '—' }}</dd></div>
+            <div><dt>Contacto jefe</dt><dd>{{ user.ManagerPhone || '—' }}</dd></div>
+            <div><dt>Número empresarial</dt><dd>{{ user.WorkPhone || '—' }}</dd></div>
+            <div class="full"><dt>Dirección oficina</dt><dd>{{ user.OfficeAddress || '—' }}</dd></div>
+            <div class="full"><dt>Notas</dt><dd>{{ user.Notes || '—' }}</dd></div>
+          </dl>
+
+          <p class="hint mt">
+            Creada {{ formatDate(user.CreatedAt) }} · Actualizada {{ formatDate(user.UpdatedAt) }}
+          </p>
+        }
+      </div>
+    </section>
+
+    <div class="side-stack">
+      <section class="card">
+        <div class="card-head">
+          <div>
+            <h2 class="section-title">Documentos</h2>
+            <p class="section-sub">
+              {{ user.DocsUploaded }}/{{ requiredDocs() }} cargados · {{ user.DocsApproved }} aprobados
+            </p>
+          </div>
+        </div>
+        <div class="card-body tight">
+          @if (catalog()?.Documents?.length) {
+            <div class="doc-admin-list">
+              @for (doc of (catalog()?.Documents ?? []); track doc.Key) {
+                @if (docFile(doc.Key); as file) {
+                  <div class="doc-admin-row">
+                    @if (isPdf(file.Mime)) {
+                      <span class="doc-file-icon" aria-hidden="true">PDF</span>
+                    } @else if (docThumb(doc.Key)) {
+                      <button type="button" class="doc-thumb-btn" (click)="openViewer(file, doc.Label)" title="Ver documento">
+                        <img class="doc-thumb" [src]="docThumb(doc.Key)" [alt]="doc.Label" />
+                      </button>
+                    }
+                    <div class="doc-admin-main">
+                      <strong>{{ doc.Label }}</strong>
+                      <span class="cell-sub">
+                        {{ statusLabel(file) }} · {{ formatDate(file.UploadedAt) }}
+                        @if (isPdf(file.Mime)) { · {{ formatBytes(file.Size) }} }
+                      </span>
+                      @if (file.ReviewNote) {
+                        <span class="doc-admin-note">{{ file.ReviewNote }}</span>
+                      }
+                    </div>
+                    <div class="doc-admin-actions">
+                      @if (isPdf(file.Mime)) {
+                        <button type="button" class="btn ghost sm" (click)="openPdf(file)">Ver PDF</button>
+                      } @else {
+                        <button type="button" class="btn ghost sm" (click)="openViewer(file, doc.Label)">Ver</button>
+                      }
+                      @if (file.ReviewStatus !== 'approved') {
+                        <button type="button" class="btn ghost sm" (click)="reviewDoc(file, 'approved')">Aprobar</button>
+                      }
+                      @if (file.ReviewStatus !== 'rejected') {
+                        <button type="button" class="btn ghost sm" (click)="reviewDoc(file, 'rejected')">Rechazar</button>
+                      }
+                      <button type="button" class="btn ghost sm" (click)="downloadDoc(file)">Descargar</button>
+                    </div>
+                  </div>
+                } @else {
+                  <div class="doc-admin-row missing">
+                    <div class="doc-admin-main">
+                      <strong>{{ doc.Label }}</strong>
+                      @if (docVisible(doc.Key)) {
+                        <span class="cell-sub">Pendiente — el empleado lo carga desde el portal</span>
+                      } @else {
+                        <span class="cell-sub">No habilitado en el portal (actívalo en Compartir)</span>
+                      }
+                    </div>
+                  </div>
+                }
+              }
+            </div>
+          } @else {
+            <p class="loading">Cargando documentos…</p>
+          }
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <div>
+            <h2 class="section-title">Acceso al portal</h2>
+            <p class="section-sub">Credenciales para cargar documentos y editar sus datos</p>
+          </div>
+        </div>
+        <div class="card-body">
+          <div class="credentials">
+            <div class="credentials-row">
+              <span>Usuario</span>
+              <strong>{{ user.Username }}</strong>
+            </div>
+            <div class="credentials-row">
+              <span>Contraseña</span>
+              <strong>
+                @if (showPassword() && credentials()) {
+                  {{ credentials()?.Password }}
+                } @else {
+                  {{ maskedPassword() }}
+                }
+              </strong>
+            </div>
+          </div>
+          <div class="cred-actions">
+            <button type="button" class="btn ghost sm" (click)="togglePassword()" [disabled]="credentialsBusy()">
+              {{ showPassword() ? 'Ocultar' : 'Ver contraseña' }}
+            </button>
+            <button type="button" class="btn ghost sm" (click)="copyAccess()">
+              {{ copied() ? 'Copiado ✓' : 'Copiar credenciales' }}
+            </button>
+            <button type="button" class="btn ghost sm" (click)="resetPassword()">Resetear</button>
+          </div>
+          <p class="hint mt-s">El empleado usa estas credenciales en el enlace temporal del portal.</p>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <section class="card mt">
+    <div class="card-head">
+      <div>
+        <h2 class="section-title">Cargas familiares</h2>
+        <p class="section-sub">{{ dependents().length }} carga(s) registrada(s) · hijos, cónyuge u otros</p>
+      </div>
+      <button type="button" class="btn ghost sm" (click)="openDependent()">+ Agregar carga</button>
+    </div>
+
+    <div class="card-body tight">
+      @if (dependents().length) {
+        <div class="list">
+          @for (dep of dependents(); track dep.ID) {
+            <div class="dependent-row">
+              <span class="list-icon gray" aria-hidden="true">👪</span>
+              <span class="list-main">
+                <strong>{{ dep.FullName }}</strong>
+                <span>
+                  {{ dep.Relationship }}
+                  @if (dep.BirthDate) {
+                    · Nació el {{ formatDay(dep.BirthDate) }} · {{ dependentAge(dep) }} años
+                  } @else if (dep.DeclaredAge) {
+                    · {{ dep.DeclaredAge }} años (declarados)
+                  }
+                  @if (dep.Notes) { · {{ dep.Notes }} }
+                </span>
+              </span>
+              <span class="file-actions">
+                <button type="button" class="btn ghost sm" (click)="openDependent(dep)">Editar</button>
+                <button type="button" class="btn ghost sm" (click)="deleteDependent(dep)">Eliminar</button>
+              </span>
+            </div>
+          }
+        </div>
+      } @else {
+        <p class="empty">Aún no hay cargas familiares registradas.</p>
+      }
+    </div>
+  </section>
+}
+
+@if (viewer(); as view) {
+  <div class="modal-backdrop viewer-backdrop" (click)="closeViewer()">
+    <div class="viewer" (click)="$event.stopPropagation()">
+      <div class="viewer-head">
+        <strong>{{ view.label }}</strong>
+        <button type="button" class="icon-btn" (click)="closeViewer()" aria-label="Cerrar">✕</button>
+      </div>
+      <img [src]="view.src" [alt]="view.label" />
+    </div>
+  </div>
+}
+
+@if (dependentOpen()) {
+  <div class="modal-backdrop" (click)="closeDependent()">
+    <div class="modal sm" (click)="$event.stopPropagation()">
+      <div class="modal-head">
+        <div>
+          <h2 class="modal-title">{{ dependentEditing() ? 'Editar carga' : 'Nueva carga' }}</h2>
+          <p class="modal-sub">Registra hijos, cónyuge u otros familiares</p>
+        </div>
+        <button type="button" class="icon-btn" (click)="closeDependent()" aria-label="Cerrar">✕</button>
+      </div>
+      <div class="modal-body">
+        <form class="form-grid" [formGroup]="dependentForm" (ngSubmit)="saveDependent()">
+          <label class="field full">
+            <span class="label">Nombre completo *</span>
+            <input class="input" formControlName="FullName" placeholder="Lucía Pérez" />
+          </label>
+          <label class="field">
+            <span class="label">Relación</span>
+            <select class="select" formControlName="Relationship">
+              @for (option of relationshipOptions; track option) {
+                <option [value]="option">{{ option }}</option>
+              }
+            </select>
+          </label>
+          <label class="field">
+            <span class="label">Fecha de nacimiento</span>
+            <input class="input" type="date" formControlName="BirthDate" />
+          </label>
+          <label class="field">
+            <span class="label">Edad declarada</span>
+            <input class="input" type="number" min="0" max="130" formControlName="DeclaredAge" />
+            <span class="hint">Solo se usa si no tienes la fecha de nacimiento.</span>
+          </label>
+          <label class="field full">
+            <span class="label">Notas</span>
+            <textarea class="textarea" formControlName="Notes" placeholder="Información adicional…"></textarea>
+          </label>
+          <div class="form-actions">
+            <button type="button" class="btn ghost" (click)="closeDependent()">Cancelar</button>
+            <button type="submit" class="btn" [disabled]="dependentBusy()">
+              {{ dependentBusy() ? 'Guardando…' : 'Guardar carga' }}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+}
+
+@if (resetResult(); as result) {
+  <div class="modal-backdrop" (click)="resetResult.set(null)">
+    <div class="modal sm" (click)="$event.stopPropagation()">
+      <div class="modal-head">
+        <div>
+          <h2 class="modal-title">Nueva contraseña</h2>
+          <p class="modal-sub">Se han cerrado las sesiones abiertas de este empleado.</p>
+        </div>
+        <button type="button" class="icon-btn" (click)="resetResult.set(null)" aria-label="Cerrar">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="credentials">
+          <div class="credentials-row">
+            <span>Usuario</span>
+            <strong>{{ user()?.Username }}</strong>
+          </div>
+          <div class="credentials-row">
+            <span>Contraseña</span>
+            <strong>{{ result.Password }}</strong>
+          </div>
+        </div>
+        <p class="hint mt-s">Puedes volver a consultarla en “Acceso al portal”.</p>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn ghost" (click)="copyReset()">
+          {{ copied() ? 'Copiado ✓' : 'Copiar credenciales' }}
+        </button>
+        <button type="button" class="btn" (click)="resetResult.set(null)">Entendido</button>
+      </div>
+    </div>
+  </div>
+}

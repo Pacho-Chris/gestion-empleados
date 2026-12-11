@@ -1,0 +1,305 @@
+<div class="page-head">
+  <div>
+    <h1 class="page-title">Empleados</h1>
+    <p class="page-sub">
+      {{ filtered().length }} de {{ users().length }} ficha(s) · datos personales, laborales y cargas familiares
+    </p>
+  </div>
+  <div class="page-actions">
+    <button
+      type="button"
+      class="btn ghost"
+      (click)="openImport()"
+      [disabled]="importStatus()?.Imported"
+    >
+      @if (importStatus()?.Imported) {
+        CSV ya cargado
+      } @else {
+        Importar CSV
+      }
+    </button>
+    <button type="button" class="btn" (click)="openCreate()">+ Nuevo empleado</button>
+  </div>
+</div>
+
+@if (importStatus()?.Imported && importStatus()?.ImportedAt) {
+  <div class="alert success mb">
+    La carga inicial desde CSV se realizó el {{ formatDate(importStatus()?.ImportedAt) }}. Solo se permite una vez.
+  </div>
+}
+
+@if (importNotice()) {
+  <div class="alert success mb">{{ importNotice() }}</div>
+}
+
+@if (error()) {
+  <div class="alert error mb">{{ error() }}</div>
+}
+
+<div class="card">
+  <div class="card-head">
+    <div>
+      <h2 class="section-title">Fichas</h2>
+      <p class="section-sub">Cada empleado entra al portal con su propio usuario y contraseña</p>
+    </div>
+    <label class="search-box users-filter">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <circle cx="11" cy="11" r="7"></circle>
+        <path d="m20 20-3.5-3.5"></path>
+      </svg>
+      <input type="search" [value]="query()" (input)="onSearch($event)" placeholder="Buscar por nombre, cédula o cargo…" />
+    </label>
+  </div>
+
+  <div class="card-body tight">
+    @if (loading()) {
+      <p class="loading">Cargando empleados…</p>
+    } @else if (filtered().length) {
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Empleado</th>
+              <th>Cédula</th>
+              <th>Pasaporte</th>
+              <th>Cargo</th>
+              <th>Docs</th>
+              <th>Estado</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (user of filtered(); track user.ID) {
+              <tr>
+                <td>
+                  <a class="cell-user" [routerLink]="['/usuarios', user.ID]">
+                    <span class="avatar">{{ initials(user.FullName, user.Username) }}</span>
+                    <span>
+                      <strong>{{ fullName(user.FullName, user.Username) }}</strong>
+                      <span>{{ user.Email || user.PersonalEmail || 'Sin correo' }}{{ user.City ? ' · ' + user.City : '' }}</span>
+                    </span>
+                  </a>
+                </td>
+                <td>
+                  @if (user.CedulaNumber) {
+                    <span class="mono">{{ user.CedulaNumber }}</span>
+                  } @else {
+                    <span class="muted">—</span>
+                  }
+                </td>
+                <td>
+                  @if (user.PassportNumber) {
+                    <span class="mono">{{ user.PassportNumber }}</span>
+                  } @else {
+                    <span class="badge gray">Pendiente</span>
+                  }
+                </td>
+                <td>
+                  <strong>{{ user.Position || '—' }}</strong>
+                  @if (user.FunctionalArea) {
+                    <span class="cell-sub">{{ user.FunctionalArea }}</span>
+                  }
+                </td>
+                <td>
+                  <strong>{{ user.DocsUploaded }}/{{ requiredDocs() }}</strong>
+                  <span class="cell-sub">{{ user.DocsApproved }} aprobado(s)</span>
+                </td>
+                <td>
+                  @if (complete(user)) {
+                    <span class="badge green">Completo</span>
+                  } @else {
+                    <span class="badge red">Incompleto</span>
+                  }
+                  @if (user.Status !== 'active') {
+                    <span class="badge gray">Acceso off</span>
+                  }
+                </td>
+                <td class="right">
+                  <a class="btn ghost sm" [routerLink]="['/usuarios', user.ID]">Ver ficha</a>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else {
+      <p class="empty">
+        @if (users().length) {
+          No hay empleados que coincidan con “{{ query() }}”.
+        } @else {
+          Aún no hay empleados. Importa el CSV o crea el primero con “Nuevo empleado”.
+        }
+      </p>
+    }
+  </div>
+</div>
+
+@if (importOpen()) {
+  <div class="modal-backdrop" (click)="closeImport()">
+    <div class="modal" (click)="$event.stopPropagation()">
+      <div class="modal-head">
+        <div>
+          <h2 class="modal-title">Importar fichas desde CSV</h2>
+          <p class="modal-sub">Carga inicial única. Se guardan fichas, cargas familiares y credenciales del portal.</p>
+        </div>
+        <button type="button" class="icon-btn" (click)="closeImport()" aria-label="Cerrar">✕</button>
+      </div>
+      <div class="modal-body">
+        @if (importStatus()?.Imported) {
+          <div class="alert error">
+            La carga inicial ya se realizó el {{ formatDate(importStatus()?.ImportedAt) }}. No se permiten más importaciones.
+          </div>
+        } @else {
+          <label class="file-pick">
+            <span class="label">Archivo CSV</span>
+            <input type="file" accept=".csv,text/csv" (change)="onCSVSelected($event)" />
+            <span class="hint">{{ importFileName() || 'Selecciona “DETALLE PARA FICHAS LIDENAR.csv” u otro con el mismo encabezado.' }}</span>
+          </label>
+        }
+
+        @if (importError()) {
+          <div class="alert error mt">{{ importError() }}</div>
+        }
+
+        @if (importBusy()) {
+          <p class="loading">Procesando archivo…</p>
+        }
+
+        @if (importPreview(); as preview) {
+          <div class="metrics mt">
+            <div class="metric">
+              <strong>{{ preview.Employees }}</strong>
+              <span>empleado(s)</span>
+            </div>
+            <div class="metric">
+              <strong>{{ preview.Dependents }}</strong>
+              <span>carga(s) familiar(es)</span>
+            </div>
+            <div class="metric">
+              <strong>{{ preview.Errors?.length || 0 }}</strong>
+              <span>error(es)</span>
+            </div>
+          </div>
+
+          @if (preview.AlreadyImported) {
+            <div class="alert error mt">Este sistema ya tiene una carga inicial registrada.</div>
+          }
+
+          @if (preview.Errors?.length) {
+            <div class="issue-box error mt">
+              <strong>Corrige el archivo antes de importar:</strong>
+              <ul class="issue-list">
+                @for (issue of preview.Errors; track $index) {
+                  <li>@if (issue.Row) { Fila {{ issue.Row }}: } {{ issue.Message }}</li>
+                }
+              </ul>
+            </div>
+          }
+
+          @if (preview.Warnings?.length) {
+            <div class="issue-box warning mt">
+              <strong>Advertencias (no bloquean la carga):</strong>
+              <ul class="issue-list">
+                @for (issue of preview.Warnings; track $index) {
+                  <li>@if (issue.Row) { Fila {{ issue.Row }}: } {{ issue.Message }}</li>
+                }
+              </ul>
+            </div>
+          }
+
+          @if (preview.Rows?.length) {
+            <div class="table-wrap scroll-y mt">
+              <table class="table">
+                <thead>
+                  <tr>
+                    <th>Fila</th>
+                    <th>Empleado</th>
+                    <th>Cédula</th>
+                    <th>Pasaporte</th>
+                    <th>Usuario</th>
+                    <th>Cargas</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (row of preview.Rows; track row.CedulaNumber) {
+                    <tr>
+                      <td class="muted">{{ row.Row }}</td>
+                      <td><strong>{{ row.FullName }}</strong></td>
+                      <td class="mono">{{ row.CedulaNumber }}</td>
+                      <td class="mono">{{ row.PassportNumber || '—' }}</td>
+                      <td class="mono">&#64;{{ row.Username }}</td>
+                      <td>{{ row.Dependents }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        }
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn ghost" (click)="closeImport()">Cancelar</button>
+        <button type="button" class="btn" [disabled]="!canImport()" (click)="confirmImport()">
+          {{ importBusy() ? 'Importando…' : 'Confirmar importación' }}
+        </button>
+      </div>
+    </div>
+  </div>
+}
+
+@if (createOpen()) {
+  <div class="modal-backdrop" (click)="closeCreate()">
+    <div class="modal" (click)="$event.stopPropagation()">
+      <div class="modal-head">
+        <div>
+          <h2 class="modal-title">Nuevo empleado</h2>
+          <p class="modal-sub">Datos personales, laborales, credenciales y contraseña inicial</p>
+        </div>
+        <button type="button" class="icon-btn" (click)="closeCreate()" aria-label="Cerrar">✕</button>
+      </div>
+      <div class="modal-body">
+        <app-user-form
+          mode="create"
+          [busy]="busy()"
+          [showCancel]="true"
+          submitLabel="Crear empleado"
+          (save)="create($event)"
+          (cancel)="closeCreate()"
+        />
+      </div>
+    </div>
+  </div>
+}
+
+@if (created(); as result) {
+  <div class="modal-backdrop">
+    <div class="modal sm">
+      <div class="modal-head">
+        <div>
+          <h2 class="modal-title">Empleado creado</h2>
+          <p class="modal-sub">Guarda estas credenciales: también puedes consultarlas en la ficha.</p>
+        </div>
+        <button type="button" class="icon-btn" (click)="closeCreated()" aria-label="Cerrar">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="credentials">
+          <div class="credentials-row">
+            <span>Usuario</span>
+            <strong>{{ result.User.Username }}</strong>
+          </div>
+          <div class="credentials-row">
+            <span>Contraseña</span>
+            <strong>{{ result.Password }}</strong>
+          </div>
+        </div>
+        <p class="hint mt-s">Comparte estas credenciales junto con el enlace temporal del portal.</p>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn ghost" (click)="copyCredentials()">
+          {{ copied() ? 'Copiado ✓' : 'Copiar credenciales' }}
+        </button>
+        <a class="btn" [routerLink]="['/usuarios', result.User.ID]" (click)="closeCreated()">Ver ficha</a>
+      </div>
+    </div>
+  </div>
+}

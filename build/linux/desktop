@@ -1,0 +1,10 @@
+[Desktop Entry]
+Version=1.0
+Name=Gestión de Empleados
+Comment=Gestión de fichas, documentos y portal del empleado
+# The Exec line includes %u to pass the URL to the application
+Exec=/usr/local/bin/gestion-empleados %u
+Terminal=false
+Type=Application
+Icon=gestion-empleados
+Categories=Office;

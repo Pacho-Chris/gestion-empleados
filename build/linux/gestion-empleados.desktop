@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Gestión de Empleados
+Exec=gestion-empleados
+Icon=gestion-empleados
+Categories=Office;
+Comment=Gestión de fichas, documentos y portal del empleado
+Terminal=false
+Keywords=empleados;documentos;fichas;rrhh;
+Version=1.0
+StartupNotify=false

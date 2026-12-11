@@ -1,0 +1,242 @@
+<form class="form-grid" [formGroup]="form" (ngSubmit)="submit()">
+  <h3 class="form-section full">Identificación y datos personales</h3>
+
+  <label class="field full">
+    <span class="label">Apellidos y nombres *</span>
+    <input
+      class="input"
+      formControlName="FullName"
+      placeholder="ABRIL BUSTOS ALBA ANDREA"
+      [class.invalid]="isInvalid('FullName')"
+    />
+    @if (isInvalid('FullName')) {
+      <span class="error-text">Escribe el nombre completo.</span>
+    }
+  </label>
+
+  <label class="field">
+    <span class="label">Número de cédula *</span>
+    <input
+      class="input"
+      formControlName="CedulaNumber"
+      placeholder="0102030405"
+      [class.invalid]="isInvalid('CedulaNumber')"
+    />
+    @if (isInvalid('CedulaNumber')) {
+      <span class="error-text">La cédula es obligatoria.</span>
+    }
+  </label>
+
+  <label class="field">
+    <span class="label">Número de pasaporte *</span>
+    <input
+      class="input"
+      formControlName="PassportNumber"
+      placeholder="AB123456"
+      [class.invalid]="isInvalid('PassportNumber')"
+    />
+    @if (isInvalid('PassportNumber')) {
+      <span class="error-text">El pasaporte es obligatorio.</span>
+    }
+  </label>
+
+  <label class="field">
+    <span class="label">Fecha de nacimiento</span>
+    <input class="input" type="date" formControlName="BirthDate" />
+  </label>
+
+  <label class="field">
+    <span class="label">Género</span>
+    <select class="select" formControlName="Gender">
+      <option value="">Sin especificar</option>
+      <option value="FEMENINO">Femenino</option>
+      <option value="MASCULINO">Masculino</option>
+      <option value="OTRO">Otro</option>
+    </select>
+  </label>
+
+  <label class="field">
+    <span class="label">Nacionalidad</span>
+    <input class="input" formControlName="Nationality" />
+  </label>
+
+  <label class="field">
+    <span class="label">Estado civil</span>
+    <select class="select" formControlName="MaritalStatus">
+      <option value="">Sin especificar</option>
+      <option value="SOLTERO/A">Soltero/a</option>
+      <option value="CASADO/A">Casado/a</option>
+      <option value="DIVORCIADO/A">Divorciado/a</option>
+      <option value="VIUDO/A">Viudo/a</option>
+      <option value="UNIÓN DE HECHO">Unión de hecho</option>
+      <option value="OTRO">Otro</option>
+    </select>
+  </label>
+
+  <label class="field">
+    <span class="label">Fecha de matrimonio o unión de hecho</span>
+    <input class="input" type="date" formControlName="MarriageDate" />
+  </label>
+
+  <label class="field">
+    <span class="label">Nivel de educación</span>
+    <input class="input" formControlName="EducationLevel" placeholder="SUPERIOR" />
+  </label>
+
+  <label class="field">
+    <span class="label">Profesión</span>
+    <input class="input" formControlName="Profession" />
+  </label>
+
+  <label class="field">
+    <span class="label">Carnet CONADIS</span>
+    <input class="input" formControlName="ConadisCard" />
+  </label>
+
+  <h3 class="form-section full">Contacto personal</h3>
+
+  <label class="field">
+    <span class="label">Mail personal</span>
+    <input class="input" type="email" formControlName="PersonalEmail" [class.invalid]="isInvalid('PersonalEmail')" />
+    @if (isInvalid('PersonalEmail')) {
+      <span class="error-text">Email no válido.</span>
+    }
+  </label>
+
+  <label class="field">
+    <span class="label">Teléfono celular personal</span>
+    <input class="input" formControlName="Phone" />
+  </label>
+
+  <label class="field">
+    <span class="label">Teléfono casa</span>
+    <input class="input" formControlName="HomePhone" />
+  </label>
+
+  <label class="field">
+    <span class="label">Ciudad</span>
+    <input class="input" formControlName="City" />
+  </label>
+
+  <label class="field full">
+    <span class="label">Dirección casa</span>
+    <input class="input" formControlName="Address" />
+  </label>
+
+  <h3 class="form-section full">Contacto en caso de emergencia</h3>
+
+  <label class="field">
+    <span class="label">Nombres</span>
+    <input class="input" formControlName="EmergencyName" />
+  </label>
+
+  <label class="field">
+    <span class="label">Número</span>
+    <input class="input" formControlName="EmergencyPhone" />
+  </label>
+
+  <h3 class="form-section full">Datos laborales</h3>
+
+  <label class="field">
+    <span class="label">Estatus</span>
+    <input class="input" formControlName="EmploymentStatus" placeholder="ACTIVO" list="employment-statuses" />
+    <datalist id="employment-statuses">
+      <option value="ACTIVO"></option>
+      <option value="INACTIVO"></option>
+    </datalist>
+  </label>
+
+  <label class="field">
+    <span class="label">Fecha de ingreso</span>
+    <input class="input" type="date" formControlName="HireDate" />
+  </label>
+
+  <label class="field">
+    <span class="label">Área funcional</span>
+    <input class="input" formControlName="FunctionalArea" />
+  </label>
+
+  <label class="field">
+    <span class="label">Cargo</span>
+    <input class="input" formControlName="Position" />
+  </label>
+
+  <label class="field">
+    <span class="label">Jefe directo</span>
+    <input class="input" formControlName="ManagerName" />
+  </label>
+
+  <label class="field">
+    <span class="label">Contacto jefe directo</span>
+    <input class="input" formControlName="ManagerPhone" />
+  </label>
+
+  <label class="field">
+    <span class="label">Número empresarial</span>
+    <input class="input" formControlName="WorkPhone" />
+  </label>
+
+  <label class="field">
+    <span class="label">Mail empresarial</span>
+    <input class="input" type="email" formControlName="Email" [class.invalid]="isInvalid('Email')" />
+    @if (isInvalid('Email')) {
+      <span class="error-text">Email no válido.</span>
+    }
+  </label>
+
+  <label class="field full">
+    <span class="label">Dirección oficina</span>
+    <input class="input" formControlName="OfficeAddress" />
+  </label>
+
+  <h3 class="form-section full">Acceso al portal</h3>
+
+  <label class="field">
+    <span class="label">Usuario *</span>
+    <input
+      class="input"
+      formControlName="Username"
+      placeholder="juan.perez"
+      autocomplete="off"
+      [class.invalid]="isInvalid('Username')"
+    />
+    @if (isInvalid('Username')) {
+      <span class="error-text">3-32 caracteres: minúsculas, números, punto, guion o guion bajo.</span>
+    }
+  </label>
+
+  @if (mode() === 'create') {
+    <div class="field">
+      <span class="label">Contraseña inicial</span>
+      <div class="input-row">
+        <input
+          class="input"
+          formControlName="Password"
+          autocomplete="new-password"
+          placeholder="Déjala vacía para generar una automáticamente"
+        />
+        <button type="button" class="btn ghost" (click)="generatePassword()">Generar</button>
+      </div>
+      <span class="hint">Mínimo 8 caracteres. Si la dejas vacía, se genera una y se muestra al crear el empleado.</span>
+    </div>
+  } @else {
+    <div class="field">
+      <span class="label">Contraseña</span>
+      <p class="hint">La contraseña se consulta y copia desde la sección “Acceso al portal” de la ficha.</p>
+    </div>
+  }
+
+  <label class="field full">
+    <span class="label">Notas</span>
+    <textarea class="textarea" formControlName="Notes" placeholder="Información adicional…"></textarea>
+  </label>
+
+  <div class="form-actions">
+    @if (showCancel()) {
+      <button type="button" class="btn ghost" (click)="cancel.emit()">Cancelar</button>
+    }
+    <button type="submit" class="btn" [disabled]="busy()">
+      {{ busy() ? 'Guardando…' : submitLabel() }}
+    </button>
+  </div>
+</form>

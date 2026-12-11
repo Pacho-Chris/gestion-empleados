@@ -1,0 +1,186 @@
+package model
+
+import "time"
+
+const (
+	MaxFileSize          = 10 << 20 // 10 MB per file
+	MaxRequestSize       = 50 << 20 // 50 MB per upload request
+	MaxImageDocumentSize = 6 << 20  // 6 MB per captured image
+	MaxPdfDocumentSize   = 15 << 20 // 15 MB per PDF document
+	MaxDocumentSize      = MaxImageDocumentSize
+	DefaultShareTTLHours = 24
+	MaxShareTTLHours     = 168 // 7 days
+	SessionTTL           = 2 * time.Hour
+	StatusActive         = "active"
+	StatusDisabled       = "disabled"
+
+	// Relationship values used by dependents.
+	RelationshipChild   = "Hijo/a"
+	RelationshipSpouse  = "Cónyuge/Pareja"
+	RelationshipParent  = "Padre/Madre"
+	RelationshipOther   = "Otro"
+	DependentAgeMax     = 130
+	DependentNameMaxLen = 160
+)
+
+// User is the admin-facing representation of an employee. It never contains
+// password material: plaintext passwords are only returned by an explicit
+// admin action.
+type User struct {
+	ID       int64
+	Username string
+	// FullName keeps "APELLIDOS Y NOMBRES" as a single value; the CSV does not
+	// reliably separate first names from last names.
+	FullName         string
+	CedulaNumber     string
+	PassportNumber   string
+	Email            string // correo empresarial (principal)
+	Phone            string // celular personal
+	BirthDate        string
+	Address          string
+	Gender           string
+	Nationality      string
+	EducationLevel   string
+	Profession       string
+	MaritalStatus    string
+	MarriageDate     string
+	HomePhone        string
+	PersonalEmail    string
+	EmergencyName    string
+	EmergencyPhone   string
+	ConadisCard      string
+	EmploymentStatus string
+	FunctionalArea   string
+	Position         string
+	ManagerName      string
+	ManagerPhone     string
+	HireDate         string
+	WorkPhone        string
+	City             string
+	OfficeAddress    string
+	Notes            string
+	Status           string
+	CreatedAt        string
+	UpdatedAt        string
+	DependentCount   int
+	DocsUploaded     int
+	DocsApproved     int
+}
+
+// Dependent is a family member registered under an employee (the "Cargas"
+// section of the ficha).
+type Dependent struct {
+	ID           int64
+	UserID       int64
+	FullName     string
+	Relationship string
+	BirthDate    string
+	DeclaredAge  int
+	Notes        string
+	CreatedAt    string
+	UpdatedAt    string
+}
+
+type DependentInput struct {
+	FullName     string
+	Relationship string
+	BirthDate    string
+	DeclaredAge  int
+	Notes        string
+}
+
+// PortalCredentials is the admin-only view of an employee's portal access.
+// Password is the stored plaintext copy, so the admin can always copy it.
+type PortalCredentials struct {
+	Username string
+	Password string
+}
+
+// ImportResult summarizes a successful one-time CSV import.
+type ImportResult struct {
+	Employees  int
+	Dependents int
+	ImportedAt string
+}
+
+// CSVIssue is a validated problem from a CSV row, surfaced in the preview.
+type CSVIssue struct {
+	Row     int
+	Message string
+}
+
+// CSVRowPreview is one employee row as it would be imported.
+type CSVRowPreview struct {
+	Row            int
+	CedulaNumber   string
+	PassportNumber string
+	FullName       string
+	Dependents     int
+	Username       string
+}
+
+// CSVPreview is the non-destructive result shown before confirming the
+// one-time import.
+type CSVPreview struct {
+	AlreadyImported bool
+	ImportedAt      string
+	Employees       int
+	Dependents      int
+	Rows            []CSVRowPreview
+	Errors          []CSVIssue
+	Warnings        []CSVIssue
+}
+
+// ImportStatus tells the UI whether the one-time CSV load already happened.
+type ImportStatus struct {
+	Imported   bool
+	ImportedAt string
+}
+
+// File is metadata for a stored document.
+type File struct {
+	ID           int64
+	UserID       int64
+	Username     string
+	Category     string
+	OriginalName string
+	Mime         string
+	Size         int64
+	SHA256       string
+	Source       string
+	ReviewStatus string
+	ReviewNote   string
+	ReviewedAt   string
+	UploadedAt   string
+}
+
+// ShareState describes whether the public tunnel is currently sharing and,
+// if so, its public URL and expiry.
+type ShareState struct {
+	Active     bool
+	Connecting bool
+	Link       string
+	CreatedAt  string
+	ExpiresAt  string
+	Error      string
+}
+
+// CreatedUser is returned when the admin creates an account. Password is
+// shown exactly once.
+type CreatedUser struct {
+	User     User
+	Password string
+}
+
+// ResetPasswordResult is returned after generating a new password.
+type ResetPasswordResult struct {
+	Password string
+}
+
+// TunnelStatus describes the cloudflared child process.
+type TunnelStatus struct {
+	State      string // not_installed | stopped | starting | running | error
+	URL        string
+	Message    string
+	BinaryPath string
+}

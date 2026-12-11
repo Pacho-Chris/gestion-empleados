@@ -1,0 +1,1047 @@
+package main
+
+import (
+	"context"
+	"encoding/base64"
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"sync"
+	"time"
+	"unicode"
+
+	"github.com/wailsapp/wails/v3/pkg/application"
+
+	"wailsangular/internal/auth"
+	"wailsangular/internal/brand"
+	"wailsangular/internal/importer"
+	"wailsangular/internal/model"
+	"wailsangular/internal/portal"
+	"wailsangular/internal/storage"
+	"wailsangular/internal/store"
+	"wailsangular/internal/tunnel"
+)
+
+var usernamePattern = regexp.MustCompile(`^[a-z0-9._-]{3,32}$`)
+
+type UserInput struct {
+	Username         string
+	FullName         string
+	CedulaNumber     string
+	PassportNumber   string
+	Email            string
+	Phone            string
+	BirthDate        string
+	Address          string
+	Gender           string
+	Nationality      string
+	EducationLevel   string
+	Profession       string
+	MaritalStatus    string
+	MarriageDate     string
+	HomePhone        string
+	PersonalEmail    string
+	EmergencyName    string
+	EmergencyPhone   string
+	ConadisCard      string
+	EmploymentStatus string
+	FunctionalArea   string
+	Position         string
+	ManagerName      string
+	ManagerPhone     string
+	HireDate         string
+	WorkPhone        string
+	City             string
+	OfficeAddress    string
+	Notes            string
+	Password         string
+}
+
+var validRelationships = map[string]bool{
+	model.RelationshipChild:  true,
+	model.RelationshipSpouse: true,
+	model.RelationshipParent: true,
+	model.RelationshipOther:  true,
+}
+
+type UserService struct {
+	store   *store.Store
+	storage *storage.Storage
+}
+
+func (s *UserService) List() ([]model.User, error) {
+	return s.store.ListUsers()
+}
+
+func (s *UserService) Get(id int64) (model.User, error) {
+	return s.store.GetUser(id)
+}
+
+func (s *UserService) Create(in UserInput) (model.CreatedUser, error) {
+	in.Username = normalizeUsername(in.Username)
+	if err := validateUsername(in.Username); err != nil {
+		return model.CreatedUser{}, err
+	}
+	if strings.TrimSpace(in.FullName) == "" {
+		return model.CreatedUser{}, fmt.Errorf("escribe al menos un nombre")
+	}
+	cedula, passport := strings.TrimSpace(in.CedulaNumber), strings.TrimSpace(in.PassportNumber)
+	if cedula == "" {
+		return model.CreatedUser{}, fmt.Errorf("el número de cédula es obligatorio")
+	}
+	if passport == "" {
+		return model.CreatedUser{}, fmt.Errorf("el número de pasaporte es obligatorio")
+	}
+	exists, err := s.store.UsernameExists(in.Username, 0)
+	if err != nil {
+		return model.CreatedUser{}, err
+	}
+	if exists {
+		return model.CreatedUser{}, fmt.Errorf("el usuario %q ya existe", in.Username)
+	}
+	cedulaExists, err := s.store.CedulaExists(cedula, 0)
+	if err != nil {
+		return model.CreatedUser{}, err
+	}
+	if cedulaExists {
+		return model.CreatedUser{}, fmt.Errorf("ya existe un empleado con la cédula %q", cedula)
+	}
+	passportExists, err := s.store.PassportExists(passport, 0)
+	if err != nil {
+		return model.CreatedUser{}, err
+	}
+	if passportExists {
+		return model.CreatedUser{}, fmt.Errorf("ya existe un empleado con el pasaporte %q", passport)
+	}
+
+	password := in.Password
+	if password == "" {
+		password, err = auth.GeneratePassword()
+		if err != nil {
+			return model.CreatedUser{}, err
+		}
+	}
+	if len(password) < 8 {
+		return model.CreatedUser{}, fmt.Errorf("la contraseña debe tener al menos 8 caracteres")
+	}
+	hash, err := auth.HashPassword(password)
+	if err != nil {
+		return model.CreatedUser{}, err
+	}
+	user, err := s.store.CreateUser(newUserFromInput(in, hash, password))
+	if err != nil {
+		return model.CreatedUser{}, err
+	}
+	_ = s.store.AddAudit("admin", "user.create", "user", user.Username)
+	return model.CreatedUser{User: user, Password: password}, nil
+}
+
+func (s *UserService) Update(id int64, in UserInput) (model.User, error) {
+	username := normalizeUsername(in.Username)
+	if err := validateUsername(username); err != nil {
+		return model.User{}, err
+	}
+	if strings.TrimSpace(in.FullName) == "" {
+		return model.User{}, fmt.Errorf("escribe al menos un nombre")
+	}
+	cedula, passport := strings.TrimSpace(in.CedulaNumber), strings.TrimSpace(in.PassportNumber)
+	if cedula == "" {
+		return model.User{}, fmt.Errorf("el número de cédula es obligatorio")
+	}
+	if passport == "" {
+		return model.User{}, fmt.Errorf("el número de pasaporte es obligatorio")
+	}
+	exists, err := s.store.UsernameExists(username, id)
+	if err != nil {
+		return model.User{}, err
+	}
+	if exists {
+		return model.User{}, fmt.Errorf("el usuario %q ya existe", username)
+	}
+	cedulaExists, err := s.store.CedulaExists(cedula, id)
+	if err != nil {
+		return model.User{}, err
+	}
+	if cedulaExists {
+		return model.User{}, fmt.Errorf("ya existe un empleado con la cédula %q", cedula)
+	}
+	passportExists, err := s.store.PassportExists(passport, id)
+	if err != nil {
+		return model.User{}, err
+	}
+	if passportExists {
+		return model.User{}, fmt.Errorf("ya existe un empleado con el pasaporte %q", passport)
+	}
+	current, err := s.store.GetUser(id)
+	if err != nil {
+		return model.User{}, err
+	}
+	current.Username = username
+	current.FullName = strings.TrimSpace(in.FullName)
+	current.CedulaNumber = cedula
+	current.PassportNumber = passport
+	current.Email = strings.TrimSpace(in.Email)
+	current.Phone = strings.TrimSpace(in.Phone)
+	current.BirthDate = strings.TrimSpace(in.BirthDate)
+	current.Address = strings.TrimSpace(in.Address)
+	current.Gender = strings.TrimSpace(in.Gender)
+	current.Nationality = strings.TrimSpace(in.Nationality)
+	current.EducationLevel = strings.TrimSpace(in.EducationLevel)
+	current.Profession = strings.TrimSpace(in.Profession)
+	current.MaritalStatus = strings.TrimSpace(in.MaritalStatus)
+	current.MarriageDate = strings.TrimSpace(in.MarriageDate)
+	current.HomePhone = strings.TrimSpace(in.HomePhone)
+	current.PersonalEmail = strings.TrimSpace(in.PersonalEmail)
+	current.EmergencyName = strings.TrimSpace(in.EmergencyName)
+	current.EmergencyPhone = strings.TrimSpace(in.EmergencyPhone)
+	current.ConadisCard = strings.TrimSpace(in.ConadisCard)
+	current.EmploymentStatus = strings.TrimSpace(in.EmploymentStatus)
+	current.FunctionalArea = strings.TrimSpace(in.FunctionalArea)
+	current.Position = strings.TrimSpace(in.Position)
+	current.ManagerName = strings.TrimSpace(in.ManagerName)
+	current.ManagerPhone = strings.TrimSpace(in.ManagerPhone)
+	current.HireDate = strings.TrimSpace(in.HireDate)
+	current.WorkPhone = strings.TrimSpace(in.WorkPhone)
+	current.City = strings.TrimSpace(in.City)
+	current.OfficeAddress = strings.TrimSpace(in.OfficeAddress)
+	current.Notes = strings.TrimSpace(in.Notes)
+	if err := s.store.UpdateUser(current); err != nil {
+		return model.User{}, err
+	}
+	_ = s.store.AddAudit("admin", "user.update", "user", current.Username)
+	return s.store.GetUser(id)
+}
+
+func (s *UserService) ResetPassword(id int64) (model.ResetPasswordResult, error) {
+	user, err := s.store.GetUser(id)
+	if err != nil {
+		return model.ResetPasswordResult{}, err
+	}
+	password, err := auth.GeneratePassword()
+	if err != nil {
+		return model.ResetPasswordResult{}, err
+	}
+	hash, err := auth.HashPassword(password)
+	if err != nil {
+		return model.ResetPasswordResult{}, err
+	}
+	if err := s.store.UpdatePassword(id, hash, password); err != nil {
+		return model.ResetPasswordResult{}, err
+	}
+	_ = s.store.DeleteSessionsForUser(id)
+	_ = s.store.AddAudit("admin", "user.password_reset", "user", user.Username)
+	return model.ResetPasswordResult{Password: password}, nil
+}
+
+// RevealPassword returns the stored portal credentials. The admin can view
+// them at any time, so there is no need to reset the password.
+func (s *UserService) RevealPassword(id int64) (model.PortalCredentials, error) {
+	user, err := s.store.GetUser(id)
+	if err != nil {
+		return model.PortalCredentials{}, err
+	}
+	password, err := s.store.GetPasswordPlain(id)
+	if err != nil {
+		return model.PortalCredentials{}, err
+	}
+	_ = s.store.AddAudit("admin", "user.credentials_view", "user", user.Username)
+	return model.PortalCredentials{Username: user.Username, Password: password}, nil
+}
+
+func (s *UserService) SetStatus(id int64, status string) error {
+	if status != model.StatusActive && status != model.StatusDisabled {
+		return fmt.Errorf("estado no válido")
+	}
+	user, err := s.store.GetUser(id)
+	if err != nil {
+		return err
+	}
+	if err := s.store.SetUserStatus(id, status); err != nil {
+		return err
+	}
+	if status == model.StatusDisabled {
+		_ = s.store.DeleteSessionsForUser(id)
+	}
+	_ = s.store.AddAudit("admin", "user.status", "user", user.Username+" → "+status)
+	return nil
+}
+
+func (s *UserService) Delete(id int64) error {
+	user, err := s.store.GetUser(id)
+	if err != nil {
+		return err
+	}
+	if err := s.store.DeleteUser(id); err != nil {
+		return err
+	}
+	_ = s.storage.DeleteUserDir(id)
+	_ = s.store.AddAudit("admin", "user.delete", "user", user.Username)
+	return nil
+}
+
+func (s *UserService) GeneratePassword() (string, error) {
+	return auth.GeneratePassword()
+}
+
+// --- cargas familiares ---
+
+func (s *UserService) ListDependents(userID int64) ([]model.Dependent, error) {
+	if _, err := s.store.GetUser(userID); err != nil {
+		return nil, err
+	}
+	return s.store.ListDependents(userID)
+}
+
+func (s *UserService) CreateDependent(userID int64, in model.DependentInput) (model.Dependent, error) {
+	if _, err := s.store.GetUser(userID); err != nil {
+		return model.Dependent{}, err
+	}
+	dep, err := validateDependentInput(in)
+	if err != nil {
+		return model.Dependent{}, err
+	}
+	created, err := s.store.CreateDependent(userID, dep)
+	if err != nil {
+		return model.Dependent{}, err
+	}
+	_ = s.store.AddAudit("admin", "dependent.create", "dependent", created.FullName)
+	return created, nil
+}
+
+func (s *UserService) UpdateDependent(userID, dependentID int64, in model.DependentInput) (model.Dependent, error) {
+	dep, err := validateDependentInput(in)
+	if err != nil {
+		return model.Dependent{}, err
+	}
+	updated := model.Dependent{
+		ID:           dependentID,
+		UserID:       userID,
+		FullName:     dep.FullName,
+		Relationship: dep.Relationship,
+		BirthDate:    dep.BirthDate,
+		DeclaredAge:  dep.DeclaredAge,
+		Notes:        dep.Notes,
+	}
+	if err := s.store.UpdateDependent(userID, updated); err != nil {
+		return model.Dependent{}, err
+	}
+	_ = s.store.AddAudit("admin", "dependent.update", "dependent", updated.FullName)
+	return s.store.GetDependent(dependentID)
+}
+
+func (s *UserService) DeleteDependent(userID, dependentID int64) error {
+	if err := s.store.DeleteDependent(userID, dependentID); err != nil {
+		return err
+	}
+	_ = s.store.AddAudit("admin", "dependent.delete", "dependent", fmt.Sprintf("#%d", dependentID))
+	return nil
+}
+
+func validateDependentInput(in model.DependentInput) (store.NewDependent, error) {
+	fullName := strings.TrimSpace(in.FullName)
+	if fullName == "" {
+		return store.NewDependent{}, fmt.Errorf("escribe el nombre de la carga")
+	}
+	if len([]rune(fullName)) > model.DependentNameMaxLen {
+		return store.NewDependent{}, fmt.Errorf("el nombre no puede superar %d caracteres", model.DependentNameMaxLen)
+	}
+	relationship := strings.TrimSpace(in.Relationship)
+	if !validRelationships[relationship] {
+		return store.NewDependent{}, fmt.Errorf("selecciona una relación válida")
+	}
+	birthDate := strings.TrimSpace(in.BirthDate)
+	if birthDate != "" {
+		if _, err := time.Parse("2006-01-02", birthDate); err != nil {
+			return store.NewDependent{}, fmt.Errorf("la fecha de nacimiento no es válida")
+		}
+	}
+	age := in.DeclaredAge
+	if birthDate != "" {
+		age = ageFromISODate(birthDate)
+	}
+	if age < 0 || age > model.DependentAgeMax {
+		return store.NewDependent{}, fmt.Errorf("la edad debe estar entre 0 y %d", model.DependentAgeMax)
+	}
+	return store.NewDependent{
+		FullName:     fullName,
+		Relationship: relationship,
+		BirthDate:    birthDate,
+		DeclaredAge:  age,
+		Notes:        strings.TrimSpace(in.Notes),
+	}, nil
+}
+
+func newUserFromInput(in UserInput, hash, password string) store.NewUser {
+	return store.NewUser{
+		Username:         in.Username,
+		FullName:         strings.TrimSpace(in.FullName),
+		CedulaNumber:     strings.TrimSpace(in.CedulaNumber),
+		PassportNumber:   strings.TrimSpace(in.PassportNumber),
+		Email:            strings.TrimSpace(in.Email),
+		Phone:            strings.TrimSpace(in.Phone),
+		BirthDate:        strings.TrimSpace(in.BirthDate),
+		Address:          strings.TrimSpace(in.Address),
+		Gender:           strings.TrimSpace(in.Gender),
+		Nationality:      strings.TrimSpace(in.Nationality),
+		EducationLevel:   strings.TrimSpace(in.EducationLevel),
+		Profession:       strings.TrimSpace(in.Profession),
+		MaritalStatus:    strings.TrimSpace(in.MaritalStatus),
+		MarriageDate:     strings.TrimSpace(in.MarriageDate),
+		HomePhone:        strings.TrimSpace(in.HomePhone),
+		PersonalEmail:    strings.TrimSpace(in.PersonalEmail),
+		EmergencyName:    strings.TrimSpace(in.EmergencyName),
+		EmergencyPhone:   strings.TrimSpace(in.EmergencyPhone),
+		ConadisCard:      strings.TrimSpace(in.ConadisCard),
+		EmploymentStatus: strings.TrimSpace(in.EmploymentStatus),
+		FunctionalArea:   strings.TrimSpace(in.FunctionalArea),
+		Position:         strings.TrimSpace(in.Position),
+		ManagerName:      strings.TrimSpace(in.ManagerName),
+		ManagerPhone:     strings.TrimSpace(in.ManagerPhone),
+		HireDate:         strings.TrimSpace(in.HireDate),
+		WorkPhone:        strings.TrimSpace(in.WorkPhone),
+		City:             strings.TrimSpace(in.City),
+		OfficeAddress:    strings.TrimSpace(in.OfficeAddress),
+		Notes:            strings.TrimSpace(in.Notes),
+		PasswordHash:     hash,
+		PasswordPlain:    password,
+	}
+}
+
+func normalizeUsername(v string) string {
+	return strings.ToLower(strings.TrimSpace(v))
+}
+
+func validateUsername(v string) error {
+	if !usernamePattern.MatchString(v) {
+		return fmt.Errorf("el usuario debe tener 3-32 caracteres: letras minúsculas, números, punto, guion o guion bajo")
+	}
+	return nil
+}
+
+func ageFromISODate(iso string) int {
+	birth, err := time.Parse("2006-01-02", iso)
+	if err != nil {
+		return 0
+	}
+	now := time.Now()
+	age := now.Year() - birth.Year()
+	if now.YearDay() < birth.YearDay() {
+		age--
+	}
+	if age < 0 {
+		return 0
+	}
+	return age
+}
+
+// portalStatus disables portal access for imported employees whose ESTATUS is
+// not ACTIVO, while preserving the original text on the ficha.
+func portalStatus(employmentStatus string) string {
+	value := strings.ToUpper(strings.TrimSpace(employmentStatus))
+	value = strings.Map(foldRune, value)
+	if value == "" || value == "ACTIVO" {
+		return model.StatusActive
+	}
+	return model.StatusDisabled
+}
+
+// --- CSV import ---
+
+// ImportService performs the one-time initial load of employees from the CSV.
+type ImportService struct {
+	store *store.Store
+}
+
+// Status reports whether the initial CSV load already happened.
+func (s *ImportService) Status() (model.ImportStatus, error) {
+	imported, importedAt, err := s.store.ImportStatus()
+	if err != nil {
+		return model.ImportStatus{}, err
+	}
+	return model.ImportStatus{Imported: imported, ImportedAt: importedAt}, nil
+}
+
+func (s *ImportService) PreviewCSV(data []byte) (model.CSVPreview, error) {
+	preview := model.CSVPreview{Rows: []model.CSVRowPreview{}, Errors: []model.CSVIssue{}, Warnings: []model.CSVIssue{}}
+
+	imported, importedAt, err := s.store.ImportStatus()
+	if err != nil {
+		return preview, err
+	}
+	preview.AlreadyImported = imported
+	preview.ImportedAt = importedAt
+
+	parsed := importer.Parse(data)
+	for _, issue := range parsed.Errors {
+		preview.Errors = append(preview.Errors, model.CSVIssue{Row: issue.Row, Message: issue.Message})
+	}
+	for _, issue := range parsed.Warnings {
+		preview.Warnings = append(preview.Warnings, model.CSVIssue{Row: issue.Row, Message: issue.Message})
+	}
+
+	taken, err := s.store.ListUsernames()
+	if err != nil {
+		return preview, err
+	}
+	for _, emp := range parsed.Employees {
+		exists, err := s.store.CedulaExists(emp.CedulaNumber, 0)
+		if err != nil {
+			return preview, err
+		}
+		if exists {
+			preview.Errors = append(preview.Errors, model.CSVIssue{
+				Row:     emp.Row,
+				Message: fmt.Sprintf("La cédula %s ya existe en la base de datos.", emp.CedulaNumber),
+			})
+			continue
+		}
+		username := uniqueUsername(emp, taken)
+		preview.Rows = append(preview.Rows, model.CSVRowPreview{
+			Row:            emp.Row,
+			CedulaNumber:   emp.CedulaNumber,
+			PassportNumber: emp.PassportNumber,
+			FullName:       emp.FullName,
+			Dependents:     len(emp.Dependents),
+			Username:       username,
+		})
+		preview.Employees++
+		preview.Dependents += len(emp.Dependents)
+	}
+	return preview, nil
+}
+
+func (s *ImportService) ImportCSV(data []byte) (model.ImportResult, error) {
+	imported, _, err := s.store.ImportStatus()
+	if err != nil {
+		return model.ImportResult{}, err
+	}
+	if imported {
+		return model.ImportResult{}, store.ErrAlreadyImported
+	}
+
+	parsed := importer.Parse(data)
+	if len(parsed.Errors) > 0 {
+		return model.ImportResult{}, fmt.Errorf("el archivo tiene %d error(es); revisa la vista previa", len(parsed.Errors))
+	}
+	if len(parsed.Employees) == 0 {
+		return model.ImportResult{}, fmt.Errorf("el archivo no tiene empleados para importar")
+	}
+
+	taken, err := s.store.ListUsernames()
+	if err != nil {
+		return model.ImportResult{}, err
+	}
+
+	employees := make([]store.ImportEmployee, 0, len(parsed.Employees))
+	for _, emp := range parsed.Employees {
+		exists, err := s.store.CedulaExists(emp.CedulaNumber, 0)
+		if err != nil {
+			return model.ImportResult{}, err
+		}
+		if exists {
+			return model.ImportResult{}, fmt.Errorf("la cédula %s ya existe en la base de datos", emp.CedulaNumber)
+		}
+
+		password, err := auth.GeneratePassword()
+		if err != nil {
+			return model.ImportResult{}, err
+		}
+		hash, err := auth.HashPassword(password)
+		if err != nil {
+			return model.ImportResult{}, err
+		}
+
+		user := store.NewUser{
+			Username:         uniqueUsername(emp, taken),
+			FullName:         emp.FullName,
+			CedulaNumber:     emp.CedulaNumber,
+			PassportNumber:   emp.PassportNumber,
+			Email:            emp.Email,
+			Phone:            emp.Phone,
+			BirthDate:        emp.BirthDate,
+			Address:          emp.Address,
+			Gender:           emp.Gender,
+			Nationality:      emp.Nationality,
+			EducationLevel:   emp.EducationLevel,
+			Profession:       emp.Profession,
+			MaritalStatus:    emp.MaritalStatus,
+			MarriageDate:     emp.MarriageDate,
+			HomePhone:        emp.HomePhone,
+			PersonalEmail:    emp.PersonalEmail,
+			EmergencyName:    emp.EmergencyName,
+			EmergencyPhone:   emp.EmergencyPhone,
+			ConadisCard:      emp.ConadisCard,
+			EmploymentStatus: emp.EmploymentStatus,
+			FunctionalArea:   emp.FunctionalArea,
+			Position:         emp.Position,
+			ManagerName:      emp.ManagerName,
+			ManagerPhone:     emp.ManagerPhone,
+			HireDate:         emp.HireDate,
+			WorkPhone:        emp.WorkPhone,
+			City:             emp.City,
+			OfficeAddress:    emp.OfficeAddress,
+			PasswordHash:     hash,
+			PasswordPlain:    password,
+		}
+		item := store.ImportEmployee{User: user, Status: portalStatus(emp.EmploymentStatus)}
+		for _, dep := range emp.Dependents {
+			item.Dependents = append(item.Dependents, store.NewDependent{
+				FullName:     dep.FullName,
+				Relationship: dep.Relationship,
+				BirthDate:    dep.BirthDate,
+				DeclaredAge:  dep.DeclaredAge,
+			})
+		}
+		employees = append(employees, item)
+	}
+
+	users, dependents, importedAt, err := s.store.ImportEmployees(employees)
+	if err != nil {
+		return model.ImportResult{}, err
+	}
+	_ = s.store.AddAudit("admin", "user.import_csv", "user", fmt.Sprintf("%d empleados, %d cargas", users, dependents))
+	return model.ImportResult{Employees: users, Dependents: dependents, ImportedAt: importedAt}, nil
+}
+
+// uniqueUsername derives a portal username from the corporate email (falling
+// back to the personal email, the full name and finally the ID card), and adds
+// a numeric suffix when it is already taken.
+func uniqueUsername(emp importer.Employee, taken map[string]bool) string {
+	candidate := usernameFromEmail(emp.Email)
+	if candidate == "" {
+		candidate = usernameFromEmail(emp.PersonalEmail)
+	}
+	if candidate == "" {
+		candidate = usernameFromName(emp.FullName)
+	}
+	if candidate == "" {
+		candidate = usernameFromName(emp.CedulaNumber)
+	}
+	if candidate == "" {
+		candidate = "empleado"
+	}
+	if len(candidate) < 3 {
+		suffix := strings.Map(func(r rune) rune {
+			if unicode.IsDigit(r) {
+				return r
+			}
+			return -1
+		}, emp.CedulaNumber)
+		if suffix == "" {
+			suffix = "1"
+		}
+		candidate = candidate + suffix
+	}
+	candidate = clipUsername(candidate, 32)
+	base := candidate
+	for i := 2; taken[candidate]; i++ {
+		suffix := fmt.Sprintf("-%d", i)
+		candidate = clipUsername(base, 32-len(suffix)) + suffix
+	}
+	taken[candidate] = true
+	return candidate
+}
+
+// clipUsername truncates by runes so generated usernames never split a
+// character, then trims separators from both ends.
+func clipUsername(value string, max int) string {
+	runes := []rune(value)
+	if len(runes) > max {
+		runes = runes[:max]
+	}
+	return strings.Trim(string(runes), "._-")
+}
+
+func usernameFromEmail(email string) string {
+	email = strings.TrimSpace(strings.ToLower(email))
+	if at := strings.IndexByte(email, '@'); at > 0 {
+		email = email[:at]
+	}
+	var b strings.Builder
+	lastDot := false
+	for _, r := range email {
+		if unicode.IsLetter(r) || unicode.IsDigit(r) {
+			b.WriteRune(r)
+			lastDot = false
+			continue
+		}
+		if !lastDot {
+			b.WriteByte('.')
+			lastDot = true
+		}
+	}
+	return strings.Trim(b.String(), "._-")
+}
+
+func usernameFromName(name string) string {
+	var b strings.Builder
+	lastDot := false
+	for _, r := range strings.ToLower(strings.TrimSpace(name)) {
+		r = foldRune(r)
+		if unicode.IsLetter(r) || unicode.IsDigit(r) {
+			b.WriteRune(r)
+			lastDot = false
+			continue
+		}
+		if !lastDot && b.Len() > 0 {
+			b.WriteByte('.')
+			lastDot = true
+		}
+	}
+	return strings.Trim(b.String(), "._-")
+}
+
+func foldRune(r rune) rune {
+	switch r {
+	case 'á', 'à', 'ä', 'â', 'ã':
+		return 'a'
+	case 'é', 'è', 'ë', 'ê':
+		return 'e'
+	case 'í', 'ì', 'ï', 'î':
+		return 'i'
+	case 'ó', 'ò', 'ö', 'ô', 'õ':
+		return 'o'
+	case 'ú', 'ù', 'ü', 'û':
+		return 'u'
+	case 'ñ':
+		return 'n'
+	case 'ç':
+		return 'c'
+	}
+	return r
+}
+
+type FileService struct {
+	store   *store.Store
+	storage *storage.Storage
+}
+
+func (s *FileService) List(userID int64) ([]model.File, error) {
+	return s.store.ListFilesByUser(userID)
+}
+
+// DocDataURL returns a data URL for an admin thumbnail of a document category.
+func (s *FileService) DocDataURL(userID int64, category string) (string, error) {
+	if _, ok := model.DocumentByKey(category); !ok {
+		return "", fmt.Errorf("categoría de documento no válida")
+	}
+	rec, err := s.store.GetDocumentRecord(userID, category)
+	if err != nil {
+		return "", err
+	}
+	if !strings.HasPrefix(rec.Mime, "image/") {
+		return "", fmt.Errorf("el documento no es una imagen")
+	}
+	data, err := s.storage.Read(rec.UserID, rec.StoredName)
+	if err != nil {
+		return "", err
+	}
+	return "data:" + rec.Mime + ";base64," + base64.StdEncoding.EncodeToString(data), nil
+}
+
+// OpenDocument writes the document to an app cache path with its real
+// extension and asks the operating system to open it. Used for PDFs, which
+// cannot be rendered as an <img> in the admin ficha.
+func (s *FileService) OpenDocument(id int64) error {
+	rec, err := s.store.GetFileRecord(id)
+	if err != nil {
+		return err
+	}
+	data, err := s.storage.Read(rec.UserID, rec.StoredName)
+	if err != nil {
+		return err
+	}
+	dir, err := os.UserCacheDir()
+	if err != nil || dir == "" {
+		dir = os.TempDir()
+	}
+	dir = filepath.Join(dir, brand.DataDir, "previews")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return err
+	}
+	path := filepath.Join(dir, fmt.Sprintf("%d-%s%s", rec.ID, rec.Category, documentExtension(rec.Mime)))
+	if err := os.WriteFile(path, data, 0o600); err != nil {
+		return err
+	}
+	_ = s.store.AddAudit("admin", "file.open.admin", "file", rec.Category)
+	return application.Get().Browser.OpenFile(path)
+}
+
+func documentExtension(mimeType string) string {
+	switch mimeType {
+	case "application/pdf":
+		return ".pdf"
+	case "image/png":
+		return ".png"
+	case "image/webp":
+		return ".webp"
+	default:
+		return ".jpg"
+	}
+}
+
+// Review approves or rejects an employee document. A rejection requires a
+// reason so the employee knows what to fix.
+func (s *FileService) Review(id int64, status, note string) (model.File, error) {
+	if status != model.ReviewApproved && status != model.ReviewRejected {
+		return model.File{}, fmt.Errorf("estado de revisión no válido")
+	}
+	file, err := s.store.GetFile(id)
+	if err != nil {
+		return model.File{}, err
+	}
+	if _, ok := model.DocumentByKey(file.Category); !ok {
+		return model.File{}, fmt.Errorf("el archivo no es un documento revisable")
+	}
+	note = strings.TrimSpace(note)
+	if status == model.ReviewRejected && note == "" {
+		return model.File{}, fmt.Errorf("indica el motivo del rechazo")
+	}
+	reviewed, err := s.store.ReviewFile(id, status, note)
+	if err != nil {
+		return model.File{}, err
+	}
+	_ = s.store.AddAudit("admin", "document."+status, "file", file.Category)
+	return reviewed, nil
+}
+
+func (s *FileService) Export(id int64) (string, error) {
+	rec, err := s.store.GetFileRecord(id)
+	if err != nil {
+		return "", err
+	}
+	data, err := s.storage.Read(rec.UserID, rec.StoredName)
+	if err != nil {
+		return "", err
+	}
+	path, err := application.Get().Dialog.SaveFile().
+		SetFilename(rec.OriginalName).
+		AddFilter("Todos los archivos", "*").
+		PromptForSingleSelection()
+	if err != nil {
+		return "", err
+	}
+	if path == "" {
+		return "", nil
+	}
+	if err := os.WriteFile(path, data, 0o600); err != nil {
+		return "", err
+	}
+	_ = s.store.AddAudit("admin", "file.download.admin", "file", rec.OriginalName)
+	return path, nil
+}
+
+// SettingsService exposes the document/field catalogs and the portal policy
+// configured before sharing.
+type SettingsService struct {
+	store *store.Store
+}
+
+const portalPolicyKey = "portal_policy"
+
+// Catalog returns the document and editable-field catalogs for the admin UI.
+func (s *SettingsService) Catalog() model.Catalog {
+	return model.Catalog{Documents: model.DocumentCatalog, Fields: model.EditableFieldCatalog}
+}
+
+// GetPortalPolicy loads the saved policy, falling back to catalog defaults.
+func (s *SettingsService) GetPortalPolicy() (model.PortalPolicy, error) {
+	policy := model.DefaultPortalPolicy()
+	raw, ok, err := s.store.GetMeta(portalPolicyKey)
+	if err != nil {
+		return policy, err
+	}
+	if ok && raw != "" {
+		var saved model.PortalPolicy
+		if err := json.Unmarshal([]byte(raw), &saved); err == nil {
+			policy = saved
+		}
+	}
+	return model.NormalizePortalPolicy(policy), nil
+}
+
+// SavePortalPolicy normalizes and persists the portal policy.
+func (s *SettingsService) SavePortalPolicy(policy model.PortalPolicy) (model.PortalPolicy, error) {
+	normalized := model.NormalizePortalPolicy(policy)
+	normalized.UpdatedAt = time.Now().UTC().Format(time.RFC3339)
+	raw, err := json.Marshal(normalized)
+	if err != nil {
+		return normalized, err
+	}
+	if err := s.store.SetMeta(portalPolicyKey, string(raw)); err != nil {
+		return normalized, err
+	}
+	_ = s.store.AddAudit("admin", "settings.portal_policy", "settings",
+		fmt.Sprintf("%d campos, %d documentos", len(normalized.EditableFields), len(normalized.VisibleDocs)))
+	return normalized, nil
+}
+
+// ShareService ties the public link to the lifetime of the cloudflared
+// process. There is no token: the random tunnel URL itself is the link, and
+// stopping the tunnel removes public access immediately.
+type ShareService struct {
+	store  *store.Store
+	tunnel *tunnel.Manager
+	portal *portal.Server
+
+	notify func(model.ShareState)
+
+	opMu sync.Mutex
+
+	mu         sync.RWMutex
+	active     bool
+	connecting bool
+	link       string
+	createdAt  time.Time
+	expiresAt  time.Time
+	timer      *time.Timer
+	lastErr    string
+	runID      int
+}
+
+func (s *ShareService) emit() {
+	if s.notify == nil {
+		return
+	}
+	s.notify(s.State())
+}
+
+func (s *ShareService) State() model.ShareState {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	if s.active && s.link != "" {
+		shareState := model.ShareState{
+			Active:    true,
+			Link:      s.link,
+			CreatedAt: s.createdAt.UTC().Format(time.RFC3339),
+			ExpiresAt: s.expiresAt.UTC().Format(time.RFC3339),
+		}
+
+		return shareState
+	}
+
+	shareState := model.ShareState{
+		Connecting: s.connecting,
+		Error:      s.lastErr,
+	}
+	return shareState
+}
+
+func (s *ShareService) Create(ttlHours int) (model.ShareState, error) {
+	s.opMu.Lock()
+	s.mu.RLock()
+	busy := s.active || s.connecting
+	s.mu.RUnlock()
+	if busy {
+		s.opMu.Unlock()
+		return model.ShareState{}, fmt.Errorf("ya hay un enlace generándose o activo")
+	}
+	if ttlHours <= 0 {
+		ttlHours = model.DefaultShareTTLHours
+	}
+	if ttlHours > model.MaxShareTTLHours {
+		ttlHours = model.MaxShareTTLHours
+	}
+	s.mu.Lock()
+	s.connecting = true
+	s.link = ""
+	s.lastErr = ""
+	s.runID++
+	runID := s.runID
+	s.mu.Unlock()
+	s.opMu.Unlock()
+
+	s.emit()
+
+	s.portal.SetSharing(false)
+	_ = s.store.DeleteAllSessions()
+	s.tunnel.Stop()
+
+	if err := s.tunnel.Start(s.portal.URL()); err != nil {
+		s.mu.Lock()
+		s.connecting = false
+		s.lastErr = err.Error()
+		s.mu.Unlock()
+
+		s.emit()
+		return model.ShareState{}, err
+	}
+
+	go s.finishConnect(runID, ttlHours)
+	return s.State(), nil
+}
+
+func (s *ShareService) finishConnect(runID, ttlHours int) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	defer cancel()
+	link, err := s.tunnel.WaitForReady(ctx)
+
+	s.opMu.Lock()
+	defer s.opMu.Unlock()
+
+	s.mu.Lock()
+	if s.runID != runID || !s.connecting {
+		s.mu.Unlock()
+		return
+	}
+	if err != nil {
+		s.connecting = false
+		s.lastErr = err.Error()
+		s.mu.Unlock()
+		s.tunnel.Stop()
+		s.portal.SetSharing(false)
+		s.emit()
+		return
+	}
+
+	now := time.Now()
+	expires := now.Add(time.Duration(ttlHours) * time.Hour)
+	s.active = true
+	s.connecting = false
+	s.link = strings.TrimRight(link, "/")
+	s.createdAt = now
+	s.expiresAt = expires
+	s.lastErr = ""
+	s.timer = time.AfterFunc(expires.Sub(now), func() {
+		_ = s.StopSharing()
+		_ = s.store.AddAudit("system", "share.expire", "share", "Caducidad automática")
+	})
+	s.mu.Unlock()
+
+	s.portal.SetSharing(true)
+	s.emit()
+	_ = s.store.AddAudit("admin", "share.start", "share", fmt.Sprintf("%d h", ttlHours))
+}
+
+func (s *ShareService) StopSharing() error {
+	s.opMu.Lock()
+	defer s.opMu.Unlock()
+
+	s.mu.Lock()
+	wasActive := s.active || s.connecting
+	if s.timer != nil {
+		s.timer.Stop()
+		s.timer = nil
+	}
+	s.runID++
+	s.active = false
+	s.connecting = false
+	s.link = ""
+	s.createdAt = time.Time{}
+	s.expiresAt = time.Time{}
+	s.lastErr = ""
+	s.mu.Unlock()
+
+	s.portal.SetSharing(false)
+	_ = s.store.DeleteAllSessions()
+	s.tunnel.Stop()
+
+	s.emit()
+	if wasActive {
+		_ = s.store.AddAudit("admin", "share.stop", "share", "Dejar de compartir")
+	}
+	return nil
+}

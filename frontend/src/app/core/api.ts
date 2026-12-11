@@ -1,0 +1,160 @@
+import { Clipboard } from '@wailsio/runtime';
+import type { Catalog, User } from '../../../bindings/wailsangular/internal/model/models';
+
+export {
+  FileService,
+  ImportService,
+  SettingsService,
+  ShareService,
+  UserService,
+  type UserInput
+} from '../../../bindings/wailsangular/index';
+
+export type {
+  CSVIssue,
+  CSVPreview,
+  CSVRowPreview,
+  Catalog,
+  CreatedUser,
+  Dependent,
+  DependentInput,
+  DocumentDef,
+  FieldDef,
+  File,
+  ImportResult,
+  ImportStatus,
+  PortalCredentials,
+  PortalPolicy,
+  ResetPasswordResult,
+  ShareState,
+  User
+} from '../../../bindings/wailsangular/internal/model/models';
+
+export { CaptureMode } from '../../../bindings/wailsangular/internal/model/models';
+
+export { ShareState as ShareStateEvent } from "../../../bindings/events"
+
+export const RELATIONSHIPS = ['Hijo/a', 'Cónyuge/Pareja', 'Padre/Madre', 'Otro'];
+export const REVIEW_PENDING = 'pending';
+export const REVIEW_APPROVED = 'approved';
+export const REVIEW_REJECTED = 'rejected';
+
+export function formatBytes(n: number): string {
+  if (!n) return '0 B';
+  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+  let value = n;
+  let i = 0;
+  while (value >= 1024 && i < units.length - 1) {
+    value /= 1024;
+    i++;
+  }
+  return `${value.toFixed(value >= 10 || i === 0 ? 0 : 1)} ${units[i]}`;
+}
+
+export function formatDate(value: string | null | undefined): string {
+  if (!value) return '—';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return new Intl.DateTimeFormat('es-EC', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(date);
+}
+
+export function formatDay(value: string | null | undefined): string {
+  if (!value) return '—';
+  const date = new Date(`${value}T00:00:00`);
+  if (Number.isNaN(date.getTime())) return value;
+  return new Intl.DateTimeFormat('es-EC', { day: '2-digit', month: 'short', year: 'numeric' }).format(date);
+}
+
+/** Age in whole years from an ISO date (YYYY-MM-DD). */
+export function ageFrom(value: string | null | undefined, fallback = 0): number {
+  if (!value) return fallback;
+  const birth = new Date(`${value}T00:00:00`);
+  if (Number.isNaN(birth.getTime())) return fallback;
+  const now = new Date();
+  let age = now.getFullYear() - birth.getFullYear();
+  const month = now.getMonth() - birth.getMonth();
+  if (month < 0 || (month === 0 && now.getDate() < birth.getDate())) {
+    age--;
+  }
+  return age < 0 ? 0 : age;
+}
+
+/** "3 años 1 mes" from an ISO hire date. */
+export function tenureFrom(value: string | null | undefined): string {
+  if (!value) return '';
+  const start = new Date(`${value}T00:00:00`);
+  if (Number.isNaN(start.getTime())) return '';
+  const now = new Date();
+  let months = (now.getFullYear() - start.getFullYear()) * 12 + (now.getMonth() - start.getMonth());
+  if (now.getDate() < start.getDate()) months--;
+  if (months < 0) months = 0;
+  const years = Math.floor(months / 12);
+  const rest = months % 12;
+  const yearText = years === 1 ? '1 año' : `${years} años`;
+  if (years === 0) return rest === 1 ? '1 mes' : `${rest} meses`;
+  if (rest === 0) return yearText;
+  return `${yearText} ${rest === 1 ? '1 mes' : `${rest} meses`}`;
+}
+
+export function initials(fullName: string, username: string): string {
+  const words = (fullName || '').trim().split(/\s+/).filter(Boolean);
+  if (words.length >= 2) {
+    return `${words[0].charAt(0)}${words[1].charAt(0)}`.toUpperCase();
+  }
+  if (words.length === 1) {
+    return words[0].slice(0, 2).toUpperCase();
+  }
+  return (username || '?').slice(0, 2).toUpperCase();
+}
+
+export function fullName(name: string, username: string): string {
+  return (name || '').trim() || username;
+}
+
+/** Number of required documents in the catalog. */
+export function requiredDocCount(catalog: Catalog | null | undefined): number {
+  return (catalog?.Documents ?? []).filter((doc) => doc.Required).length;
+}
+
+/** A ficha is complete when both numbers and every required document are approved. */
+export function fichaComplete(user: User, requiredDocs: number): boolean {
+  return !!user.CedulaNumber && !!user.PassportNumber && requiredDocs > 0 && user.DocsApproved >= requiredDocs;
+}
+
+export function isPdf(mime: string | null | undefined): boolean {
+  return (mime ?? '').toLowerCase() === 'application/pdf';
+}
+
+export function bytesToBase64(buffer: ArrayBuffer): string {
+  const bytes = new Uint8Array(buffer);
+  let binary = '';
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+  }
+  return btoa(binary);
+}
+
+export async function copyText(value: string): Promise<void> {
+  try {
+    await Clipboard.SetText(value);
+
+  } catch {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(value);
+      return;
+    }
+    throw new Error('No se pudo copiar al portapapeles');
+  }
+}
+
+export function describeError(err: unknown): string {
+  const text = err instanceof Error ? err.message : String(err ?? '');
+  return text.replace(/^Error:\s*/, '') || 'Ha ocurrido un error inesperado.';
+}

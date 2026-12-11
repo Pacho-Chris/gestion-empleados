@@ -1,0 +1,15 @@
+{
+	"fixed": {
+		"file_version": "0.1.0"
+	},
+	"info": {
+		"0409": {
+			"ProductVersion": "0.1.0",
+			"CompanyName": "Gestión de Empleados",
+			"FileDescription": "Gestión de fichas, documentos y portal del empleado",
+			"LegalCopyright": "© 2026, Gestión de Empleados",
+			"ProductName": "Gestión de Empleados",
+			"Comments": "Gestión de Empleados — Fichas y documentos"
+		}
+	}
+}

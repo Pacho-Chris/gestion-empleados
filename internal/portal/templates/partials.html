@@ -1,0 +1,199 @@
+{{define "head"}}
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#e2452a">
+  <title>{{.Title}} · {{brandName}}</title>
+  <link rel="stylesheet" href="/static/portal.css">
+  <script src="/static/htmx.min.js" defer></script>
+  <script src="/static/docs.js" defer></script>
+</head>
+<body>
+{{end}}
+
+{{define "topbar"}}
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="/">
+      <span class="logo">{{brandLogo}}</span>
+      <span class="brand-text">
+        <strong>{{brandName}}</strong>
+        <span>Portal del empleado</span>
+      </span>
+    </a>
+    {{if .User}}
+    <div class="user-box">
+      <div class="user-name">
+        <strong>{{.User.FullName}}</strong>
+        <span>@{{.User.Username}}</span>
+      </div>
+      <form method="post" action="/portal/logout">
+        <input type="hidden" name="_csrf" value="{{.CSRF}}">
+        <button class="logout" type="submit">Salir</button>
+      </form>
+    </div>
+    {{end}}
+  </div>
+</header>
+{{end}}
+
+{{define "footer"}}
+</body>
+</html>
+{{end}}
+
+{{define "profile"}}
+<section id="profile-card" class="card upload-card">
+  <div class="upload-head">
+    <div>
+      <h2>Mis datos</h2>
+      <p>Los datos de identidad y de la empresa son de solo lectura.</p>
+    </div>
+  </div>
+
+  <dl class="profile-grid">
+    <div><dt>Nombres</dt><dd>{{.Profile.FullName}}</dd></div>
+    <div><dt>Cédula</dt><dd>{{.Profile.CedulaNumber}}</dd></div>
+    <div>
+      <dt>Pasaporte</dt>
+      <dd>{{if .Profile.PassportNumber}}{{.Profile.PassportNumber}}{{else}}<span class="pending-text">Pendiente — lo completa el administrador</span>{{end}}</dd>
+    </div>
+    <div><dt>Fecha de nacimiento</dt><dd>{{day .Profile.BirthDate}}</dd></div>
+    <div><dt>Cargo</dt><dd>{{.Profile.Position}}</dd></div>
+    <div><dt>Área funcional</dt><dd>{{.Profile.FunctionalArea}}</dd></div>
+    <div><dt>Jefe directo</dt><dd>{{.Profile.ManagerName}}</dd></div>
+    <div><dt>Fecha de ingreso</dt><dd>{{day .Profile.HireDate}}</dd></div>
+  </dl>
+
+  {{if .ReadOnly}}
+  <h3 class="form-section">Contacto y datos personales</h3>
+  <dl class="profile-grid">
+    {{range .ReadOnly}}
+    <div>
+      <dt>{{.Label}}</dt>
+      <dd>{{if .Value}}{{.Value}}{{else}}—{{end}}</dd>
+    </div>
+    {{end}}
+  </dl>
+  {{end}}
+
+  {{if .Error}}<div class="alert error">{{.Error}}</div>{{end}}
+  {{if .Notice}}<div class="alert success">{{.Notice}}</div>{{end}}
+
+  <form hx-post="/portal/profile" hx-target="#profile-card" hx-swap="outerHTML"
+        method="post" action="/portal/profile">
+    <input type="hidden" name="_csrf" value="{{.CSRF}}">
+
+    {{range .Sections}}
+    <h3 class="form-section">{{.Title}}</h3>
+    <div class="form-grid">
+      {{range .Fields}}
+      {{$field := .}}
+      <label class="field">
+        <span>{{.Label}}</span>
+        {{if eq .Kind "select"}}
+        <select class="input" name="{{.Key}}">
+          <option value="">Sin especificar</option>
+          {{range .Options}}
+          <option value="{{.}}"{{if eq . $field.Value}} selected{{end}}>{{.}}</option>
+          {{end}}
+        </select>
+        {{else if eq .Kind "email"}}
+        <input class="input" type="email" name="{{.Key}}" value="{{.Value}}" maxlength="{{.MaxLen}}">
+        {{else if eq .Kind "tel"}}
+        <input class="input" type="tel" name="{{.Key}}" value="{{.Value}}" maxlength="{{.MaxLen}}">
+        {{else}}
+        <input class="input" type="text" name="{{.Key}}" value="{{.Value}}" maxlength="{{.MaxLen}}">
+        {{end}}
+        {{if .Error}}<span class="field-error">{{.Error}}</span>{{end}}
+      </label>
+      {{end}}
+    </div>
+    {{end}}
+
+    {{if .Sections}}
+    <div class="submit-row">
+      <button class="btn" type="submit">Guardar mis datos</button>
+      <span class="htmx-indicator muted">Guardando…</span>
+    </div>
+    {{end}}
+  </form>
+</section>
+{{end}}
+
+{{define "docs"}}
+<section id="docs-card" class="card upload-card">
+  <div class="upload-head">
+    <div>
+      <h2>Mis documentos</h2>
+      <p>{{.DocsPresent}} de {{.DocsTotal}} cargados · {{.DocsApproved}} aprobados</p>
+    </div>
+    <span class="progress-pill">{{.DocsPresent}}/{{.DocsTotal}}</span>
+  </div>
+
+  {{if .DocsError}}<div class="alert error">{{.DocsError}}</div>{{end}}
+  {{if .Notice}}<div class="alert success">{{.Notice}}</div>{{end}}
+
+  <div class="docs-grid">
+    {{range .Docs}}
+    <article class="doc-card {{.Status}}">
+      <div class="doc-head">
+        <strong>{{.Label}}</strong>
+        <span class="status {{.Status}}">{{.StatusLabel}}</span>
+      </div>
+      {{if .Present}}
+      <p class="doc-meta">Cargado el {{date .UploadedAt}}</p>
+      {{if .ReviewNote}}<p class="doc-note">{{.ReviewNote}}</p>{{end}}
+      {{else}}
+      <p class="doc-hint">{{.Hint}}</p>
+      {{end}}
+      {{if and (not .FileOnly) (not .AllowUpload)}}
+      <p class="doc-meta">Solo se puede capturar en vivo.</p>
+      {{end}}
+      <div class="doc-actions">
+        {{if not .FileOnly}}
+        <button type="button" class="btn sm" data-doc="{{.Key}}" data-capture="{{.Capture}}" data-label="{{.Label}}">
+          {{if .Present}}Reemplazar{{else}}Tomar foto{{end}}
+        </button>
+        {{end}}
+        {{if .AllowUpload}}
+        <label class="file-btn">
+          {{if .Present}}Reemplazar archivo{{else}}Elegir archivo{{end}} (máx. {{.MaxSizeMB}} MB)
+          <input type="file" accept="{{.Accept}}" data-upload="{{.Key}}">
+        </label>
+        {{end}}
+      </div>
+    </article>
+    {{end}}
+  </div>
+
+  <input type="hidden" id="docs-csrf" value="{{.CSRF}}">
+</section>
+{{end}}
+
+{{define "doc-modal"}}
+<div id="doc-modal" class="modal-backdrop" hidden>
+  <div class="modal">
+    <div class="modal-head">
+      <h2 id="doc-modal-title">Tomar foto</h2>
+      <button type="button" id="doc-close" class="icon-btn" aria-label="Cerrar">✕</button>
+    </div>
+    <div class="camera-stage" id="doc-stage">
+      <video id="doc-video" autoplay playsinline muted></video>
+      <canvas id="doc-canvas" hidden></canvas>
+      <img id="doc-preview" alt="Vista previa" hidden>
+      <div id="doc-guide" class="guide guide-document" aria-hidden="true"></div>
+    </div>
+    <p id="doc-camera-error" class="alert error" hidden></p>
+    <div class="modal-foot">
+      <button type="button" id="doc-switch" class="btn ghost sm">Cambiar cámara</button>
+      <button type="button" id="doc-capture" class="btn sm">Capturar</button>
+      <button type="button" id="doc-retry" class="btn ghost sm" hidden>Repetir</button>
+      <button type="button" id="doc-save" class="btn sm" hidden>Usar foto</button>
+    </div>
+  </div>
+</div>
+{{end}}

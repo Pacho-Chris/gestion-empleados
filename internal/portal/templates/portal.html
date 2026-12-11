@@ -1,0 +1,25 @@
+{{template "head" .}}
+<div class="page">
+  {{template "topbar" .}}
+  <main class="container">
+    <div class="upload-head">
+      <div>
+        <h1>Hola, {{short .Profile.FullName}}</h1>
+        <p>Revisa tus datos y mantén tus documentos al día.</p>
+      </div>
+    </div>
+
+    <nav class="portal-nav" aria-label="Secciones">
+      <a href="/portal" class="portal-tab{{if eq .ActivePage "datos"}} active{{end}}">Datos</a>
+      <a href="/portal/archivos" class="portal-tab{{if eq .ActivePage "archivos"}} active{{end}}">Archivos</a>
+    </nav>
+
+    {{if eq .ActivePage "archivos"}}
+      {{template "docs" .}}
+    {{else}}
+      {{template "profile" .}}
+    {{end}}
+  </main>
+</div>
+{{template "doc-modal" .}}
+{{template "footer" .}}

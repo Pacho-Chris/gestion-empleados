@@ -1,0 +1,273 @@
+package main
+
+import (
+	"errors"
+	"os"
+	"strings"
+	"testing"
+
+	"wailsangular/internal/auth"
+	"wailsangular/internal/importer"
+	"wailsangular/internal/model"
+	"wailsangular/internal/store"
+)
+
+const importCSV = `# DE IDENTIFICACION;APELLIDOS Y NOMBRES ;ESTATUS;GENERO;FECHA DE NACIMIENTO;NACIONALIDAD;NIVEL DE EDUCACION;PROFESION;TELEFONO CASA;TELEFONO CELULAR PERSONAL;MAIL PERSONAL;DIRECCION CASA;ESTADO CIVIL;FECHA MATRIMONIO O UNION DE HECHO;HIJOS ;edad ;fecha de nacimiento 1;edad 2;fecha de nacimiento 2;NÚMERO EN CASO DE EMERGENCIA ;NOMBRES CONTACTO EN CASO DE EMERGENCIA ;CARNET CONADIS;AREA FUNCIONAL;CARGO;JEFE DIRECTO;CONTACTO JEFE DIRECTO;FECHA DE INGRESO;TIEMPO EN LA EMPRESA;NUMERO EMPRESARIAL;MAIL EMPRESARIAL;CIUDAD;DIRECCION OFICINA
+102605946;ABRIL BUSTOS ALBA ANDREA;ACTIVO;FEMENINO;24/1/1979;ECUATORIANA;SUPERIOR ;LICENCIADA;NA;992222223;aabril@hotmail.com;PRADO ALTO 2;CASADA;NA;2;26;22/3/2000;21;19/1/2005;999115543;HENRY AGUILAR;NA;ADMINISTRATIVO;ADMINISTRADOR GENERAL;HENRY AGUILAR;999115543;1/6/2023;3 AÑOS 1 MES;;aabril@hipertronics.us;CUENCA;Circunvalacion Sur ySubida a Turi, Edificio Cardeca Of. 407
+105852818;AGUILAR ABRIL ANDREA ESTEFANIA;ACTIVO;FEMENINO;22/3/2000;ECUATORIANA;SUPERIOR ;ABOGADA;NA;998121416;eaguilar@hipertronics.us ;QUITO;SOLTERA ;NA;0;NA;NA;NA;NA;987878393;Mateo Delgado;NA;ADMINISTRATIVO;JEFE DE ADMINISTRACION;HENRY AGUILAR;999115543;1/4/2024;2 AÑOS 3 MESES;998121416;eaguilar@hipertronics.us;QUITO;Av Naciones Unidas y Nuñez de vela edificio Metropolitan
+`
+
+func newImportServices(t *testing.T) (*UserService, *ImportService, *store.Store) {
+	t.Helper()
+	users, _, st, _ := newServices(t)
+	return users, &ImportService{store: st}, st
+}
+
+func TestImportCSVOnce(t *testing.T) {
+	users, importerSvc, st := newImportServices(t)
+
+	preview, err := importerSvc.PreviewCSV([]byte(importCSV))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if preview.AlreadyImported {
+		t.Fatal("preview should not be marked as imported")
+	}
+	if preview.Employees != 2 || preview.Dependents != 2 || len(preview.Errors) != 0 {
+		t.Fatalf("unexpected preview: %+v", preview)
+	}
+	if len(preview.Warnings) != 1 || !strings.Contains(preview.Warnings[0].Message, "pasaporte pendiente") {
+		t.Fatalf("warnings = %+v", preview.Warnings)
+	}
+	if len(preview.Rows) != 2 || preview.Rows[0].Username != "aabril" || preview.Rows[1].Username != "eaguilar" {
+		t.Fatalf("usernames = %+v", preview.Rows)
+	}
+	if preview.Rows[0].CedulaNumber != "102605946" || preview.Rows[0].PassportNumber != "" {
+		t.Fatalf("row numbers = %+v", preview.Rows[0])
+	}
+
+	// Preview must not write to the database.
+	if list, _ := users.List(); len(list) != 0 {
+		t.Fatalf("preview wrote users: %d", len(list))
+	}
+
+	result, err := importerSvc.ImportCSV([]byte(importCSV))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.Employees != 2 || result.Dependents != 2 || result.ImportedAt == "" {
+		t.Fatalf("result = %+v", result)
+	}
+
+	list, err := users.List()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(list) != 2 {
+		t.Fatalf("users = %d, want 2", len(list))
+	}
+	byName := map[string]model.User{}
+	for _, u := range list {
+		byName[u.Username] = u
+	}
+	first, ok := byName["aabril"]
+	if !ok {
+		t.Fatalf("missing aabril: %+v", byName)
+	}
+	if first.FullName != "ABRIL BUSTOS ALBA ANDREA" || first.CedulaNumber != "102605946" {
+		t.Fatalf("imported user = %+v", first)
+	}
+	if first.PassportNumber != "" {
+		t.Fatalf("imported passport should be empty: %q", first.PassportNumber)
+	}
+	if first.DependentCount != 2 || first.City != "CUENCA" {
+		t.Fatalf("imported user computed fields = %+v", first)
+	}
+	if first.BirthDate != "1979-01-24" || first.HireDate != "2023-06-01" {
+		t.Fatalf("imported dates = %q / %q", first.BirthDate, first.HireDate)
+	}
+
+	// Credentials are stored hashed but also recoverable by the admin.
+	creds, err := users.RevealPassword(first.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if creds.Username != "aabril" || len(creds.Password) != 16 {
+		t.Fatalf("credentials = %+v", creds)
+	}
+	stored, err := st.GetCredentials("aabril")
+	if err != nil || !auth.VerifyPassword(creds.Password, stored.PasswordHash) {
+		t.Fatal("stored hash does not match the revealed password")
+	}
+
+	deps, err := users.ListDependents(first.ID)
+	if err != nil || len(deps) != 2 {
+		t.Fatalf("dependents = %+v, err = %v", deps, err)
+	}
+	if deps[0].Relationship != model.RelationshipChild || deps[0].BirthDate == "" {
+		t.Fatalf("dependent = %+v", deps[0])
+	}
+
+	// A second load is rejected and leaves the data untouched.
+	if _, err := importerSvc.ImportCSV([]byte(importCSV)); !errors.Is(err, store.ErrAlreadyImported) {
+		t.Fatalf("second import error = %v, want ErrAlreadyImported", err)
+	}
+	preview, err = importerSvc.PreviewCSV([]byte(importCSV))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !preview.AlreadyImported || preview.ImportedAt == "" {
+		t.Fatalf("preview after import = %+v", preview)
+	}
+	if list, _ := users.List(); len(list) != 2 {
+		t.Fatalf("second import changed the user count: %d", len(list))
+	}
+}
+
+func TestImportRejectsExistingCedula(t *testing.T) {
+	users, importerSvc, _ := newImportServices(t)
+	if _, err := users.Create(UserInput{
+		Username:       "manual",
+		FullName:       "Carga Manual",
+		CedulaNumber:   "102605946",
+		PassportNumber: "PP-1",
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	preview, err := importerSvc.PreviewCSV([]byte(importCSV))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(preview.Errors) != 1 || preview.Employees != 1 {
+		t.Fatalf("preview = %+v", preview)
+	}
+	if _, err := importerSvc.ImportCSV([]byte(importCSV)); err == nil {
+		t.Fatal("import should fail when a cédula already exists")
+	}
+}
+
+func TestDependentCRUD(t *testing.T) {
+	users, _, _ := newImportServices(t)
+	created, err := users.Create(UserInput{
+		Username:       "ana",
+		FullName:       "Ana Pérez",
+		CedulaNumber:   "0102030405",
+		PassportNumber: "AB123456",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	dep, err := users.CreateDependent(created.User.ID, model.DependentInput{
+		FullName:     "Lucía Pérez",
+		Relationship: model.RelationshipChild,
+		BirthDate:    "2015-05-10",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if dep.DeclaredAge == 0 {
+		t.Fatal("declared age should be derived from the birth date")
+	}
+
+	if _, err := users.CreateDependent(created.User.ID, model.DependentInput{
+		FullName:     "Sin relación",
+		Relationship: "Primo lejano",
+	}); err == nil {
+		t.Fatal("invalid relationship should fail")
+	}
+
+	updated, err := users.UpdateDependent(created.User.ID, dep.ID, model.DependentInput{
+		FullName:     "Lucía Pérez Mora",
+		Relationship: model.RelationshipChild,
+		BirthDate:    "2015-05-10",
+		Notes:        "Estudia en Cuenca",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if updated.FullName != "Lucía Pérez Mora" || updated.Notes == "" {
+		t.Fatalf("updated = %+v", updated)
+	}
+
+	if err := users.DeleteDependent(created.User.ID, dep.ID); err != nil {
+		t.Fatal(err)
+	}
+	list, err := users.ListDependents(created.User.ID)
+	if err != nil || len(list) != 0 {
+		t.Fatalf("dependents after delete = %+v, err = %v", list, err)
+	}
+}
+
+func TestPreviewRealSampleFile(t *testing.T) {
+	data, err := os.ReadFile("DETALLE PARA FICHAS LIDENAR.csv")
+	if err != nil {
+		t.Skip("CSV de muestra no disponible")
+	}
+	_, importerSvc, _ := newImportServices(t)
+	preview, err := importerSvc.PreviewCSV(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(preview.Errors) != 0 {
+		t.Fatalf("errors = %+v", preview.Errors)
+	}
+	if preview.Employees != 2 || preview.Dependents != 3 {
+		t.Fatalf("employees/dependents = %d/%d, want 2/3", preview.Employees, preview.Dependents)
+	}
+	if len(preview.Warnings) != 1 {
+		t.Fatalf("warnings = %+v", preview.Warnings)
+	}
+	if preview.Rows[0].Username != "aabril" || preview.Rows[1].Username != "eaguilar" {
+		t.Fatalf("usernames = %+v", preview.Rows)
+	}
+}
+
+func TestUniqueUsernameCollision(t *testing.T) {
+	emp := importer.Employee{Email: "ana@example.com"}
+	taken := map[string]bool{"ana": true}
+	if got := uniqueUsername(emp, taken); got != "ana-2" {
+		t.Fatalf("collision username = %q, want ana-2", got)
+	}
+	if got := uniqueUsername(importer.Employee{Email: "ANA@example.com"}, taken); got != "ana-3" {
+		t.Fatalf("second collision username = %q, want ana-3", got)
+	}
+}
+
+func TestPortalStatusFromEmploymentStatus(t *testing.T) {
+	cases := map[string]string{
+		"":         model.StatusActive,
+		"ACTIVO":   model.StatusActive,
+		"Activo":   model.StatusActive,
+		"INACTIVO": model.StatusDisabled,
+		"BAJA":     model.StatusDisabled,
+	}
+	for input, want := range cases {
+		if got := portalStatus(input); got != want {
+			t.Errorf("portalStatus(%q) = %q, want %q", input, got, want)
+		}
+	}
+}
+
+func TestDeleteUserCascadesDependents(t *testing.T) {
+	users, importerSvc, st := newImportServices(t)
+	if _, err := importerSvc.ImportCSV([]byte(importCSV)); err != nil {
+		t.Fatal(err)
+	}
+	list, _ := users.List()
+	if len(list) != 2 {
+		t.Fatal("setup failed")
+	}
+	byName := map[string]model.User{}
+	for _, u := range list {
+		byName[u.Username] = u
+	}
+	first := byName["aabril"]
+	if err := users.Delete(first.ID); err != nil {
+		t.Fatal(err)
+	}
+	if deps, err := st.ListDependents(first.ID); err != nil || len(deps) != 0 {
+		t.Fatalf("dependents survived user deletion: %+v, err = %v", deps, err)
+	}
+}

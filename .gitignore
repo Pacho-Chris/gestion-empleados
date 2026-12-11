@@ -1,0 +1,25 @@
+.task
+bin
+frontend/dist
+frontend/node_modules
+frontend/.angular
+build/linux/appimage/build
+build/windows/nsis/MicrosoftEdgeWebview2Setup.exe
+# Mobile generated (per-machine; overlays hold absolute paths)
+build/ios/xcode/overlay.json
+build/ios/xcode/gen/
+build/android/overlay.json
+build/android/gen/
+
+# Local employee data (sensitive, not part of the source)
+DETALLE PARA FICHAS LIDENAR.csv
+*.db
+*.db-wal
+*.db-shm
+
+# Editors, Office locks and logs
+.~lock.*
+~$*
+*.log
+.DS_Store
+Thumbs.db

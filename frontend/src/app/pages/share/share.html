@@ -1,0 +1,165 @@
+<div class="page-head">
+  <div>
+    <h1 class="page-title">Compartir</h1>
+    <p class="page-sub">Un enlace temporal para que tus empleados inicien sesión, carguen sus documentos y actualicen sus datos</p>
+  </div>
+</div>
+
+@if (error()) {
+  <div class="alert error">{{ error() }}</div>
+}
+
+<section class="card config-card">
+  <div class="card-head">
+    <div>
+      <h2 class="section-title">Configuración del portal</h2>
+      <p class="section-sub">Elige qué datos puede editar el empleado y qué documentos verá. Los obligatorios siempre se muestran.</p>
+    </div>
+  </div>
+  <div class="card-body">
+    @if (policyError()) {
+      <div class="alert error">{{ policyError() }}</div>
+    }
+    @if (policyNotice()) {
+      <div class="alert success mb">{{ policyNotice() }}</div>
+    }
+
+    @if (catalog()) {
+      <div class="config-grid">
+        <div>
+          <h3 class="config-title">Datos editables</h3>
+          <div class="check-list">
+            @for (field of editableFields(); track field.Key) {
+              <label class="check-row">
+                <input type="checkbox" [checked]="fieldEnabled(field.Key)" (change)="toggleField(field.Key, $event)" />
+                <span>{{ field.Label }}</span>
+              </label>
+            }
+          </div>
+        </div>
+        <div>
+          <h3 class="config-title">Documentos visibles</h3>
+          <div class="check-list">
+            @for (doc of documents(); track doc.Key) {
+              <div class="check-row doc-policy-row">
+                <label class="check-inline">
+                  <input
+                    type="checkbox"
+                    [checked]="doc.Required || docVisible(doc.Key)"
+                    [disabled]="doc.Required"
+                    (change)="toggleDoc(doc.Key, doc.Required, $event)"
+                  />
+                  <span>{{ doc.Label }}</span>
+                  @if (doc.Required) {
+                    <span class="badge gray">Obligatorio</span>
+                  }
+                </label>
+                <label class="check-inline upload-check" [class.disabled]="isFileOnly(doc) || !docVisible(doc.Key)">
+                  <input
+                    type="checkbox"
+                    [checked]="isFileOnly(doc) || uploadEnabled(doc.Key)"
+                    [disabled]="isFileOnly(doc) || !docVisible(doc.Key)"
+                    (change)="toggleUpload(doc.Key, $event)"
+                  />
+                  <span>{{ isFileOnly(doc) ? 'Solo archivo' : 'Permitir archivo' }}</span>
+                </label>
+              </div>
+            }
+          </div>
+        </div>
+      </div>
+      <button type="button" class="btn ghost mt" (click)="savePolicy()" [disabled]="policyBusy()">
+        {{ policyBusy() ? 'Guardando…' : 'Guardar configuración' }}
+      </button>
+    } @else {
+      <p class="loading">Cargando configuración…</p>
+    }
+  </div>
+</section>
+
+@if (loading()) {
+  <div class="card loading">Cargando estado…</div>
+} @else if (share()?.Connecting) {
+  <section class="card share-card connecting">
+    <span class="spinner" aria-hidden="true"></span>
+    <div>
+      <h2 class="section-title">Conectando con Cloudflare…</h2>
+      <p class="section-sub">
+        Cloudflare puede tardar unos minutos en publicar la URL. La app espera hasta que el enlace
+        responda de verdad antes de mostrarlo.
+      </p>
+      <button type="button" class="btn ghost sm" (click)="stopSharing()" [disabled]="busy()">
+        {{ busy() ? 'Cancelando…' : 'Cancelar' }}
+      </button>
+    </div>
+  </section>
+} @else if (share()?.Active) {
+  <section class="card share-card">
+    <div class="card-head">
+      <div>
+        <h2 class="section-title">Estás compartiendo</h2>
+        <p class="section-sub">El enlace deja de funcionar al caducar o al dejar de compartir</p>
+      </div>
+      <span class="badge green">Compartido</span>
+    </div>
+    <div class="card-body">
+      <div class="link-box">
+        <input class="input" [value]="share()?.Link" readonly aria-label="Enlace público" />
+        <button type="button" class="btn" (click)="copyLink()">
+          {{ copied() ? 'Copiado ✓' : 'Copiar enlace' }}
+        </button>
+      </div>
+
+      <p class="expiry">
+        Compartido hasta <strong>{{ formatDate(share()?.ExpiresAt) }}</strong>
+      </p>
+
+      <button type="button" class="btn ghost" (click)="stopSharing()" [disabled]="busy()">
+        {{ busy() ? 'Deteniendo…' : 'Dejar de compartir' }}
+      </button>
+
+      <p class="hint">
+        Al dejar de compartir se cierra el túnel, el enlace deja de existir y se cierran las sesiones abiertas.
+      </p>
+    </div>
+  </section>
+} @else {
+  <section class="card share-card">
+    <div class="card-head">
+      <div>
+        <h2 class="section-title">Generar enlace</h2>
+        <p class="section-sub">El túnel y la URL se crean solo cuando empiezas a compartir</p>
+      </div>
+      <span class="badge red">Sin compartir</span>
+    </div>
+    <div class="card-body">
+      @if (share()?.Error) {
+        <div class="alert error">{{ share()?.Error }}</div>
+      }
+
+      <div class="share-form">
+        <label class="field">
+          <span class="label">Duración</span>
+          <select class="select" (change)="onTtl($event)">
+            <option value="1" [selected]="ttl() === 1">1 hora</option>
+            <option value="24" [selected]="ttl() === 24">24 horas</option>
+            <option value="72" [selected]="ttl() === 72">3 días</option>
+            <option value="168" [selected]="ttl() === 168">7 días</option>
+          </select>
+        </label>
+        <button type="button" class="btn" (click)="generate()" [disabled]="busy()">
+          {{ busy() ? 'Iniciando…' : 'Generar enlace' }}
+        </button>
+      </div>
+
+      <p class="hint mt-s">
+        Al generar el enlace se inicia cloudflared. Si cierras la app, se deja de compartir automáticamente.
+      </p>
+    </div>
+  </section>
+}
+
+<section class="note">
+  <strong>Cómo funciona</strong>
+  <span>El enlace existe solo mientras compartes. Tus empleados entran con su usuario y contraseña, cargan sus documentos y pueden actualizar los datos que habilites.</span>
+</section>

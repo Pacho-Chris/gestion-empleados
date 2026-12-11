@@ -1,0 +1,188 @@
+# Gestión de Empleados
+
+Aplicación de escritorio para administrar fichas de empleados, cargas familiares y documentos, con un portal público temporal donde cada empleado carga sus documentos y actualiza los datos que el administrador habilite.
+
+Panel de administración con **Wails v3 + Angular 22**; portal público con **Go + HTMX + captura de cámara**. Todo vive en un único binario y los datos quedan en el equipo del administrador.
+
+## Qué hace
+
+- Ficha completa por empleado: identificación, datos personales, contacto, emergencia y datos laborales.
+- **Cédula y pasaporte obligatorios** en el alta/edición manual, con unicidad.
+- **Importación inicial desde CSV** con vista previa y una sola carga permitida.
+- **Cargas familiares** por empleado (hijos, cónyuge, padre/madre u otros) con edad calculada.
+- **Catálogo de documentos definido en código**: cédula frontal, cédula trasera, pasaporte, foto de perfil y acta de matrimonio (PDF opcional).
+- El **empleado los captura desde el portal** con cámara en vivo o subiendo un archivo, según lo permita el admin.
+- El **admin no sube archivos**: solo ve, descarga, abre los PDF con el visor del sistema y aprueba o rechaza cada documento con motivo.
+- **Configuración antes de compartir**: qué datos puede editar el empleado, qué documentos ve y si puede elegir archivo o solo capturar en vivo.
+- Edad, antigüedad y estado de completitud calculados.
+- Credenciales del portal consultables y copiables por el administrador.
+- **Portal del empleado con dos secciones**: **Datos** (perfil editable) y **Archivos** (documentos).
+- Login público por **usuario + contraseña**.
+- Un enlace temporal para todos los empleados.
+- El túnel de Cloudflare se crea solo al pulsar **Generar enlace** y se destruye al **Dejar de compartir**.
+- Al cerrar la aplicación se deja de compartir automáticamente.
+
+## Requisitos
+
+- Go 1.26+
+- Node.js 20+ y npm
+- Wails CLI v3
+- `cloudflared` en el `PATH`
+- WebKitGTK/GTK en Linux
+
+```bash
+wails3 doctor
+cloudflared --version
+```
+
+## Arrancar
+
+```bash
+cd wails-angular
+
+wails3 task dev      # desarrollo con hot reload
+wails3 task build    # binario de producción
+./bin/gestion-empleados
+```
+
+## Flujo de uso
+
+1. **Empleados → Importar CSV**: selecciona `DETALLE PARA FICHAS LIDENAR.csv`.
+2. Revisa la vista previa: empleados, cargas, usuarios propuestos, errores y advertencias (el CSV no trae pasaporte).
+3. Confirma la importación. Solo se permite **una vez**; después el botón queda bloqueado.
+4. Completa el **número de pasaporte** de cada ficha (el CSV solo trae la cédula).
+5. **Compartir → Configuración del portal**: marca los datos editables y los documentos visibles.
+6. **Generar enlace** y mándalo a los empleados.
+7. Cada empleado entra, revisa **Datos**, sube sus documentos en **Archivos** y toma foto de su cédula frontal/trasera, pasaporte y perfil.
+8. El admin revisa cada documento en la ficha: **Aprobar / Rechazar** con motivo.
+9. **Dejar de compartir** cierra el túnel y todas las sesiones.
+
+No hay tokens: el enlace es directamente la URL aleatoria del túnel.
+
+## Importación del CSV
+
+- Columnas mapeadas por **encabezado** (sin importar el orden); separador `;` o `,`, BOM y `NA`/vacíos se toleran.
+- Fechas `D/M/YYYY` se convierten a ISO (`YYYY-MM-DD`).
+- `# DE IDENTIFICACION` se guarda como **cédula** (única). Si el CSV tuviera una columna de pasaporte, también se importa; si no, queda pendiente.
+- Usuario del portal derivado del mail empresarial (o personal, o el nombre) y contraseña aleatoria de 16 caracteres.
+- Los pares `edad N` / `fecha de nacimiento N` se convierten en cargas `Hijo N` (el CSV no trae el nombre del hijo; se puede editar después).
+- `ESTATUS` distinto de `ACTIVO` deja la ficha visible pero deshabilita el acceso al portal.
+- Si hay errores, no se escribe nada y se puede corregir el archivo y reintentar.
+
+## Catálogo de documentos
+
+Definido en `internal/model/catalog.go`:
+
+| Documento | Obligatorio | Captura |
+|---|---|---|
+| Cédula — frontal | sí | cámara trasera, guía rectangular |
+| Cédula — trasera | sí | cámara trasera, guía rectangular |
+| Pasaporte | sí | cámara trasera, guía rectangular |
+| Foto de perfil | sí | cámara frontal, guía rectangular |
+| Acta de matrimonio | no | solo archivo PDF (15 MB) |
+
+- Agregar un documento nuevo es **una entrada más** en el catálogo: la ficha, el portal y la validación del backend se generan desde ahí.
+- Cada categoría guarda un solo archivo; al reemplazar se borra el anterior.
+- Estados de revisión: `pending` → `approved` / `rejected` (con motivo visible para el empleado).
+- Los documentos obligatorios no se pueden ocultar desde la configuración; el acta es opcional y empieza oculta.
+- El empleado ve el estado de sus documentos, pero no puede descargarlos; solo el admin accede a las imágenes y PDFs.
+- Límite: imágenes 6 MB (reducidas a 1600 px JPEG en el navegador); PDF 15 MB.
+- En **Configuración del portal** se puede desmarcar “Permitir archivo” por documento para exigir captura en vivo. El acta PDF no tiene cámara.
+- Las imágenes se abren en un visor dentro de la ficha; los PDF se abren con el visor predeterminado del sistema.
+- Si no hay cámara o se niega el permiso, el empleado puede **elegir un archivo** cuando el admin lo permite.
+
+## Qué puede editar el empleado
+
+Configurable en **Compartir → Configuración del portal**. Por defecto:
+
+- Mail personal, celular, teléfono casa, dirección, ciudad, estado civil, profesión, nivel de educación, contacto y número de emergencia.
+
+Solo lectura siempre: nombres, cédula, pasaporte, nacimiento, género, nacionalidad, ingreso, cargo, área, jefe y estatus. Notas internas y CONADIS nunca se muestran en el portal.
+
+- Los cambios de contacto se aplican al instante y quedan en auditoría.
+- El backend valida la política: aunque se manipule el HTML, un campo no habilitado se ignora.
+
+## Cómo se guardan los datos
+
+En Linux:
+
+```
+~/.config/gestion-empleados/
+├── data.db                  # SQLite: empleados, cargas, documentos, política, sesiones, auditoría
+├── cloudflared-quick.yml    # configuración aislada del quick tunnel
+└── uploads/
+    └── <userID>/            # documentos con nombre aleatorio
+```
+
+En macOS y Windows se usa el directorio de configuración del usuario del sistema. Para respaldar, copia esa carpeta con la app cerrada.
+
+Al arrancar por primera vez, si existe la carpeta antigua `hipertronics-usuarios`, la app la renombra a `gestion-empleados` conservando fichas, cargas y política. Si el renombrado falla, sigue usando la antigua para no perder datos.
+
+### Esquema y versiones
+
+Todavía no hay historial de migraciones: el esquema es único (`PRAGMA user_version = 2`). Si la app encuentra una base de datos de una versión anterior, **la recrea** al arrancar. Haz copia de `data.db` antes de actualizar si contiene datos que quieras conservar.
+
+## Seguridad
+
+- Contraseñas con **Argon2id**; el login del portal verifica el hash.
+- Se guarda también una copia en texto plano de cada contraseña para que el admin pueda consultarla y copiarla desde la ficha. **Quien acceda a `data.db` accede a esas contraseñas**; la carpeta de datos se crea con permisos `0700`.
+- Tokens de sesión guardados como hash SHA-256.
+- Cookies `HttpOnly`, `SameSite=Lax` y `Secure` bajo HTTPS.
+- CSRF en login, perfil, documentos y logout.
+- Rate limit de login por IP + usuario.
+- Validación real de imágenes (JPEG/PNG/WebP) y límite de 6 MB.
+- Los documentos de identidad no se sirven por el portal y no aparecen en la lista del empleado.
+- El portal escucha solo en `127.0.0.1`; la única entrada pública es cloudflared.
+- Al dejar de compartir se borran todas las sesiones.
+- En Linux, cloudflared muere con la app (Pdeathsig) para no dejar túneles huérfanos.
+- Se usa una configuración de cloudflared aislada para no heredar túneles con nombre.
+
+## Notas sobre Cloudflare y cámara
+
+- Se usa un **quick tunnel** (`*.trycloudflare.com`), sin cuenta.
+- La URL cambia cada vez que se comparte.
+- Cloudflare puede tardar desde unos segundos hasta un par de minutos en publicar la URL.
+- La cámara del navegador requiere un contexto seguro: el enlace de Cloudflare es HTTPS y `127.0.0.1` también se considera seguro.
+- Para una URL estable haría falta un named tunnel con dominio propio.
+
+## Estructura
+
+```
+wails-angular/
+├── main.go                     # arranque, servicios Wails y portal
+├── services.go                 # UserService, FileService, ImportService, SettingsService, ShareService
+├── internal/
+│   ├── auth/                   # Argon2id, tokens, generador, rate limit
+│   ├── importer/               # parseo y validación del CSV (sin DB)
+│   ├── model/                  # tipos compartidos + catálogo de documentos y campos
+│   ├── portal/                 # servidor HTTP, plantillas, HTMX, captura de cámara
+│   ├── storage/                # guardado de documentos
+│   ├── store/                  # SQLite, fichas, cargas, documentos y política
+│   └── tunnel/                 # cloudflared, espera y verificación de la URL
+├── frontend/src/app/
+│   ├── pages/users/            # listado e importador CSV
+│   ├── pages/user-detail/      # ficha, documentos, cargas y credenciales
+│   ├── pages/share/            # configuración del portal y enlace
+│   └── components/user-form/
+└── build/                      # iconos y empaquetado
+```
+
+## Tests
+
+```bash
+go test . ./internal/...
+cd frontend && npx ng test --watch=false
+cd frontend && npx ng build
+```
+
+Se prueba: importación única con el CSV real, cédula/pasaporte obligatorios, cargas familiares, política del portal, actualización de perfil permitida/ignorada, captura con validación de imagen y CSRF, revisión de documentos, ocultamiento de documentos al empleado y recreación del esquema antiguo.
+
+Prueba manual recomendada: abrir el enlace compartido desde el móvil, capturar los cuatro documentos, aprobar/rechazar desde la ficha y comprobar que el empleado no puede descargarlos.
+
+## Limitaciones actuales
+
+- La importación CSV es global y única; para rehacerla hay que borrar la base de datos.
+- Sin recuperación de contraseña por email: el admin la consulta o la resetea.
+- Sin cifrado de la base de datos local ni de las imágenes de identidad.
+- Sin named tunnel ni modo headless 24/7.
+- El portal requiere HTMX y JavaScript local para la cámara.
