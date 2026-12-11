@@ -59,9 +59,6 @@ func sampleJSONDocument() string {
 
 func TestParseJSONSample(t *testing.T) {
 	preview := ParseJSON([]byte(sampleJSONDocument()))
-	if preview.Format != "json" {
-		t.Fatalf("format = %q", preview.Format)
-	}
 	if len(preview.Errors) != 0 {
 		t.Fatalf("errors = %+v", preview.Errors)
 	}
@@ -204,22 +201,5 @@ func TestParseJSONEmpty(t *testing.T) {
 	preview := ParseJSON(nil)
 	if len(preview.Errors) == 0 {
 		t.Fatal("expected empty file error")
-	}
-}
-
-func TestParseFileDetectsFormat(t *testing.T) {
-	jsonPreview := ParseFile("fichas.json", []byte(`{"schemaVersion":1,"employees":[{"identification":"1","fullName":"UNO"}]}`))
-	if jsonPreview.Format != "json" || len(jsonPreview.Employees) != 1 {
-		t.Fatalf("json preview = %+v", jsonPreview)
-	}
-
-	csvPreview := ParseFile("fichas.csv", []byte("IDENTIFICACION;APELLIDOS Y NOMBRES\n1;UNO\n"))
-	if csvPreview.Format != "csv" || len(csvPreview.Employees) != 1 {
-		t.Fatalf("csv preview = %+v", csvPreview)
-	}
-
-	byContent := ParseFile("sin-extension", []byte(`{"schemaVersion":1,"employees":[{"identification":"1","fullName":"UNO"}]}`))
-	if byContent.Format != "json" {
-		t.Fatalf("content detection format = %q", byContent.Format)
 	}
 }

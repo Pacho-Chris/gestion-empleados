@@ -1,9 +1,18 @@
-Convierte la tabla de empleados que te adjunto al siguiente JSON de importación.
+Convierte la tabla de empleados que te adjunto al JSON de importación de este sistema.
 
-Devuelve ÚNICAMENTE el JSON, sin explicaciones, sin comentarios y sin bloques de código Markdown.
+PASO 1 — VERIFICAR ANTES DE CONVERTIR
+Revisa la tabla y confirma que puedes identificar:
+1. Una columna con la cédula o número de identificación.
+2. Una columna con los apellidos y nombres.
+3. Al menos una fila de empleado.
+4. Qué columnas corresponden a fechas, contactos y cargas familiares.
 
-PRIVACIDAD
-Los datos incluyen cédulas, direcciones y contactos personales. Antes de pegar la tabla, elimina las columnas que no se usan y, si es posible, usa una IA local o aprobada por la empresa. No inventes ni completes datos que no estén en la tabla.
+Si falta la identificación, falta el nombre, la tabla está vacía o no puedes determinar el mapeo de una columna importante, NO generes el JSON todavía. Responde con una lista breve de lo que falta o de las columnas que no entiendes y espera la respuesta del usuario.
+
+Si todo está claro, continúa con el paso 2.
+
+PASO 2 — GENERAR EL JSON
+Devuelve únicamente el JSON, sin explicaciones, sin comentarios y sin bloques de código Markdown.
 
 ESQUEMA
 {
@@ -49,7 +58,7 @@ ESQUEMA
   ]
 }
 
-MAPEO SI LA TABLA ES "DETALLE PARA FICHAS"
+AYUDA DE MAPEO (úsala si los encabezados de la tabla son similares)
 - "# DE IDENTIFICACION" -> identification (siempre string, conserva ceros a la izquierda)
 - "APELLIDOS Y NOMBRES" -> fullName
 - "ESTATUS" -> employmentStatus (cópialo tal cual)
@@ -76,13 +85,14 @@ MAPEO SI LA TABLA ES "DETALLE PARA FICHAS"
 - "MAIL EMPRESARIAL" -> workEmail
 - "CIUDAD" -> city
 - "DIRECCION OFICINA" -> officeAddress
-- "HIJOS", "edad N" y "fecha de nacimiento N" -> dependents[] (si no hay nombre, usa "Hijo N")
+- "HIJOS", "edad N" y "fecha de nacimiento N" -> dependents[]
+  (si no hay nombre, usa "Hijo N")
 - Ignora "EDAD" y "TIEMPO EN LA EMPRESA": se calculan solos.
 
 REGLAS OBLIGATORIAS
-1. Un objeto por cada fila de la tabla. No omitas filas ni fusiones empleados.
+1. Un objeto por cada fila de la tabla. No omitas filas ni combines empleados en un solo objeto.
 2. identification y fullName son obligatorios; si falta uno, deja el campo como null e igualmente incluye la fila.
-3. Las fechas van en formato YYYY-MM-DD. Si la fecha original es dd/mm/yyyy, conviértela. Si no se puede interpretar, usa null.
+3. Las fechas van en formato YYYY-MM-DD. Si vienen en dd/mm/yyyy, conviértelas. Si no se pueden interpretar, usa null.
 4. Cédulas, pasaportes, teléfonos y códigos van SIEMPRE como string entre comillas, nunca como número.
 5. Valores vacíos, "NA", "N/A" o "-" se convierten en null.
 6. No inventes valores, no deduzcas edades ni relaciones que no estén en la tabla.

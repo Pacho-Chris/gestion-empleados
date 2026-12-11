@@ -132,7 +132,7 @@
       @if (users().length) {
         <p>No hay empleados que coincidan con “{{ query() }}”.</p>
       } @else {
-        <p>Aún no hay empleados. Importa el archivo de fichas (CSV o JSON) o crea el primero.</p>
+        <p>Aún no hay empleados. Importa el JSON de fichas o crea el primero.</p>
         <button type="button" class="btn sm" (click)="openCreate()">Crear el primer empleado</button>
       }
     </div>
@@ -146,7 +146,7 @@
         <div>
           <h2 class="modal-title">Importar fichas</h2>
           <p class="modal-sub">
-            Carga inicial única desde JSON (recomendado) o CSV. Se guardan fichas, cargas familiares y credenciales del portal.
+            Carga inicial única desde JSON. Se guardan fichas, cargas familiares y credenciales del portal.
           </p>
         </div>
         <button type="button" class="icon-btn" (click)="closeImport()" aria-label="Cerrar">✕</button>
@@ -158,9 +158,9 @@
           </div>
         } @else {
           <label class="file-pick">
-            <span class="label">Archivo JSON o CSV</span>
-            <input type="file" accept=".json,.csv,application/json,text/csv" (change)="onFileSelected($event)" />
-            <span class="hint">{{ importFileName() || 'Selecciona el JSON generado con la plantilla o el CSV de fichas original.' }}</span>
+            <span class="label">Archivo JSON</span>
+            <input type="file" accept=".json,application/json" (change)="onFileSelected($event)" />
+            <span class="hint">{{ importFileName() || 'Selecciona el JSON generado con la plantilla.' }}</span>
           </label>
 
           <div class="import-tools">
@@ -188,8 +188,6 @@
         }
 
         @if (importPreview(); as preview) {
-          <p class="hint mt">Formato detectado: {{ preview.Format === 'json' ? 'JSON' : 'CSV' }}</p>
-
           <div class="metrics mt">
             <div class="metric">
               <strong>{{ preview.Employees }}</strong>

@@ -8,9 +8,6 @@ export {
 } from "./models.js";
 
 export type {
-    CSVIssue,
-    CSVPreview,
-    CSVRowPreview,
     Catalog,
     CreatedUser,
     Dependent,
@@ -18,7 +15,10 @@ export type {
     DocumentDef,
     FieldDef,
     File,
+    ImportIssue,
+    ImportPreview,
     ImportResult,
+    ImportRowPreview,
     ImportStatus,
     PortalCredentials,
     PortalPolicy,

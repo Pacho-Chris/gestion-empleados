@@ -29,7 +29,7 @@ const (
 type User struct {
 	ID       int64
 	Username string
-	// FullName keeps "APELLIDOS Y NOMBRES" as a single value; the CSV does not
+	// FullName keeps the full name as a single value; the source table does not
 	// reliably separate first names from last names.
 	FullName         string
 	CedulaNumber     string
@@ -103,16 +103,16 @@ type ImportResult struct {
 	ImportedAt string
 }
 
-// CSVIssue is a validated problem from an import file, surfaced in the
-// preview. Employee labels the affected employee for JSON imports.
-type CSVIssue struct {
+// ImportIssue is a validated problem from an import file, surfaced in the
+// preview. Employee labels the affected employee.
+type ImportIssue struct {
 	Row      int
 	Employee string
 	Message  string
 }
 
-// CSVRowPreview is one employee row as it would be imported.
-type CSVRowPreview struct {
+// ImportRowPreview is one employee row as it would be imported.
+type ImportRowPreview struct {
 	Row            int
 	CedulaNumber   string
 	PassportNumber string
@@ -121,17 +121,16 @@ type CSVRowPreview struct {
 	Username       string
 }
 
-// CSVPreview is the non-destructive result shown before confirming the
-// one-time import. Format is "csv" or "json".
-type CSVPreview struct {
-	Format          string
+// ImportPreview is the non-destructive result shown before confirming the
+// one-time import.
+type ImportPreview struct {
 	AlreadyImported bool
 	ImportedAt      string
 	Employees       int
 	Dependents      int
-	Rows            []CSVRowPreview
-	Errors          []CSVIssue
-	Warnings        []CSVIssue
+	Rows            []ImportRowPreview
+	Errors          []ImportIssue
+	Warnings        []ImportIssue
 }
 
 // ImportStatus tells the UI whether the one-time load already happened.

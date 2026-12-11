@@ -2,8 +2,6 @@ package main
 
 import (
 	"errors"
-	"os"
-	"strings"
 	"testing"
 
 	"wailsangular/internal/auth"
@@ -12,10 +10,74 @@ import (
 	"wailsangular/internal/store"
 )
 
-const importCSV = `# DE IDENTIFICACION;APELLIDOS Y NOMBRES ;ESTATUS;GENERO;FECHA DE NACIMIENTO;NACIONALIDAD;NIVEL DE EDUCACION;PROFESION;TELEFONO CASA;TELEFONO CELULAR PERSONAL;MAIL PERSONAL;DIRECCION CASA;ESTADO CIVIL;FECHA MATRIMONIO O UNION DE HECHO;HIJOS ;edad ;fecha de nacimiento 1;edad 2;fecha de nacimiento 2;NÚMERO EN CASO DE EMERGENCIA ;NOMBRES CONTACTO EN CASO DE EMERGENCIA ;CARNET CONADIS;AREA FUNCIONAL;CARGO;JEFE DIRECTO;CONTACTO JEFE DIRECTO;FECHA DE INGRESO;TIEMPO EN LA EMPRESA;NUMERO EMPRESARIAL;MAIL EMPRESARIAL;CIUDAD;DIRECCION OFICINA
-102605946;ABRIL BUSTOS ALBA ANDREA;ACTIVO;FEMENINO;24/1/1979;ECUATORIANA;SUPERIOR ;LICENCIADA;NA;992222223;aabril@hotmail.com;PRADO ALTO 2;CASADA;NA;2;26;22/3/2000;21;19/1/2005;999115543;HENRY AGUILAR;NA;ADMINISTRATIVO;ADMINISTRADOR GENERAL;HENRY AGUILAR;999115543;1/6/2023;3 AÑOS 1 MES;;aabril@hipertronics.us;CUENCA;Circunvalacion Sur ySubida a Turi, Edificio Cardeca Of. 407
-105852818;AGUILAR ABRIL ANDREA ESTEFANIA;ACTIVO;FEMENINO;22/3/2000;ECUATORIANA;SUPERIOR ;ABOGADA;NA;998121416;eaguilar@hipertronics.us ;QUITO;SOLTERA ;NA;0;NA;NA;NA;NA;987878393;Mateo Delgado;NA;ADMINISTRATIVO;JEFE DE ADMINISTRACION;HENRY AGUILAR;999115543;1/4/2024;2 AÑOS 3 MESES;998121416;eaguilar@hipertronics.us;QUITO;Av Naciones Unidas y Nuñez de vela edificio Metropolitan
-`
+const importJSON = `{
+  "schemaVersion": 1,
+  "employees": [
+    {
+      "identification": "102605946",
+      "fullName": "ABRIL BUSTOS ALBA ANDREA",
+      "employmentStatus": "ACTIVO",
+      "gender": "FEMENINO",
+      "birthDate": "1979-01-24",
+      "nationality": "ECUATORIANA",
+      "educationLevel": "SUPERIOR",
+      "profession": "LICENCIADA",
+      "mobilePhone": "992222223",
+      "personalEmail": "aabril@hotmail.com",
+      "address": "PRADO ALTO 2",
+      "maritalStatus": "CASADA",
+      "emergencyContactName": "HENRY AGUILAR",
+      "emergencyContactPhone": "999115543",
+      "functionalArea": "ADMINISTRATIVO",
+      "position": "ADMINISTRADOR GENERAL",
+      "managerName": "HENRY AGUILAR",
+      "managerPhone": "999115543",
+      "hireDate": "2023-06-01",
+      "workEmail": "aabril@hipertronics.us",
+      "city": "CUENCA",
+      "officeAddress": "Circunvalacion Sur y Subida a Turi",
+      "dependents": [
+        {
+          "fullName": "HIJO UNO",
+          "relationship": "Hijo/a",
+          "birthDate": "2000-03-22",
+          "declaredAge": 26
+        },
+        {
+          "fullName": "HIJO DOS",
+          "relationship": "Hijo/a",
+          "birthDate": "2005-01-19",
+          "declaredAge": 21
+        }
+      ]
+    },
+    {
+      "identification": "105852818",
+      "fullName": "AGUILAR ABRIL ANDREA ESTEFANIA",
+      "employmentStatus": "ACTIVO",
+      "gender": "FEMENINO",
+      "birthDate": "2000-03-22",
+      "nationality": "ECUATORIANA",
+      "educationLevel": "SUPERIOR",
+      "profession": "ABOGADA",
+      "mobilePhone": "998121416",
+      "personalEmail": "eaguilar@hipertronics.us",
+      "address": "QUITO",
+      "maritalStatus": "SOLTERA",
+      "emergencyContactName": "Mateo Delgado",
+      "emergencyContactPhone": "987878393",
+      "functionalArea": "ADMINISTRATIVO",
+      "position": "JEFE DE ADMINISTRACION",
+      "managerName": "HENRY AGUILAR",
+      "managerPhone": "999115543",
+      "hireDate": "2024-04-01",
+      "workPhone": "998121416",
+      "workEmail": "eaguilar@hipertronics.us",
+      "city": "QUITO",
+      "officeAddress": "Av Naciones Unidas y Nunez de Vela"
+    }
+  ]
+}`
 
 func newImportServices(t *testing.T) (*UserService, *ImportService, *store.Store) {
 	t.Helper()
@@ -23,10 +85,10 @@ func newImportServices(t *testing.T) (*UserService, *ImportService, *store.Store
 	return users, &ImportService{store: st}, st
 }
 
-func TestImportCSVOnce(t *testing.T) {
+func TestImportJSONOnce(t *testing.T) {
 	users, importerSvc, st := newImportServices(t)
 
-	preview, err := importerSvc.PreviewCSV([]byte(importCSV))
+	preview, err := importerSvc.PreviewJSON([]byte(importJSON))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -36,7 +98,7 @@ func TestImportCSVOnce(t *testing.T) {
 	if preview.Employees != 2 || preview.Dependents != 2 || len(preview.Errors) != 0 {
 		t.Fatalf("unexpected preview: %+v", preview)
 	}
-	if len(preview.Warnings) != 1 || !strings.Contains(preview.Warnings[0].Message, "pasaporte pendiente") {
+	if len(preview.Warnings) != 0 {
 		t.Fatalf("warnings = %+v", preview.Warnings)
 	}
 	if len(preview.Rows) != 2 || preview.Rows[0].Username != "aabril" || preview.Rows[1].Username != "eaguilar" {
@@ -51,7 +113,7 @@ func TestImportCSVOnce(t *testing.T) {
 		t.Fatalf("preview wrote users: %d", len(list))
 	}
 
-	result, err := importerSvc.ImportCSV([]byte(importCSV))
+	result, err := importerSvc.ImportJSON([]byte(importJSON))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -109,10 +171,10 @@ func TestImportCSVOnce(t *testing.T) {
 	}
 
 	// A second load is rejected and leaves the data untouched.
-	if _, err := importerSvc.ImportCSV([]byte(importCSV)); !errors.Is(err, store.ErrAlreadyImported) {
+	if _, err := importerSvc.ImportJSON([]byte(importJSON)); !errors.Is(err, store.ErrAlreadyImported) {
 		t.Fatalf("second import error = %v, want ErrAlreadyImported", err)
 	}
-	preview, err = importerSvc.PreviewCSV([]byte(importCSV))
+	preview, err = importerSvc.PreviewJSON([]byte(importJSON))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -135,15 +197,26 @@ func TestImportRejectsExistingCedula(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	preview, err := importerSvc.PreviewCSV([]byte(importCSV))
+	preview, err := importerSvc.PreviewJSON([]byte(importJSON))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(preview.Errors) != 1 || preview.Employees != 1 {
 		t.Fatalf("preview = %+v", preview)
 	}
-	if _, err := importerSvc.ImportCSV([]byte(importCSV)); err == nil {
+	if _, err := importerSvc.ImportJSON([]byte(importJSON)); err == nil {
 		t.Fatal("import should fail when a cédula already exists")
+	}
+}
+
+func TestImportJSONRejectsInvalidFile(t *testing.T) {
+	_, importerSvc, _ := newImportServices(t)
+
+	if _, err := importerSvc.ImportJSON([]byte(`{"schemaVersion":1,"employees":[]}`)); err == nil {
+		t.Fatal("expected error for JSON without employees")
+	}
+	if _, err := importerSvc.ImportJSON([]byte(`{`)); err == nil {
+		t.Fatal("expected error for malformed JSON")
 	}
 }
 
@@ -200,30 +273,6 @@ func TestDependentCRUD(t *testing.T) {
 	}
 }
 
-func TestPreviewRealSampleFile(t *testing.T) {
-	data, err := os.ReadFile("DETALLE PARA FICHAS LIDENAR.csv")
-	if err != nil {
-		t.Skip("CSV de muestra no disponible")
-	}
-	_, importerSvc, _ := newImportServices(t)
-	preview, err := importerSvc.PreviewCSV(data)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(preview.Errors) != 0 {
-		t.Fatalf("errors = %+v", preview.Errors)
-	}
-	if preview.Employees != 2 || preview.Dependents != 3 {
-		t.Fatalf("employees/dependents = %d/%d, want 2/3", preview.Employees, preview.Dependents)
-	}
-	if len(preview.Warnings) != 1 {
-		t.Fatalf("warnings = %+v", preview.Warnings)
-	}
-	if preview.Rows[0].Username != "aabril" || preview.Rows[1].Username != "eaguilar" {
-		t.Fatalf("usernames = %+v", preview.Rows)
-	}
-}
-
 func TestUniqueUsernameCollision(t *testing.T) {
 	emp := importer.Employee{Email: "ana@example.com"}
 	taken := map[string]bool{"ana": true}
@@ -252,7 +301,7 @@ func TestPortalStatusFromEmploymentStatus(t *testing.T) {
 
 func TestDeleteUserCascadesDependents(t *testing.T) {
 	users, importerSvc, st := newImportServices(t)
-	if _, err := importerSvc.ImportCSV([]byte(importCSV)); err != nil {
+	if _, err := importerSvc.ImportJSON([]byte(importJSON)); err != nil {
 		t.Fatal(err)
 	}
 	list, _ := users.List()

@@ -15,7 +15,7 @@ import (
 
 var (
 	ErrNotFound        = errors.New("not found")
-	ErrAlreadyImported = errors.New("la carga inicial desde CSV ya se realizó")
+	ErrAlreadyImported = errors.New("la carga inicial ya se realizó")
 )
 
 // schemaVersion identifies the current, single schema. There is intentionally
@@ -643,11 +643,13 @@ func (s *Store) SetMeta(key, value string) error {
 	return err
 }
 
-// --- one-time CSV import ---
+// --- one-time import ---
 
+// metaImportKey keeps its historical name so databases imported before the
+// JSON format are still recognized as already loaded.
 const metaImportKey = "csv_imported_at"
 
-// ImportStatus reports whether the initial CSV load already happened.
+// ImportStatus reports whether the initial load already happened.
 func (s *Store) ImportStatus() (bool, string, error) {
 	value, ok, err := s.GetMeta(metaImportKey)
 	if err != nil {

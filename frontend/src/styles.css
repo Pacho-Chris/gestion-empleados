@@ -515,7 +515,7 @@ input[type='checkbox'] { width: 14px; height: 14px; accent-color: var(--seal); f
 .mb { margin-bottom: 14px; }
 
 /* ============================================================
-   Importación (CSV o JSON)
+   Importación JSON
    ============================================================ */
 
 .file-pick {

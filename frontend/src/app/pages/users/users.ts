@@ -14,8 +14,8 @@ import {
   initials,
   requiredDocCount,
   type Catalog,
-  type CSVPreview,
   type CreatedUser,
+  type ImportPreview,
   type ImportStatus,
   type User,
   type UserInput,
@@ -45,7 +45,7 @@ export class Users implements OnInit {
   protected readonly importBusy = signal(false);
   protected readonly importError = signal('');
   protected readonly importFileName = signal('');
-  protected readonly importPreview = signal<CSVPreview | null>(null);
+  protected readonly importPreview = signal<ImportPreview | null>(null);
   protected readonly importNotice = signal('');
   protected readonly promptCopied = signal(false);
 
@@ -155,7 +155,7 @@ export class Users implements OnInit {
     this.created.set(null);
   }
 
-  // ---- Importación (CSV o JSON) ----
+  // ---- Importación JSON ----
 
   protected openImport(): void {
     this.importOpen.set(true);
@@ -183,7 +183,7 @@ export class Users implements OnInit {
     try {
       const buffer = await file.arrayBuffer();
       const base64 = bytesToBase64(buffer);
-      const preview = await ImportService.PreviewFile(file.name, base64);
+      const preview = await ImportService.PreviewJSON(base64);
       this.importData = base64;
       this.importPreview.set(preview);
     } catch (err) {
@@ -233,7 +233,7 @@ export class Users implements OnInit {
     this.importBusy.set(true);
     this.importError.set('');
     try {
-      const result = await ImportService.ImportFile(this.importFileName(), this.importData);
+      const result = await ImportService.ImportJSON(this.importData);
       this.importOpen.set(false);
       this.importNotice.set(
         `Carga completada: ${result.Employees} empleado(s) y ${result.Dependents} carga(s) familiar(es).`,

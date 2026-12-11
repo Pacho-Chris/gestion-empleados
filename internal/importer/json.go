@@ -60,22 +60,10 @@ type jsonDependent struct {
 	DeclaredAge  int    `json:"declaredAge"`
 }
 
-// ParseFile picks the parser from the file name or the first meaningful
-// character, so the UI can accept .csv and .json through a single entry point.
-func ParseFile(name string, data []byte) Preview {
-	text := strings.TrimSpace(decodeText(data))
-	lowerName := strings.ToLower(strings.TrimSpace(name))
-	if strings.HasSuffix(lowerName, ".json") ||
-		strings.HasPrefix(text, "{") || strings.HasPrefix(text, "[") {
-		return ParseJSON(data)
-	}
-	return Parse(data)
-}
-
 // ParseJSON reads the JSON import document and never fails: structural
 // problems are reported in Errors so the preview can show them.
 func ParseJSON(data []byte) Preview {
-	p := Preview{Format: "json", Employees: []Employee{}, Errors: []Issue{}, Warnings: []Issue{}}
+	p := Preview{Employees: []Employee{}, Errors: []Issue{}, Warnings: []Issue{}}
 
 	text := strings.TrimSpace(decodeText(data))
 	if text == "" {
