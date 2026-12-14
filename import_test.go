@@ -155,7 +155,7 @@ func TestImportJSONOnce(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if creds.Username != "aabril" || len(creds.Password) != 16 {
+	if creds.Username != "aabril" || len(creds.Password) != 6 {
 		t.Fatalf("credentials = %+v", creds)
 	}
 	stored, err := st.GetCredentials("aabril")

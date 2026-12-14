@@ -44,7 +44,7 @@ func TestUserLifecycle(t *testing.T) {
 	if created.User.CedulaNumber != "0102030405" || created.User.PassportNumber != "AB123456" {
 		t.Fatalf("numbers = %q / %q", created.User.CedulaNumber, created.User.PassportNumber)
 	}
-	if len(created.Password) != 16 {
+	if len(created.Password) != 6 {
 		t.Fatalf("generated password length = %d", len(created.Password))
 	}
 	creds, err := st.GetCredentials("ana.perez")
@@ -71,6 +71,9 @@ func TestUserLifecycle(t *testing.T) {
 	if _, err := users.Create(UserInput{Username: "otro", FullName: "Otro", CedulaNumber: "3", PassportNumber: "AB123456"}); err == nil {
 		t.Fatal("duplicate passport should fail")
 	}
+	if _, err := users.Create(UserInput{Username: "corta", FullName: "Clave Corta", CedulaNumber: "4", PassportNumber: "P4", Password: "12345"}); err == nil {
+		t.Fatal("password shorter than 6 characters should fail")
+	}
 
 	updated, err := users.Update(created.User.ID, UserInput{
 		Username:       "ana.perez",
@@ -95,7 +98,7 @@ func TestUserLifecycle(t *testing.T) {
 	}
 
 	reset, err := users.ResetPassword(created.User.ID)
-	if err != nil || len(reset.Password) != 16 {
+	if err != nil || len(reset.Password) != 6 {
 		t.Fatalf("reset password: %+v %v", reset, err)
 	}
 

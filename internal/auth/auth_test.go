@@ -26,8 +26,13 @@ func TestGeneratePassword(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(pw) != 16 {
-		t.Fatalf("length = %d, want 16", len(pw))
+	if len(pw) != 6 {
+		t.Fatalf("length = %d, want 6", len(pw))
+	}
+	for _, ch := range pw {
+		if !strings.ContainsRune(passwordAlphabet, ch) {
+			t.Fatalf("unexpected character %q in %q", ch, pw)
+		}
 	}
 	other, _ := GeneratePassword()
 	if pw == other {

@@ -127,8 +127,8 @@ func (s *UserService) Create(in UserInput) (model.CreatedUser, error) {
 			return model.CreatedUser{}, err
 		}
 	}
-	if len(password) < 8 {
-		return model.CreatedUser{}, fmt.Errorf("la contraseña debe tener al menos 8 caracteres")
+	if len(password) < auth.MinPasswordLength {
+		return model.CreatedUser{}, fmt.Errorf("la contraseña debe tener al menos %d caracteres", auth.MinPasswordLength)
 	}
 	hash, err := auth.HashPassword(password)
 	if err != nil {

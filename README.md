@@ -108,7 +108,7 @@ Reglas del formato:
 - Cargas familiares en `dependents[]`, sin límite de hijos.
 - Un campo desconocido o una cédula duplicada produce un error por empleado en la vista previa.
 - `employmentStatus` distinto de `ACTIVO` deja la ficha visible pero deshabilita el acceso al portal.
-- Usuario del portal derivado del mail empresarial (o personal, o el nombre) y contraseña aleatoria de 16 caracteres.
+- Usuario del portal derivado del mail empresarial (o personal, o el nombre) y contraseña aleatoria de 6 caracteres (mayúsculas y números sin caracteres ambiguos).
 
 ### Generar el JSON con una IA
 

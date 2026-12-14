@@ -61,11 +61,15 @@ func VerifyPassword(password, encoded string) bool {
 	return subtle.ConstantTimeCompare(got, want) == 1
 }
 
-const passwordAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%&*+-=?"
+const (
+	MinPasswordLength       = 6
+	generatedPasswordLength = 6
+	passwordAlphabet        = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+)
 
-// GeneratePassword creates a readable 16-character password using crypto/rand.
+// GeneratePassword creates a readable 6-character password using crypto/rand.
 func GeneratePassword() (string, error) {
-	const length = 16
+	const length = generatedPasswordLength
 	out := make([]byte, length)
 	for i := range out {
 		n, err := randInt(len(passwordAlphabet))
