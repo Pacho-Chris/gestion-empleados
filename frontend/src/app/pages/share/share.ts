@@ -5,6 +5,7 @@ import {
   SettingsService,
   ShareService,
   ShareStateEvent,
+  TunnelService,
   copyText,
   describeError,
   formatDate,
@@ -13,6 +14,8 @@ import {
   type FieldDef,
   type PortalPolicy,
   type ShareState,
+  type TunnelConfigInput,
+  type TunnelSettings,
 } from '../../core/api';
 
 @Component({
@@ -35,14 +38,50 @@ export class Share implements OnInit, OnDestroy {
   protected readonly policyError = signal('');
   protected readonly policyNotice = signal('');
 
+  protected readonly tunnel = signal<TunnelSettings | null>(null);
+  protected readonly tunnelMode = signal('quick');
+  protected readonly tunnelPublicUrl = signal('');
+  protected readonly tunnelToken = signal('');
+  protected readonly tunnelBusy = signal(false);
+  protected readonly tunnelChecking = signal(false);
+  protected readonly tunnelTesting = signal(false);
+  protected readonly tunnelError = signal('');
+  protected readonly tunnelNotice = signal('');
+  protected readonly configOpen = signal(false);
+  protected readonly configError = signal('');
+  protected readonly configNotice = signal('');
+  protected readonly testLink = signal('');
+
   protected readonly editableFields = computed<FieldDef[]>(() => this.catalog()?.Fields ?? []);
   protected readonly documents = computed<DocumentDef[]>(() => this.catalog()?.Documents ?? []);
+  protected readonly binaryInstalled = computed(() => this.tunnel()?.Binary.Installed === true);
+  protected readonly shareBusyState = computed(() => !!this.share()?.Active || !!this.share()?.Connecting);
+  protected readonly selectedNamed = computed(() => this.tunnelMode() === 'named');
+  protected readonly namedReady = computed(() => {
+    const settings = this.tunnel();
+    return !!settings && settings.HasToken && !!settings.PublicURL;
+  });
+  protected readonly needsNamedConfig = computed(() => this.selectedNamed() && !this.namedReady());
+  protected readonly modeLocked = computed(() => this.shareBusyState() || this.tunnelBusy());
+  protected readonly canGenerate = computed(
+    () =>
+      !!this.tunnel() &&
+      this.binaryInstalled() &&
+      !this.needsNamedConfig() &&
+      !this.tunnelBusy() &&
+      this.tunnel()?.Mode === this.tunnelMode(),
+  );
+
+  protected modeLabel(mode: string | null | undefined): string {
+    return mode === 'named' ? 'Túnel nombrado' : 'Enlace rápido';
+  }
 
   private stopShareEvents?: () => void;
 
   ngOnInit(): void {
     void this.load();
     void this.loadPolicy();
+    void this.loadTunnel();
 
     this.stopShareEvents = Events.On(ShareStateEvent, (event) => {
       this.share.set(event.data)
@@ -61,6 +100,146 @@ export class Share implements OnInit, OnDestroy {
       this.error.set(describeError(err));
     } finally {
       this.loading.set(false);
+    }
+  }
+
+  protected async loadTunnel(): Promise<void> {
+    try {
+      this.applyTunnel(await TunnelService.Settings());
+    } catch (err) {
+      this.tunnelError.set(describeError(err));
+    }
+  }
+
+  private applyTunnel(settings: TunnelSettings): void {
+    this.tunnel.set(settings);
+    this.tunnelMode.set(settings.Mode || 'quick');
+    this.tunnelPublicUrl.set(settings.PublicURL || '');
+    this.tunnelToken.set('');
+  }
+
+  protected async setTunnelMode(mode: string): Promise<void> {
+    if (this.modeLocked() || this.tunnelTesting()) return;
+    this.tunnelError.set('');
+    this.tunnelNotice.set('');
+    this.tunnelMode.set(mode);
+
+    const savedMode = this.tunnel()?.Mode || 'quick';
+    if (mode === savedMode) return;
+    if (mode === 'named' && !this.namedReady()) return;
+
+    const saved = await this.persistMode(mode, '', this.tunnelPublicUrl(), 'card');
+    if (!saved) {
+      this.tunnelMode.set(savedMode);
+    }
+  }
+
+  protected onTunnelUrl(event: Event): void {
+    this.tunnelPublicUrl.set((event.target as HTMLInputElement).value);
+  }
+
+  protected onTunnelToken(event: Event): void {
+    this.tunnelToken.set((event.target as HTMLInputElement).value);
+  }
+
+  protected openTunnelConfig(): void {
+    if (this.modeLocked() || this.tunnelTesting()) return;
+    this.configError.set('');
+    this.configNotice.set('');
+    this.testLink.set('');
+    this.tunnelToken.set('');
+    this.tunnelPublicUrl.set(this.tunnel()?.PublicURL || '');
+    this.tunnelMode.set('named');
+    this.configOpen.set(true);
+  }
+
+  protected closeTunnelConfig(): void {
+    if (this.tunnelBusy() || this.tunnelTesting()) return;
+    this.configOpen.set(false);
+    this.configError.set('');
+    this.configNotice.set('');
+    this.testLink.set('');
+  }
+
+  protected async recheckBinary(): Promise<void> {
+    this.tunnelChecking.set(true);
+    this.tunnelError.set('');
+    this.tunnelNotice.set('');
+    try {
+      const settings = await TunnelService.Settings();
+      this.tunnel.update((prev) => (prev ? { ...prev, Binary: settings.Binary } : settings));
+      if (settings.Binary.Installed) {
+        this.tunnelNotice.set('cloudflared detectado correctamente.');
+      } else {
+        this.tunnelError.set(settings.Binary.Message);
+      }
+    } catch (err) {
+      this.tunnelError.set(describeError(err));
+    } finally {
+      this.tunnelChecking.set(false);
+    }
+  }
+
+  private async persistMode(
+    mode: string,
+    token: string,
+    publicUrl: string,
+    target: 'card' | 'modal',
+  ): Promise<boolean> {
+    this.tunnelBusy.set(true);
+    if (target === 'card') {
+      this.tunnelError.set('');
+    } else {
+      this.configError.set('');
+    }
+    try {
+      const input: TunnelConfigInput = {
+        Mode: mode,
+        NamedToken: token,
+        PublicURL: publicUrl,
+      };
+      const saved = await TunnelService.SaveConfig(input);
+      this.applyTunnel(saved);
+      return true;
+    } catch (err) {
+      const message = describeError(err);
+      if (target === 'card') {
+        this.tunnelError.set(message);
+      } else {
+        this.configError.set(message);
+      }
+      return false;
+    } finally {
+      this.tunnelBusy.set(false);
+    }
+  }
+
+  protected async saveNamedTunnel(): Promise<void> {
+    this.configError.set('');
+    this.configNotice.set('');
+    this.testLink.set('');
+    const saved = await this.persistMode('named', this.tunnelToken(), this.tunnelPublicUrl(), 'modal');
+    if (!saved) return;
+    this.configOpen.set(false);
+    this.tunnelError.set('');
+    this.tunnelNotice.set('Túnel nombrado guardado. Se usará al compartir.');
+  }
+
+  protected async testTunnel(): Promise<void> {
+    this.configError.set('');
+    this.configNotice.set('');
+    this.testLink.set('');
+    const saved = await this.persistMode('named', this.tunnelToken(), this.tunnelPublicUrl(), 'modal');
+    if (!saved) return;
+    this.tunnelTesting.set(true);
+    try {
+      const link = await TunnelService.TestConfig();
+      this.testLink.set(link);
+      this.configNotice.set('Conexión verificada correctamente.');
+    } catch (err) {
+      this.configError.set(describeError(err));
+    } finally {
+      this.tunnelTesting.set(false);
     }
   }
 
@@ -150,6 +329,14 @@ export class Share implements OnInit, OnDestroy {
   }
 
   protected async generate(): Promise<void> {
+    if (!this.binaryInstalled()) {
+      this.error.set('Instala cloudflared antes de generar un enlace.');
+      return;
+    }
+    if (this.needsNamedConfig() || this.tunnel()?.Mode !== this.tunnelMode()) {
+      this.error.set('Configura el túnel nombrado antes de generar un enlace.');
+      return;
+    }
     this.busy.set(true);
     this.error.set('');
     this.copied.set(false);

@@ -30,7 +30,7 @@ Panel de administración con **Wails v3 + Angular 22**; portal público con **Go
 - Go 1.26+
 - Node.js 20+ y npm
 - Wails CLI v3
-- `cloudflared` en el `PATH`
+- `cloudflared` en el `PATH` (la instalación la hace el usuario por su cuenta; la app solo lo detecta y muestra instrucciones)
 - WebKitGTK/GTK en Linux
 
 ```bash
@@ -60,7 +60,14 @@ wails3 task build    # binario de producción
 8. El admin revisa cada versión pendiente en la ficha: **Aprobar / Rechazar** con motivo. Aprobar la promueve a vigente; la anterior pasa al historial.
 9. **Dejar de compartir** cierra el túnel y todas las sesiones.
 
-No hay tokens: el enlace es directamente la URL aleatoria del túnel.
+El enlace lo sirve Cloudflare. En **Compartir → Túnel de Cloudflare** se elige entre:
+
+- **Enlace rápido**: URL aleatoria `*.trycloudflare.com` sin cuenta, como antes.
+- **Túnel nombrado**: URL fija con dominio propio. Se pega el token del túnel (Cloudflare Zero Trust → Networks → Tunnels) y la URL pública. En Cloudflare hay que añadir una ruta **Published application** (antes «Public Hostname») apuntando a `http://127.0.0.1:8787`. La URL pública solo sirve para mostrar el enlace y comprobar la conexión; no modifica Cloudflare. El token se guarda en `data.db` y no se vuelve a mostrar en la interfaz. El botón **Probar conexión** arranca el túnel unos instantes y comprueba que la URL llega al portal.
+
+La interfaz indica siempre con qué modo se está compartiendo (Enlace rápido o Túnel nombrado), tanto al conectar como mientras el enlace está activo.
+
+El botón **Generar enlace** se deshabilita hasta que `cloudflared` esté disponible.
 
 ## Importación de fichas (JSON)
 
@@ -187,21 +194,22 @@ Todavía no hay historial de migraciones: el esquema es único (`PRAGMA user_ver
 - Al dejar de compartir se borran todas las sesiones.
 - En Linux, cloudflared muere con la app (Pdeathsig) para no dejar túneles huérfanos.
 - Se usa una configuración de cloudflared aislada para no heredar túneles con nombre.
+- En túneles nombrados el token se pasa por la variable de entorno `TUNNEL_TOKEN`, no en los argumentos del proceso.
+- El enlace se da por válido solo cuando `https://…/__health` responde `ok` desde este portal.
 
 ## Notas sobre Cloudflare y cámara
 
-- Se usa un **quick tunnel** (`*.trycloudflare.com`), sin cuenta.
-- La URL cambia cada vez que se comparte.
+- **Enlace rápido**: `*.trycloudflare.com`, sin cuenta; la URL cambia cada vez que se comparte.
+- **Túnel nombrado**: URL fija con dominio propio; requiere cuenta de Cloudflare, dominio y crear el túnel en Zero Trust. El túnel sigue existiendo solo mientras se comparte.
 - Cloudflare puede tardar desde unos segundos hasta un par de minutos en publicar la URL.
-- La cámara del navegador requiere un contexto seguro: el enlace de Cloudflare es HTTPS y `127.0.0.1` también se considera seguro.
-- Para una URL estable haría falta un named tunnel con dominio propio.
+- La cámara del navegador requiere un contexto seguro: los enlaces de Cloudflare son HTTPS y `127.0.0.1` también se considera seguro.
 
 ## Estructura
 
 ```
 gestion-empleados/
 ├── main.go                     # arranque, servicios Wails y portal
-├── services.go                 # UserService, FileService, ImportService, SettingsService, NotificationService, ShareService
+├── services.go                 # UserService, FileService, ImportService, SettingsService, NotificationService, ShareService, TunnelService
 ├── internal/
 │   ├── auth/                   # Argon2id, tokens, generador, rate limit
 │   ├── importer/               # parseo y validación del JSON (sin DB)
@@ -210,7 +218,7 @@ gestion-empleados/
 │   ├── portal/                 # servidor HTTP, plantillas, HTMX, captura de cámara
 │   ├── storage/                # guardado de documentos
 │   ├── store/                  # SQLite, fichas, cargas, documentos, política y notificaciones
-│   └── tunnel/                 # cloudflared, espera y verificación de la URL
+│   └── tunnel/                 # cloudflared, detección, túneles y verificación
 ├── frontend/src/app/
 │   ├── pages/users/            # listado e importador JSON
 │   ├── pages/user-detail/      # ficha, documentos, cargas y credenciales

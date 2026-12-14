@@ -59,6 +59,7 @@ func main() {
 	}
 	tunnelMgr := tunnel.New(quickConfig)
 	shareSvc := &ShareService{store: st, tunnel: tunnelMgr, portal: portalSrv}
+	tunnelSvc := &TunnelService{store: st, tunnel: tunnelMgr, portal: portalSrv, share: shareSvc}
 
 	application.RegisterEvent[model.ShareState]("share-state")
 	application.RegisterEvent[model.Notification]("notification")
@@ -73,6 +74,7 @@ func main() {
 			application.NewService(&SettingsService{store: st}),
 			application.NewService(&NotificationService{store: st}),
 			application.NewService(shareSvc),
+			application.NewService(tunnelSvc),
 		},
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(assets),

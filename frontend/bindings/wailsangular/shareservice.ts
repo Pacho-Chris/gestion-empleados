@@ -3,8 +3,7 @@
 
 /**
  * ShareService ties the public link to the lifetime of the cloudflared
- * process. There is no token: the random tunnel URL itself is the link, and
- * stopping the tunnel removes public access immediately.
+ * process. Stopping the tunnel removes public access immediately.
  * @module
  */
 

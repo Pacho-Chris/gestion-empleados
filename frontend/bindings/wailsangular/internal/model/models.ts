@@ -251,10 +251,41 @@ export interface ResetPasswordResult {
 export interface ShareState {
     "Active": boolean;
     "Connecting": boolean;
+    "Mode": string;
     "Link": string;
     "CreatedAt": string;
     "ExpiresAt": string;
     "Error": string;
+}
+
+/**
+ * TunnelBinaryStatus describes the cloudflared binary the app will use.
+ */
+export interface TunnelBinaryStatus {
+    "Installed": boolean;
+    "Path": string;
+    "Version": string;
+    "Message": string;
+}
+
+/**
+ * TunnelConfigInput is what the admin form submits. An empty NamedToken keeps
+ * the token already stored.
+ */
+export interface TunnelConfigInput {
+    "Mode": string;
+    "NamedToken": string;
+    "PublicURL": string;
+}
+
+/**
+ * TunnelSettings is the combined configuration shown in the admin UI.
+ */
+export interface TunnelSettings {
+    "Mode": string;
+    "PublicURL": string;
+    "HasToken": boolean;
+    "Binary": TunnelBinaryStatus;
 }
 
 /**

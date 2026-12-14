@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"log"
 	"net/http"
 	"os"
@@ -19,7 +20,8 @@ import (
 
 var urlPattern = regexp.MustCompile(`https://[a-z0-9-]+\.trycloudflare\.com`)
 
-// Manager owns the single cloudflared quick tunnel while the admin is sharing.
+// Manager owns the single cloudflared child process while the admin is
+// sharing. It supports both quick tunnels and token-based named tunnels.
 type Manager struct {
 	mu         sync.RWMutex
 	status     model.TunnelStatus
@@ -33,7 +35,10 @@ type Manager struct {
 // New creates a tunnel manager. configPath should point to an empty YAML file
 // so a named-tunnel config in ~/.cloudflared does not hijack the quick tunnel.
 func New(configPath string) *Manager {
-	return &Manager{status: model.TunnelStatus{State: "stopped"}, configPath: configPath}
+	return &Manager{
+		status:     model.TunnelStatus{State: "stopped"},
+		configPath: configPath,
+	}
 }
 
 func (m *Manager) Status() model.TunnelStatus {
@@ -44,7 +49,7 @@ func (m *Manager) Status() model.TunnelStatus {
 
 // Start launches cloudflared in the background. It returns as soon as the
 // process is spawned; the public URL is discovered and verified asynchronously.
-func (m *Manager) Start(portalURL string) error {
+func (m *Manager) Start(portalURL string, cfg model.TunnelConfig) error {
 	m.mu.Lock()
 	if m.cmd != nil {
 		m.mu.Unlock()
@@ -57,7 +62,25 @@ func (m *Manager) Start(portalURL string) error {
 			Message: "cloudflared no está instalado o no está en el PATH.",
 		}
 		m.mu.Unlock()
-		return fmt.Errorf("cloudflared no encontrado")
+		return err
+	}
+
+	mode := strings.ToLower(strings.TrimSpace(cfg.Mode))
+	if mode == "" {
+		mode = model.TunnelModeQuick
+	}
+	named := mode == model.TunnelModeNamed
+	token := strings.TrimSpace(cfg.NamedToken)
+	publicURL := strings.TrimRight(strings.TrimSpace(cfg.PublicURL), "/")
+	if named {
+		if token == "" {
+			m.mu.Unlock()
+			return fmt.Errorf("falta el token del túnel nombrado")
+		}
+		if publicURL == "" {
+			m.mu.Unlock()
+			return fmt.Errorf("falta la URL pública del túnel nombrado")
+		}
 	}
 
 	pr, pw, err := os.Pipe()
@@ -66,13 +89,23 @@ func (m *Manager) Start(portalURL string) error {
 		return err
 	}
 
-	args := []string{"tunnel"}
-	if m.configPath != "" {
-		args = append(args, "--config", m.configPath)
+	var args []string
+	if named {
+		args = []string{"tunnel", "--no-autoupdate", "run"}
+	} else {
+		args = []string{"tunnel"}
+		if m.configPath != "" {
+			args = append(args, "--config", m.configPath)
+		}
+		args = append(args, "--url", portalURL, "--no-autoupdate")
 	}
-	args = append(args, "--url", portalURL, "--no-autoupdate")
 	cmd := exec.Command(binary, args...)
 	setProcAttrs(cmd)
+	if named {
+		// Passing the token through the environment keeps it out of the
+		// process command line shown by ps.
+		cmd.Env = append(os.Environ(), "TUNNEL_TOKEN="+token)
+	}
 	cmd.Stdout = pw
 	cmd.Stderr = pw
 	if err := cmd.Start(); err != nil {
@@ -88,13 +121,21 @@ func (m *Manager) Start(portalURL string) error {
 	m.stopping = false
 	m.lastLines = nil
 	m.probeGen++
+	gen := m.probeGen
 	m.status = model.TunnelStatus{
 		State:      "starting",
 		Message:    "Conectando con Cloudflare…",
 		BinaryPath: binary,
 	}
+	if named {
+		m.status.URL = publicURL
+	}
 	m.mu.Unlock()
 
+	if named {
+		log.Printf("tunnel: named %s", publicURL)
+		go m.verify(publicURL, gen)
+	}
 	go m.scan(pr)
 	go m.wait(cmd)
 	return nil
@@ -129,11 +170,12 @@ func (m *Manager) scan(pr *os.File) {
 	}
 }
 
-// verify waits until Cloudflare actually serves the tunnel URL. This prevents
-// handing out a link before its DNS record is alive.
+// verify waits until Cloudflare actually serves the tunnel URL and the request
+// reaches this portal. This prevents handing out a link before its DNS record
+// is alive or when Cloudflare is still returning an error page.
 func (m *Manager) verify(url string, gen int) {
 	client := &http.Client{Timeout: 5 * time.Second}
-	target := strings.TrimRight(url, "/") + "/"
+	target := strings.TrimRight(url, "/") + "/__health"
 	for i := 0; i < 300; i++ {
 		m.mu.RLock()
 		current, state, currentGen := m.status.URL, m.status.State, m.probeGen
@@ -143,8 +185,9 @@ func (m *Manager) verify(url string, gen int) {
 		}
 		resp, err := client.Get(target)
 		if err == nil {
+			body, _ := io.ReadAll(io.LimitReader(resp.Body, 16))
 			resp.Body.Close()
-			if resp.StatusCode == http.StatusOK {
+			if resp.StatusCode == http.StatusOK && strings.TrimSpace(string(body)) == "ok" {
 				m.mu.Lock()
 				if m.status.URL == url && m.probeGen == gen {
 					m.status.State = "running"

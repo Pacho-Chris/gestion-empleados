@@ -160,15 +160,53 @@ type File struct {
 	UpdateRequestNote string
 }
 
+const (
+	TunnelModeQuick = "quick"
+	TunnelModeNamed = "named"
+)
+
 // ShareState describes whether the public tunnel is currently sharing and,
 // if so, its public URL and expiry.
 type ShareState struct {
 	Active     bool
 	Connecting bool
+	Mode       string
 	Link       string
 	CreatedAt  string
 	ExpiresAt  string
 	Error      string
+}
+
+// TunnelConfig is the persisted tunnel selection. NamedToken is accepted as
+// input but is never sent back to the frontend.
+type TunnelConfig struct {
+	Mode       string
+	NamedToken string
+	PublicURL  string
+}
+
+// TunnelConfigInput is what the admin form submits. An empty NamedToken keeps
+// the token already stored.
+type TunnelConfigInput struct {
+	Mode       string
+	NamedToken string
+	PublicURL  string
+}
+
+// TunnelBinaryStatus describes the cloudflared binary the app will use.
+type TunnelBinaryStatus struct {
+	Installed bool
+	Path      string
+	Version   string
+	Message   string
+}
+
+// TunnelSettings is the combined configuration shown in the admin UI.
+type TunnelSettings struct {
+	Mode      string
+	PublicURL string
+	HasToken  bool
+	Binary    TunnelBinaryStatus
 }
 
 // CreatedUser is returned when the admin creates an account. Password is

@@ -216,6 +216,7 @@ func (s *Server) routes(mux *http.ServeMux) {
 	}
 	mux.Handle("GET /static/", http.StripPrefix("/static/", cacheStatic(http.FileServer(http.FS(sub)))))
 
+	mux.HandleFunc("GET /__health", s.handleHealth)
 	mux.HandleFunc("GET /", s.handleRoot)
 	mux.HandleFunc("POST /login", s.handleLogin)
 	mux.HandleFunc("GET /portal", s.handleProfilePage)
@@ -227,6 +228,14 @@ func (s *Server) routes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /portal/profile", s.handleProfile)
 	mux.HandleFunc("POST /portal/docs/{category}", s.handleDocumentUpload)
 	mux.HandleFunc("POST /portal/logout", s.handleLogout)
+}
+
+// handleHealth is used to verify that a public tunnel really reaches this
+// portal instead of a Cloudflare error page.
+func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	_, _ = io.WriteString(w, "ok")
 }
 
 func (s *Server) handleRoot(w http.ResponseWriter, r *http.Request) {

@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -966,9 +967,59 @@ func (s *SettingsService) SavePortalPolicy(policy model.PortalPolicy) (model.Por
 	return normalized, nil
 }
 
+const tunnelConfigKey = "tunnel_config"
+
+// loadTunnelConfig reads the saved tunnel selection, defaulting to a quick
+// tunnel.
+func loadTunnelConfig(st *store.Store) model.TunnelConfig {
+	cfg := model.TunnelConfig{Mode: model.TunnelModeQuick}
+	raw, ok, err := st.GetMeta(tunnelConfigKey)
+	if err != nil || !ok || raw == "" {
+		return cfg
+	}
+	var saved model.TunnelConfig
+	if err := json.Unmarshal([]byte(raw), &saved); err != nil {
+		return cfg
+	}
+	cfg = saved
+	cfg.Mode = strings.ToLower(strings.TrimSpace(cfg.Mode))
+	if cfg.Mode == "" {
+		cfg.Mode = model.TunnelModeQuick
+	}
+	cfg.NamedToken = strings.TrimSpace(cfg.NamedToken)
+	cfg.PublicURL = strings.TrimRight(strings.TrimSpace(cfg.PublicURL), "/")
+	return cfg
+}
+
+func normalizeTunnelConfig(cfg model.TunnelConfig) (model.TunnelConfig, error) {
+	cfg.Mode = strings.ToLower(strings.TrimSpace(cfg.Mode))
+	if cfg.Mode == "" {
+		cfg.Mode = model.TunnelModeQuick
+	}
+	cfg.NamedToken = strings.TrimSpace(cfg.NamedToken)
+	cfg.PublicURL = strings.TrimRight(strings.TrimSpace(cfg.PublicURL), "/")
+	switch cfg.Mode {
+	case model.TunnelModeQuick:
+		return cfg, nil
+	case model.TunnelModeNamed:
+		if cfg.NamedToken == "" {
+			return cfg, fmt.Errorf("indica el token del túnel nombrado")
+		}
+		if cfg.PublicURL == "" {
+			return cfg, fmt.Errorf("indica la URL pública del túnel (por ejemplo https://portal.midominio.com)")
+		}
+		u, err := url.Parse(cfg.PublicURL)
+		if err != nil || u.Scheme != "https" || u.Host == "" {
+			return cfg, fmt.Errorf("la URL pública debe ser una dirección https:// válida")
+		}
+		return cfg, nil
+	default:
+		return cfg, fmt.Errorf("modo de túnel desconocido: %s", cfg.Mode)
+	}
+}
+
 // ShareService ties the public link to the lifetime of the cloudflared
-// process. There is no token: the random tunnel URL itself is the link, and
-// stopping the tunnel removes public access immediately.
+// process. Stopping the tunnel removes public access immediately.
 type ShareService struct {
 	store  *store.Store
 	tunnel *tunnel.Manager
@@ -981,6 +1032,7 @@ type ShareService struct {
 	mu         sync.RWMutex
 	active     bool
 	connecting bool
+	mode       string
 	link       string
 	createdAt  time.Time
 	expiresAt  time.Time
@@ -999,9 +1051,14 @@ func (s *ShareService) emit() {
 func (s *ShareService) State() model.ShareState {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
+	mode := s.mode
+	if mode == "" {
+		mode = model.TunnelModeQuick
+	}
 	if s.active && s.link != "" {
 		shareState := model.ShareState{
 			Active:    true,
+			Mode:      mode,
 			Link:      s.link,
 			CreatedAt: s.createdAt.UTC().Format(time.RFC3339),
 			ExpiresAt: s.expiresAt.UTC().Format(time.RFC3339),
@@ -1012,6 +1069,7 @@ func (s *ShareService) State() model.ShareState {
 
 	shareState := model.ShareState{
 		Connecting: s.connecting,
+		Mode:       mode,
 		Error:      s.lastErr,
 	}
 	return shareState
@@ -1032,8 +1090,15 @@ func (s *ShareService) Create(ttlHours int) (model.ShareState, error) {
 	if ttlHours > model.MaxShareTTLHours {
 		ttlHours = model.MaxShareTTLHours
 	}
+	cfg, err := normalizeTunnelConfig(loadTunnelConfig(s.store))
+	if err != nil {
+		s.opMu.Unlock()
+		return model.ShareState{}, err
+	}
+
 	s.mu.Lock()
 	s.connecting = true
+	s.mode = cfg.Mode
 	s.link = ""
 	s.lastErr = ""
 	s.runID++
@@ -1047,7 +1112,7 @@ func (s *ShareService) Create(ttlHours int) (model.ShareState, error) {
 	_ = s.store.DeleteAllSessions()
 	s.tunnel.Stop()
 
-	if err := s.tunnel.Start(s.portal.URL()); err != nil {
+	if err := s.tunnel.Start(s.portal.URL(), cfg); err != nil {
 		s.mu.Lock()
 		s.connecting = false
 		s.lastErr = err.Error()
@@ -1116,6 +1181,7 @@ func (s *ShareService) StopSharing() error {
 	s.runID++
 	s.active = false
 	s.connecting = false
+	s.mode = ""
 	s.link = ""
 	s.createdAt = time.Time{}
 	s.expiresAt = time.Time{}
@@ -1131,4 +1197,83 @@ func (s *ShareService) StopSharing() error {
 		_ = s.store.AddAudit("admin", "share.stop", "share", "Dejar de compartir")
 	}
 	return nil
+}
+
+// TunnelService exposes cloudflared binary management and tunnel selection to
+// the admin UI.
+type TunnelService struct {
+	store  *store.Store
+	tunnel *tunnel.Manager
+	portal *portal.Server
+	share  *ShareService
+}
+
+func (s *TunnelService) settings() model.TunnelSettings {
+	cfg := loadTunnelConfig(s.store)
+	return model.TunnelSettings{
+		Mode:      cfg.Mode,
+		PublicURL: cfg.PublicURL,
+		HasToken:  cfg.NamedToken != "",
+		Binary:    s.tunnel.CheckBinary(),
+	}
+}
+
+// Settings returns the saved tunnel mode plus the cloudflared binary status.
+func (s *TunnelService) Settings() (model.TunnelSettings, error) {
+	return s.settings(), nil
+}
+
+// SaveConfig normalizes and persists the tunnel selection. An empty token
+// keeps the token that was already stored.
+func (s *TunnelService) SaveConfig(input model.TunnelConfigInput) (model.TunnelSettings, error) {
+	current := loadTunnelConfig(s.store)
+	token := strings.TrimSpace(input.NamedToken)
+	if token == "" {
+		token = current.NamedToken
+	}
+	cfg, err := normalizeTunnelConfig(model.TunnelConfig{
+		Mode:       input.Mode,
+		NamedToken: token,
+		PublicURL:  input.PublicURL,
+	})
+	if err != nil {
+		return s.settings(), err
+	}
+	raw, err := json.Marshal(cfg)
+	if err != nil {
+		return s.settings(), err
+	}
+	if err := s.store.SetMeta(tunnelConfigKey, string(raw)); err != nil {
+		return s.settings(), err
+	}
+	detail := "modo rápido"
+	if cfg.Mode == model.TunnelModeNamed {
+		detail = "túnel nombrado · " + cfg.PublicURL
+	}
+	_ = s.store.AddAudit("admin", "settings.tunnel", "settings", detail)
+	return s.settings(), nil
+}
+
+// TestConfig starts the saved tunnel briefly and verifies the public URL
+// reaches the portal. It refuses to run while a share is active.
+func (s *TunnelService) TestConfig() (string, error) {
+	if st := s.share.State(); st.Active || st.Connecting {
+		return "", fmt.Errorf("deja de compartir antes de probar la configuración")
+	}
+	cfg, err := normalizeTunnelConfig(loadTunnelConfig(s.store))
+	if err != nil {
+		return "", err
+	}
+	s.tunnel.Stop()
+	if err := s.tunnel.Start(s.portal.URL(), cfg); err != nil {
+		return "", err
+	}
+	defer s.tunnel.Stop()
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	link, err := s.tunnel.WaitForReady(ctx)
+	if err != nil {
+		return "", err
+	}
+	return strings.TrimRight(link, "/"), nil
 }

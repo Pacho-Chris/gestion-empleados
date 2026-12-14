@@ -6,6 +6,7 @@
 </div>
 
 <div class="share-layout">
+  <div class="share-main">
   <section class="card config-card">
     <div class="card-head">
       <div>
@@ -84,6 +85,138 @@
     </div>
   </section>
 
+  <section class="card tunnel-card" id="tunnel-card">
+    <div class="card-head">
+      <div>
+        <h2 class="section-title">Túnel de Cloudflare</h2>
+        <p class="section-sub">La opción marcada es la que se usará al generar el enlace.</p>
+      </div>
+    </div>
+    <div class="card-body">
+      @if (tunnelError()) {
+        <div class="alert error mb">{{ tunnelError() }}</div>
+      }
+      @if (tunnelNotice()) {
+        <div class="alert success mb">{{ tunnelNotice() }}</div>
+      }
+
+      @if (tunnel(); as t) {
+        <div class="mode-section">
+          <div class="mode-head">
+            <h3 class="mode-title">Cómo se publica el enlace</h3>
+            @if (shareBusyState()) {
+              <span class="hint">Deja de compartir para cambiar el modo.</span>
+            }
+          </div>
+
+          <div class="tunnel-modes" role="radiogroup" aria-label="Modo de publicación">
+            <label class="mode-option" [class.active]="tunnelMode() === 'quick'" [class.locked]="modeLocked()">
+              <input
+                type="radio"
+                name="tunnel-mode"
+                value="quick"
+                [checked]="tunnelMode() === 'quick'"
+                [disabled]="modeLocked()"
+                (change)="setTunnelMode('quick')"
+              />
+              <span class="mode-copy">
+                <strong>Enlace rápido</strong>
+                <small>URL aleatoria de trycloudflare.com, sin cuenta. Cambia en cada enlace.</small>
+                @if (tunnelMode() === 'quick') {
+                  <span class="mode-selected-note">Se usará al compartir</span>
+                }
+              </span>
+            </label>
+
+            <label class="mode-option" [class.active]="tunnelMode() === 'named'" [class.locked]="modeLocked()">
+              <input
+                type="radio"
+                name="tunnel-mode"
+                value="named"
+                [checked]="tunnelMode() === 'named'"
+                [disabled]="modeLocked()"
+                (change)="setTunnelMode('named')"
+              />
+              <span class="mode-copy">
+                <strong>Túnel nombrado</strong>
+                <small>URL fija con tu dominio usando un token de Cloudflare Zero Trust.</small>
+                @if (tunnelMode() === 'named') {
+                  <span class="mode-selected-note">Se usará al compartir</span>
+                }
+              </span>
+            </label>
+          </div>
+
+          @if (selectedNamed()) {
+            <div class="mode-panel" [class.pending]="needsNamedConfig()">
+              <div class="mode-panel-info">
+                @if (needsNamedConfig()) {
+                  <span class="badge ochre">Falta configurar</span>
+                  <p class="mode-panel-title">Túnel nombrado sin configurar</p>
+                  <p class="hint">Añade el token y la URL pública para poder usar este modo al compartir.</p>
+                } @else {
+                  <span class="badge green">Configurado</span>
+                  <p class="mode-panel-title mono">{{ t.PublicURL }}</p>
+                  <p class="hint">Token guardado. Al compartir se abrirá este dominio.</p>
+                }
+              </div>
+              <div class="mode-panel-actions">
+                <button
+                  type="button"
+                  class="btn sm"
+                  [class.ghost]="!needsNamedConfig()"
+                  (click)="openTunnelConfig()"
+                  [disabled]="modeLocked() || tunnelTesting()"
+                >
+                  Configurar
+                </button>
+              </div>
+            </div>
+          }
+        </div>
+
+        <div class="binary-panel">
+          <div class="binary-head">
+            <div class="binary-info">
+              <div class="binary-status">
+                <strong class="binary-title">cloudflared</strong>
+                <span class="badge" [class.green]="t.Binary.Installed" [class.red]="!t.Binary.Installed">
+                  {{ t.Binary.Installed ? 'detectado' : 'no detectado' }}
+                </span>
+              </div>
+              @if (t.Binary.Installed) {
+                <p class="binary-detail mono">{{ t.Binary.Version }}</p>
+                <p class="binary-detail mono">{{ t.Binary.Path }}</p>
+              } @else {
+                <p class="binary-detail">{{ t.Binary.Message }}</p>
+              }
+            </div>
+            <button type="button" class="btn ghost sm" (click)="recheckBinary()" [disabled]="tunnelChecking()">
+              {{ tunnelChecking() ? 'Comprobando…' : 'Volver a comprobar' }}
+            </button>
+          </div>
+          @if (!t.Binary.Installed) {
+            <div class="manual-install">
+              <strong>La app no descarga ni instala cloudflared. Instálalo tú mismo en el sistema:</strong>
+              <ul>
+                <li><strong>Windows:</strong> <span class="mono">winget install --id Cloudflare.cloudflared</span></li>
+                <li><strong>macOS:</strong> <span class="mono">brew install cloudflared</span></li>
+                <li>
+                  <strong>Linux:</strong> usa el paquete oficial de
+                  <span class="mono">developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/</span>
+                </li>
+              </ul>
+              <span>Cuando termines, pulsa «Volver a comprobar» (hace falta que quede disponible en el PATH).</span>
+            </div>
+          }
+        </div>
+      } @else {
+        <p class="loading">Cargando configuración del túnel…</p>
+      }
+    </div>
+  </section>
+  </div>
+
   <div class="share-side">
     @if (loading()) {
       <div class="card loading">Cargando estado…</div>
@@ -91,7 +224,10 @@
       <section class="card connecting">
         <span class="spinner" aria-hidden="true"></span>
         <div>
-          <h2 class="section-title">Conectando con Cloudflare…</h2>
+          <div class="connecting-head">
+            <h2 class="section-title">Conectando con Cloudflare…</h2>
+            <span class="badge ochre">{{ modeLabel(share()?.Mode) }}</span>
+          </div>
           <p class="section-sub">
             Cloudflare puede tardar unos minutos en publicar la URL. La app espera hasta que el enlace
             responda de verdad antes de mostrarlo.
@@ -108,7 +244,10 @@
             <h2 class="section-title">Estás compartiendo</h2>
             <p class="section-sub">El enlace deja de funcionar al caducar o al dejar de compartir</p>
           </div>
-          <span class="badge green">Compartido</span>
+          <div class="head-badges">
+            <span class="badge ochre">{{ modeLabel(share()?.Mode) }}</span>
+            <span class="badge green">Compartido</span>
+          </div>
         </div>
         <div class="card-body">
           <div class="ticket">
@@ -148,6 +287,36 @@
             <div class="alert error mb">{{ share()?.Error }}</div>
           }
 
+          <div class="share-mode" [class.pending]="needsNamedConfig()">
+            <span class="share-mode-label">Se compartirá con</span>
+            <div class="share-mode-head">
+              <strong>{{ modeLabel(tunnelMode()) }}</strong>
+              @if (needsNamedConfig()) {
+                <span class="badge ochre">Falta configurar</span>
+              }
+            </div>
+            @if (selectedNamed()) {
+              @if (tunnel()?.PublicURL) {
+                <span class="share-mode-url">{{ tunnel()?.PublicURL }}</span>
+              } @else {
+                <span class="hint">Aún no tiene URL pública.</span>
+              }
+              @if (needsNamedConfig()) {
+                <p class="hint">Configura el túnel nombrado para poder generar el enlace.</p>
+                <button
+                  type="button"
+                  class="btn ghost sm"
+                  (click)="openTunnelConfig()"
+                  [disabled]="modeLocked()"
+                >
+                  Configurar
+                </button>
+              }
+            } @else {
+              <p class="hint">URL temporal de trycloudflare.com que cambia en cada enlace.</p>
+            }
+          </div>
+
           <div class="share-form">
             <label class="field">
               <span class="label">Duración</span>
@@ -158,11 +327,18 @@
                 <option value="168" [selected]="ttl() === 168">7 días</option>
               </select>
             </label>
-            <button type="button" class="btn" (click)="generate()" [disabled]="busy()">
+            <button type="button" class="btn" (click)="generate()" [disabled]="busy() || !canGenerate()">
               {{ busy() ? 'Iniciando…' : 'Generar enlace' }}
             </button>
           </div>
 
+          @if (needsNamedConfig()) {
+            <p class="hint mt-s">Configura el túnel nombrado para poder generar el enlace.</p>
+          } @else if (!binaryInstalled() && tunnel()) {
+            <p class="hint mt-s">
+              Instala cloudflared (ver «Túnel de Cloudflare») para poder generar enlaces.
+            </p>
+          }
           <p class="hint mt-s">
             Al generar el enlace se inicia cloudflared. Si cierras la app, se deja de compartir automáticamente.
           </p>
@@ -176,3 +352,121 @@
     </section>
   </div>
 </div>
+
+@if (configOpen()) {
+  <div class="modal-backdrop" (click)="closeTunnelConfig()">
+    <div
+      class="modal tunnel-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="tunnel-config-title"
+      (click)="$event.stopPropagation()"
+    >
+      <div class="modal-head">
+        <div>
+          <h2 class="modal-title" id="tunnel-config-title">Configurar túnel nombrado</h2>
+          <p class="modal-sub">Al guardar, este será el modo que se use al compartir.</p>
+        </div>
+        <button
+          type="button"
+          class="icon-btn"
+          (click)="closeTunnelConfig()"
+          [disabled]="tunnelBusy() || tunnelTesting()"
+          aria-label="Cerrar"
+        >
+          ✕
+        </button>
+      </div>
+      <div class="modal-body">
+        @if (configError()) {
+          <div class="alert error mb">{{ configError() }}</div>
+        }
+        @if (configNotice()) {
+          <div class="alert success mb">{{ configNotice() }}</div>
+        }
+        @if (testLink()) {
+          <div class="ticket mb">
+            <span class="ticket-label">Enlace verificado durante la prueba</span>
+            <div class="link-box">
+              <input class="input" [value]="testLink()" readonly aria-label="Enlace de prueba" />
+            </div>
+          </div>
+        }
+
+        @if (tunnel(); as t) {
+          <div class="named-grid">
+            <label class="field">
+              <span class="label">Token del túnel</span>
+              <input
+                class="input"
+                type="password"
+                autocomplete="off"
+                placeholder="Pega el token que copiaste de Cloudflare"
+                [value]="tunnelToken()"
+                (input)="onTunnelToken($event)"
+              />
+              @if (t.HasToken) {
+                <span class="field-hint">Ya hay un token guardado. Déjalo vacío para conservarlo.</span>
+              }
+            </label>
+            <label class="field">
+              <span class="label">URL pública (la que configuraste en Cloudflare)</span>
+              <input
+                class="input"
+                type="url"
+                placeholder="https://portal.midominio.com"
+                [value]="tunnelPublicUrl()"
+                (input)="onTunnelUrl($event)"
+              />
+              <span class="field-hint">
+                Solo se usa para mostrar el enlace y comprobar la conexión. La app no modifica la configuración de Cloudflare.
+              </span>
+            </label>
+          </div>
+          <div class="named-steps">
+            <strong>Cómo obtenerlos en Cloudflare Zero Trust</strong>
+            <ol>
+              <li>Entra en <span class="mono">one.dash.cloudflare.com</span> → Networks → Tunnels.</li>
+              <li>Crea un túnel con connector <strong>Cloudflared</strong> y copia su <strong>token</strong>.</li>
+              <li>
+                En la pestaña <strong>Routes</strong>, añade una ruta <strong>Published application</strong>
+                (antes «Public Hostname») con tu dominio y pon como Service URL
+                <span class="mono">http://127.0.0.1:8787</span>.
+              </li>
+              <li>
+                En la app pega aquí el token y la URL pública completa que configuraste
+                (<span class="mono">https://tu-dominio</span>).
+              </li>
+            </ol>
+          </div>
+        }
+      </div>
+      <div class="modal-foot tunnel-modal-foot">
+        <button
+          type="button"
+          class="btn ghost test-btn"
+          (click)="testTunnel()"
+          [disabled]="tunnelBusy() || tunnelTesting() || !binaryInstalled()"
+        >
+          {{ tunnelTesting() ? 'Probando conexión…' : 'Probar conexión' }}
+        </button>
+        <button
+          type="button"
+          class="btn ghost"
+          (click)="closeTunnelConfig()"
+          [disabled]="tunnelBusy() || tunnelTesting()"
+        >
+          Cancelar
+        </button>
+        <button
+          type="button"
+          class="btn"
+          (click)="saveNamedTunnel()"
+          [disabled]="tunnelBusy() || tunnelTesting()"
+        >
+          {{ tunnelBusy() ? 'Guardando…' : 'Guardar y usar' }}
+        </button>
+      </div>
+    </div>
+  </div>
+}

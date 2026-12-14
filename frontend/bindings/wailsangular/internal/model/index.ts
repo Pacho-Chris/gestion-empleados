@@ -25,5 +25,8 @@ export type {
     PortalPolicy,
     ResetPasswordResult,
     ShareState,
+    TunnelBinaryStatus,
+    TunnelConfigInput,
+    TunnelSettings,
     User
 } from "./models.js";

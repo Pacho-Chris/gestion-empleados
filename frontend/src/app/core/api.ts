@@ -7,6 +7,7 @@ export {
   NotificationService,
   SettingsService,
   ShareService,
+  TunnelService,
   UserService,
   type UserInput
 } from '../../../bindings/wailsangular/index';
@@ -29,6 +30,9 @@ export type {
   PortalPolicy,
   ResetPasswordResult,
   ShareState,
+  TunnelBinaryStatus,
+  TunnelConfigInput,
+  TunnelSettings,
   User
 } from '../../../bindings/wailsangular/internal/model/models';
 

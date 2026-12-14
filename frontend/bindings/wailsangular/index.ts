@@ -6,6 +6,7 @@ import * as ImportService from "./importservice.js";
 import * as NotificationService from "./notificationservice.js";
 import * as SettingsService from "./settingsservice.js";
 import * as ShareService from "./shareservice.js";
+import * as TunnelService from "./tunnelservice.js";
 import * as UserService from "./userservice.js";
 export {
     FileService,
@@ -13,6 +14,7 @@ export {
     NotificationService,
     SettingsService,
     ShareService,
+    TunnelService,
     UserService
 };
 
