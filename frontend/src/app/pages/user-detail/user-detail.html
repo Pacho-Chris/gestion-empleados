@@ -31,10 +31,6 @@
           } @else {
             <span class="badge red">Ficha incompleta</span>
           }
-          <span class="badge gray">{{ user.DocsApproved }}/{{ requiredDocs() }} documentos aprobados</span>
-          @if (user.DocsPending) {
-            <span class="badge ochre">{{ user.DocsPending }} en revisión</span>
-          }
           @if (user.Status === 'active') {
             <span class="badge green">Acceso activo</span>
           } @else {
@@ -44,6 +40,7 @@
       </div>
     </div>
     <div class="page-actions">
+      <button type="button" class="btn ghost" (click)="openDocuments()">Ver documentos</button>
       <button type="button" class="btn ghost" (click)="toggleStatus()">
         {{ user.Status === 'active' ? 'Deshabilitar acceso' : 'Habilitar acceso' }}
       </button>
@@ -234,145 +231,6 @@
       <section class="card">
         <div class="card-head">
           <div>
-            <h2 class="section-title">Documentos</h2>
-            <p class="section-sub">
-              {{ user.DocsApproved }}/{{ requiredDocs() }} aprobados
-              @if (user.DocsPending) { · {{ user.DocsPending }} en revisión }
-            </p>
-          </div>
-        </div>
-        <div class="card-body tight">
-          @if (catalog()?.Documents?.length) {
-            <div class="doc-admin-list">
-              @for (doc of (catalog()?.Documents ?? []); track doc.Key) {
-                @if (currentFile(doc.Key); as current) {
-                  <div class="doc-admin-row current">
-                    @if (isPdf(current.Mime)) {
-                      <span class="doc-file-icon" aria-hidden="true">PDF</span>
-                    } @else if (docThumb(current)) {
-                      <button type="button" class="doc-thumb-btn" (click)="openViewer(current, doc.Label)" title="Ver documento">
-                        <img class="doc-thumb" [src]="docThumb(current)" [alt]="doc.Label" />
-                      </button>
-                    }
-                    <div class="doc-admin-main">
-                      <strong>{{ doc.Label }}</strong>
-                      <span class="doc-meta-line">
-                        <span class="badge green">Vigente</span>
-                        <span class="cell-sub">{{ formatDate(current.UploadedAt) }}</span>
-                        @if (isPdf(current.Mime)) { <span class="cell-sub">{{ formatBytes(current.Size) }}</span> }
-                      </span>
-                      @if (current.UpdateRequestedAt) {
-                        <span class="doc-admin-note request">
-                          Actualización solicitada{{ current.UpdateRequestNote ? ': ' + current.UpdateRequestNote : '' }}
-                        </span>
-                      }
-                      @if (rejectedFile(doc.Key); as rejected) {
-                        <span class="doc-admin-note">Último intento rechazado: {{ rejected.ReviewNote }}</span>
-                      }
-                    </div>
-                    <div class="doc-admin-actions">
-                      @if (isPdf(current.Mime)) {
-                        <button type="button" class="btn ghost sm" (click)="openPdf(current)">Ver PDF</button>
-                      } @else {
-                        <button type="button" class="btn ghost sm" (click)="openViewer(current, doc.Label)">Ver</button>
-                      }
-                      <button type="button" class="btn ghost sm" (click)="downloadDoc(current)">Descargar</button>
-                      @if (historyFiles(doc.Key).length > 1) {
-                        <button type="button" class="btn ghost sm" (click)="openHistory(doc)">
-                          Historial ({{ historyFiles(doc.Key).length }})
-                        </button>
-                      }
-                      @if (!pendingFile(doc.Key)) {
-                        @if (current.UpdateRequestedAt) {
-                          <button type="button" class="btn ghost sm" (click)="cancelUpdate(doc)">Cancelar solicitud</button>
-                        } @else {
-                          <button type="button" class="btn ghost sm" (click)="requestUpdate(doc)">Solicitar actualización</button>
-                        }
-                      }
-                    </div>
-                  </div>
-                }
-                @if (pendingFile(doc.Key); as pending) {
-                  <div class="doc-admin-row pending">
-                    @if (isPdf(pending.Mime)) {
-                      <span class="doc-file-icon" aria-hidden="true">PDF</span>
-                    } @else if (docThumb(pending)) {
-                      <button type="button" class="doc-thumb-btn" (click)="openViewer(pending, doc.Label)" title="Ver documento">
-                        <img class="doc-thumb" [src]="docThumb(pending)" [alt]="doc.Label" />
-                      </button>
-                    }
-                    <div class="doc-admin-main">
-                      <strong>{{ currentFile(doc.Key) ? 'Nueva versión · ' + doc.Label : doc.Label }}</strong>
-                      <span class="doc-meta-line">
-                        <span class="badge ochre">Por revisar</span>
-                        <span class="cell-sub">{{ formatDate(pending.UploadedAt) }}</span>
-                        @if (isPdf(pending.Mime)) { <span class="cell-sub">{{ formatBytes(pending.Size) }}</span> }
-                      </span>
-                    </div>
-                    <div class="doc-admin-actions">
-                      @if (isPdf(pending.Mime)) {
-                        <button type="button" class="btn ghost sm" (click)="openPdf(pending)">Ver PDF</button>
-                      } @else {
-                        <button type="button" class="btn ghost sm" (click)="openViewer(pending, doc.Label)">Ver</button>
-                      }
-                      <button type="button" class="btn approve sm" (click)="reviewDoc(pending, 'approved')">Aprobar</button>
-                      <button type="button" class="btn reject sm" (click)="reviewDoc(pending, 'rejected')">Rechazar</button>
-                    </div>
-                  </div>
-                } @else if (!currentFile(doc.Key)) {
-                  @if (rejectedFile(doc.Key); as rejected) {
-                    <div class="doc-admin-row rejected">
-                      @if (isPdf(rejected.Mime)) {
-                        <span class="doc-file-icon" aria-hidden="true">PDF</span>
-                      } @else if (docThumb(rejected)) {
-                        <button type="button" class="doc-thumb-btn" (click)="openViewer(rejected, doc.Label)" title="Ver documento">
-                          <img class="doc-thumb" [src]="docThumb(rejected)" [alt]="doc.Label" />
-                        </button>
-                      }
-                      <div class="doc-admin-main">
-                        <strong>{{ doc.Label }}</strong>
-                        <span class="doc-meta-line">
-                          <span class="badge red">Rechazado</span>
-                          <span class="cell-sub">{{ formatDate(rejected.UploadedAt) }}</span>
-                        </span>
-                        @if (rejected.ReviewNote) {
-                          <span class="doc-admin-note">{{ rejected.ReviewNote }}</span>
-                        }
-                        <span class="cell-sub">El empleado debe subir una nueva versión.</span>
-                      </div>
-                      <div class="doc-admin-actions">
-                        @if (isPdf(rejected.Mime)) {
-                          <button type="button" class="btn ghost sm" (click)="openPdf(rejected)">Ver PDF</button>
-                        } @else {
-                          <button type="button" class="btn ghost sm" (click)="openViewer(rejected, doc.Label)">Ver</button>
-                        }
-                        <button type="button" class="btn ghost sm" (click)="downloadDoc(rejected)">Descargar</button>
-                      </div>
-                    </div>
-                  } @else {
-                    <div class="doc-admin-row missing">
-                      <div class="doc-admin-main">
-                        <strong>{{ doc.Label }}</strong>
-                        @if (docVisible(doc.Key)) {
-                          <span class="cell-sub">Pendiente — el empleado lo carga desde el portal</span>
-                        } @else {
-                          <span class="cell-sub">No habilitado en el portal (actívalo en Compartir)</span>
-                        }
-                      </div>
-                    </div>
-                  }
-                }
-              }
-            </div>
-          } @else {
-            <p class="loading">Cargando documentos…</p>
-          }
-        </div>
-      </section>
-
-      <section class="card">
-        <div class="card-head">
-          <div>
             <h2 class="section-title">Acceso al portal</h2>
             <p class="section-sub">Credenciales para cargar documentos y editar sus datos</p>
           </div>
@@ -518,6 +376,362 @@
             </button>
           </div>
         </form>
+      </div>
+    </div>
+  </div>
+}
+
+@if (documentsOpen()) {
+  <div class="modal-backdrop docs-backdrop" (click)="closeDocuments()">
+    <div
+      class="modal docs-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="docs-modal-title"
+      (click)="$event.stopPropagation()"
+    >
+      <div class="modal-head docs-modal-head">
+        <div>
+          <h2 class="modal-title" id="docs-modal-title">Documentos</h2>
+          <p class="modal-sub">Estado de la documentación de {{ user()?.FullName || user()?.Username }}</p>
+        </div>
+        <button type="button" class="icon-btn" (click)="closeDocuments()" aria-label="Cerrar">✕</button>
+      </div>
+
+      <div class="modal-body docs-modal-body">
+        <section class="docs-overview" aria-label="Resumen de documentos">
+          <div class="docs-progress">
+            <div class="docs-progress-head">
+              <span class="docs-progress-label">Obligatorios aprobados</span>
+              <strong class="docs-progress-value">{{ user()?.DocsApproved }}/{{ requiredDocs() }}</strong>
+            </div>
+            <div
+              class="docs-progress-track"
+              role="progressbar"
+              aria-valuemin="0"
+              aria-valuemax="100"
+              [attr.aria-valuenow]="approvedPercent()"
+              [attr.aria-label]="'Documentos obligatorios aprobados: ' + approvedPercent() + '%'"
+            >
+              <span [style.width.%]="approvedPercent()"></span>
+            </div>
+            <p class="docs-progress-hint">
+              {{ approvedPercent() }}% de la documentación obligatoria está aprobada.
+            </p>
+          </div>
+
+          <div class="docs-stats" role="group" aria-label="Filtrar documentos por estado">
+            <button
+              type="button"
+              class="docs-stat approved"
+              [class.active]="docFilter() === 'approved'"
+              [disabled]="!approvedDocs().length"
+              [attr.aria-pressed]="docFilter() === 'approved'"
+              (click)="toggleDocFilter('approved')"
+            >
+              <span>Aprobados</span>
+              <strong>{{ approvedDocs().length }}</strong>
+            </button>
+            <button
+              type="button"
+              class="docs-stat pending"
+              [class.active]="docFilter() === 'pending'"
+              [disabled]="!pendingDocs().length"
+              [attr.aria-pressed]="docFilter() === 'pending'"
+              (click)="toggleDocFilter('pending')"
+            >
+              <span>Por revisar</span>
+              <strong>{{ pendingDocs().length }}</strong>
+            </button>
+            <button
+              type="button"
+              class="docs-stat rejected"
+              [class.active]="docFilter() === 'rejected'"
+              [disabled]="!rejectedDocs().length"
+              [attr.aria-pressed]="docFilter() === 'rejected'"
+              (click)="toggleDocFilter('rejected')"
+            >
+              <span>Rechazados</span>
+              <strong>{{ rejectedDocs().length }}</strong>
+            </button>
+            <button
+              type="button"
+              class="docs-stat missing"
+              [class.active]="docFilter() === 'missing'"
+              [disabled]="!missingDocs().length && !optionalMissingDocs().length"
+              [attr.aria-pressed]="docFilter() === 'missing'"
+              (click)="toggleDocFilter('missing')"
+            >
+              <span>Faltantes</span>
+              <strong>{{ missingDocs().length }}</strong>
+            </button>
+          </div>
+        </section>
+
+        @if (docFilter() !== 'all') {
+          <div class="docs-filter-bar">
+            <span>Mostrando solo: <strong>{{ filterLabel() }}</strong></span>
+            <button type="button" class="row-link" (click)="clearDocFilter()">Ver todos</button>
+          </div>
+        }
+
+        @if (catalog()?.Documents?.length) {
+          @if (pendingDocs().length && (docFilter() === 'all' || docFilter() === 'pending')) {
+            <section class="docs-modal-section pending">
+              <div class="docs-group-head">
+                <div>
+                  <h3>Por revisar</h3>
+                  <p>Aprueba o rechaza las cargas pendientes.</p>
+                </div>
+                <span class="badge ochre">{{ pendingDocs().length }}</span>
+              </div>
+              <div class="doc-admin-list">
+                @for (doc of pendingDocs(); track doc.Key) {
+                  @if (pendingFile(doc.Key); as pending) {
+                    <div class="doc-admin-row pending">
+                      <div class="doc-file-col">
+                        @if (isPdf(pending.Mime)) {
+                          <span class="doc-file-icon" aria-hidden="true">PDF</span>
+                        } @else if (docThumb(pending)) {
+                          <button type="button" class="doc-thumb-btn" (click)="openViewer(pending, doc.Label)" title="Ver documento">
+                            <img class="doc-thumb" [src]="docThumb(pending)" [alt]="doc.Label" />
+                          </button>
+                        } @else {
+                          <span class="doc-file-empty" aria-hidden="true">—</span>
+                        }
+                      </div>
+                      <div class="doc-admin-main">
+                        <div class="doc-row-head">
+                          <strong>{{ currentFile(doc.Key) ? 'Nueva versión · ' + doc.Label : doc.Label }}</strong>
+                          <span class="badge ochre">Por revisar</span>
+                          @if (!doc.Required) { <span class="badge gray">Opcional</span> }
+                        </div>
+                        <span class="doc-meta-line">
+                          <span class="cell-sub">{{ isPdf(pending.Mime) ? 'PDF' : 'Imagen' }}</span>
+                          <span class="cell-sub">Cargado el {{ formatDate(pending.UploadedAt) }}</span>
+                          @if (pending.Size) { <span class="cell-sub">{{ formatBytes(pending.Size) }}</span> }
+                          <span class="cell-sub">{{ docVisible(doc.Key) ? 'Visible en el portal' : 'Oculto en el portal' }}</span>
+                        </span>
+                        @if (currentFile(doc.Key)) {
+                          <span class="doc-admin-note info">La versión vigente sigue aprobada hasta que revises esta nueva versión.</span>
+                        }
+                      </div>
+                      <div class="doc-admin-actions">
+                        @if (isPdf(pending.Mime)) {
+                          <button type="button" class="btn ghost sm" (click)="openPdf(pending)">Ver PDF</button>
+                        } @else {
+                          <button type="button" class="btn ghost sm" (click)="openViewer(pending, doc.Label)">Ver</button>
+                        }
+                        <button type="button" class="btn approve sm" (click)="reviewDoc(pending, 'approved')">Aprobar</button>
+                        <button type="button" class="btn reject sm" (click)="reviewDoc(pending, 'rejected')">Rechazar</button>
+                      </div>
+                    </div>
+                  }
+                }
+              </div>
+            </section>
+          }
+
+          @if (rejectedDocs().length && (docFilter() === 'all' || docFilter() === 'rejected')) {
+            <section class="docs-modal-section rejected">
+              <div class="docs-group-head">
+                <div>
+                  <h3>Rechazados</h3>
+                  <p>El empleado debe subir una nueva versión.</p>
+                </div>
+                <span class="badge red">{{ rejectedDocs().length }}</span>
+              </div>
+              <div class="doc-admin-list">
+                @for (doc of rejectedDocs(); track doc.Key) {
+                  @if (rejectedFile(doc.Key); as rejected) {
+                    <div class="doc-admin-row rejected">
+                      <div class="doc-file-col">
+                        @if (isPdf(rejected.Mime)) {
+                          <span class="doc-file-icon" aria-hidden="true">PDF</span>
+                        } @else if (docThumb(rejected)) {
+                          <button type="button" class="doc-thumb-btn" (click)="openViewer(rejected, doc.Label)" title="Ver documento">
+                            <img class="doc-thumb" [src]="docThumb(rejected)" [alt]="doc.Label" />
+                          </button>
+                        } @else {
+                          <span class="doc-file-empty" aria-hidden="true">—</span>
+                        }
+                      </div>
+                      <div class="doc-admin-main">
+                        <div class="doc-row-head">
+                          <strong>{{ doc.Label }}</strong>
+                          <span class="badge red">Rechazado</span>
+                          @if (!doc.Required) { <span class="badge gray">Opcional</span> }
+                        </div>
+                        <span class="doc-meta-line">
+                          <span class="cell-sub">{{ isPdf(rejected.Mime) ? 'PDF' : 'Imagen' }}</span>
+                          <span class="cell-sub">Cargado el {{ formatDate(rejected.UploadedAt) }}</span>
+                          <span class="cell-sub">{{ docVisible(doc.Key) ? 'Visible en el portal' : 'Oculto en el portal' }}</span>
+                        </span>
+                        @if (rejected.ReviewNote) {
+                          <span class="doc-admin-note">Motivo: {{ rejected.ReviewNote }}</span>
+                        }
+                      </div>
+                      <div class="doc-admin-actions">
+                        @if (isPdf(rejected.Mime)) {
+                          <button type="button" class="btn ghost sm" (click)="openPdf(rejected)">Ver PDF</button>
+                        } @else {
+                          <button type="button" class="btn ghost sm" (click)="openViewer(rejected, doc.Label)">Ver</button>
+                        }
+                        <button type="button" class="btn ghost sm" (click)="downloadDoc(rejected)">Descargar</button>
+                      </div>
+                    </div>
+                  }
+                }
+              </div>
+            </section>
+          }
+
+          @if (missingDocs().length && (docFilter() === 'all' || docFilter() === 'missing')) {
+            <section class="docs-modal-section missing">
+              <div class="docs-group-head">
+                <div>
+                  <h3>Faltantes obligatorios</h3>
+                  <p>Documentos requeridos que aún no están aprobados.</p>
+                </div>
+                <span class="badge red">{{ missingDocs().length }}</span>
+              </div>
+              <div class="doc-admin-list">
+                @for (doc of missingDocs(); track doc.Key) {
+                  <div class="doc-admin-row missing">
+                    <div class="doc-file-col">
+                      <span class="doc-file-empty" aria-hidden="true">—</span>
+                    </div>
+                    <div class="doc-admin-main">
+                      <div class="doc-row-head">
+                        <strong>{{ doc.Label }}</strong>
+                        <span class="badge red">Faltante</span>
+                      </div>
+                      <span class="doc-meta-line">
+                        <span class="cell-sub">{{ docVisible(doc.Key) ? 'Pendiente: el empleado lo carga desde el portal' : 'No habilitado en el portal (actívalo en Compartir)' }}</span>
+                      </span>
+                    </div>
+                  </div>
+                }
+              </div>
+            </section>
+          }
+
+          @if (optionalMissingDocs().length && (docFilter() === 'all' || docFilter() === 'missing')) {
+            <section class="docs-modal-section optional">
+              <div class="docs-group-head">
+                <div>
+                  <h3>Opcionales sin cargar</h3>
+                  <p>No afectan la ficha; puedes revisarlos si el empleado los carga.</p>
+                </div>
+                <span class="badge gray">{{ optionalMissingDocs().length }}</span>
+              </div>
+              <div class="doc-admin-list">
+                @for (doc of optionalMissingDocs(); track doc.Key) {
+                  <div class="doc-admin-row missing optional">
+                    <div class="doc-file-col">
+                      <span class="doc-file-empty" aria-hidden="true">—</span>
+                    </div>
+                    <div class="doc-admin-main">
+                      <div class="doc-row-head">
+                        <strong>{{ doc.Label }}</strong>
+                        <span class="badge gray">Opcional</span>
+                      </div>
+                      <span class="doc-meta-line">
+                        <span class="cell-sub">{{ docVisible(doc.Key) ? 'Pendiente: el empleado lo carga desde el portal' : 'No habilitado en el portal (actívalo en Compartir)' }}</span>
+                      </span>
+                    </div>
+                  </div>
+                }
+              </div>
+            </section>
+          }
+
+          @if (approvedDocs().length && (docFilter() === 'all' || docFilter() === 'approved')) {
+            <section class="docs-modal-section approved">
+              <div class="docs-group-head">
+                <div>
+                  <h3>Aprobados</h3>
+                  <p>Documentos vigentes en la ficha.</p>
+                </div>
+                <span class="badge green">{{ approvedDocs().length }}</span>
+              </div>
+              <div class="doc-admin-list">
+                @for (doc of approvedDocs(); track doc.Key) {
+                  @if (currentFile(doc.Key); as current) {
+                    <div class="doc-admin-row current" [class.update-requested]="!!current.UpdateRequestedAt">
+                      <div class="doc-file-col">
+                        @if (isPdf(current.Mime)) {
+                          <span class="doc-file-icon" aria-hidden="true">PDF</span>
+                        } @else if (docThumb(current)) {
+                          <button type="button" class="doc-thumb-btn" (click)="openViewer(current, doc.Label)" title="Ver documento">
+                            <img class="doc-thumb" [src]="docThumb(current)" [alt]="doc.Label" />
+                          </button>
+                        } @else {
+                          <span class="doc-file-empty" aria-hidden="true">—</span>
+                        }
+                      </div>
+                      <div class="doc-admin-main">
+                        <div class="doc-row-head">
+                          <strong>{{ doc.Label }}</strong>
+                          <span class="badge green">Vigente</span>
+                          @if (!doc.Required) { <span class="badge gray">Opcional</span> }
+                        </div>
+                        <span class="doc-meta-line">
+                          <span class="cell-sub">{{ isPdf(current.Mime) ? 'PDF' : 'Imagen' }}</span>
+                          <span class="cell-sub">Aprobado el {{ formatDate(current.ReviewedAt || current.UploadedAt) }}</span>
+                          @if (current.Size) { <span class="cell-sub">{{ formatBytes(current.Size) }}</span> }
+                          <span class="cell-sub">{{ docVisible(doc.Key) ? 'Visible en el portal' : 'Oculto en el portal' }}</span>
+                        </span>
+                        @if (current.UpdateRequestedAt) {
+                          <span class="doc-admin-note request">
+                            Actualización solicitada{{ current.UpdateRequestNote ? ': ' + current.UpdateRequestNote : '' }}
+                          </span>
+                        }
+                        @if (rejectedFile(doc.Key); as rejected) {
+                          <span class="doc-admin-note">Último intento rechazado: {{ rejected.ReviewNote }}</span>
+                        }
+                      </div>
+                      <div class="doc-admin-actions">
+                        @if (isPdf(current.Mime)) {
+                          <button type="button" class="btn ghost sm" (click)="openPdf(current)">Ver PDF</button>
+                        } @else {
+                          <button type="button" class="btn ghost sm" (click)="openViewer(current, doc.Label)">Ver</button>
+                        }
+                        <button type="button" class="btn ghost sm" (click)="downloadDoc(current)">Descargar</button>
+                        @if (historyFiles(doc.Key).length > 1) {
+                          <button type="button" class="btn ghost sm" (click)="openHistory(doc)">
+                            Historial ({{ historyFiles(doc.Key).length }})
+                          </button>
+                        }
+                        @if (!pendingFile(doc.Key)) {
+                          @if (current.UpdateRequestedAt) {
+                            <button type="button" class="btn ghost sm" (click)="cancelUpdate(doc)">Cancelar solicitud</button>
+                          } @else {
+                            <button type="button" class="btn ghost sm" (click)="requestUpdate(doc)">Solicitar actualización</button>
+                          }
+                        }
+                      </div>
+                    </div>
+                  }
+                }
+              </div>
+            </section>
+          }
+
+          @if (docFilter() !== 'all' && !filterHasDocs()) {
+            <div class="docs-empty">
+              <p>No hay documentos en “{{ filterLabel() }}”.</p>
+              <button type="button" class="btn ghost sm" (click)="clearDocFilter()">Ver todos los documentos</button>
+            </div>
+          }
+        } @else {
+          <p class="loading">Cargando documentos…</p>
+        }
+      </div>
+
+      <div class="modal-foot docs-modal-foot">
+        <span class="hint">Los cambios se aplican de inmediato en la ficha.</span>
+        <button type="button" class="btn ghost" (click)="closeDocuments()">Cerrar</button>
       </div>
     </div>
   </div>

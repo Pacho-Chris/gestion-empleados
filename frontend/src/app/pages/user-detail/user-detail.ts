@@ -38,6 +38,8 @@ import {
   type UserInput,
 } from '../../core/api';
 
+type DocFilter = 'all' | 'pending' | 'rejected' | 'missing' | 'approved';
+
 @Component({
   selector: 'app-user-detail',
   imports: [RouterLink, UserForm, ReactiveFormsModule],
@@ -55,6 +57,8 @@ export class UserDetail implements OnInit {
   protected readonly policy = signal<PortalPolicy | null>(null);
   protected readonly thumbnails = signal<Record<string, string>>({});
   protected readonly viewer = signal<{ label: string; src: string } | null>(null);
+  protected readonly documentsOpen = signal(false);
+  protected readonly docFilter = signal<DocFilter>('all');
   protected readonly historyOpen = signal<{ label: string; files: UserFile[] } | null>(null);
   protected readonly loading = signal(true);
   protected readonly error = signal('');
@@ -75,6 +79,12 @@ export class UserDetail implements OnInit {
   protected readonly relationshipOptions = RELATIONSHIPS;
 
   protected readonly requiredDocs = computed(() => requiredDocCount(this.catalog()));
+  protected readonly approvedPercent = computed(() => {
+    const total = this.requiredDocs();
+    const approved = this.user()?.DocsApproved ?? 0;
+    if (!total) return 0;
+    return Math.max(0, Math.min(100, Math.round((approved / total) * 100)));
+  });
   protected readonly complete = computed(() => {
     const user = this.user();
     return user ? fichaComplete(user, this.requiredDocs()) : false;
@@ -82,6 +92,66 @@ export class UserDetail implements OnInit {
   protected readonly photoURL = computed(() => {
     const current = this.currentFile('profile_photo');
     return current ? (this.thumbnails()[String(current.ID)] ?? '') : '';
+  });
+
+  private readonly catalogDocs = computed(() => this.catalog()?.Documents ?? []);
+  protected readonly pendingDocs = computed(() =>
+    this.catalogDocs().filter((doc) => !!this.pendingFile(doc.Key)),
+  );
+  protected readonly rejectedDocs = computed(() =>
+    this.catalogDocs().filter(
+      (doc) => !this.currentFile(doc.Key) && !this.pendingFile(doc.Key) && !!this.rejectedFile(doc.Key),
+    ),
+  );
+  protected readonly missingDocs = computed(() =>
+    this.catalogDocs().filter(
+      (doc) =>
+        doc.Required &&
+        !this.currentFile(doc.Key) &&
+        !this.pendingFile(doc.Key) &&
+        !this.rejectedFile(doc.Key),
+    ),
+  );
+  protected readonly optionalMissingDocs = computed(() =>
+    this.catalogDocs().filter(
+      (doc) =>
+        !doc.Required &&
+        !this.currentFile(doc.Key) &&
+        !this.pendingFile(doc.Key) &&
+        !this.rejectedFile(doc.Key),
+    ),
+  );
+  protected readonly approvedDocs = computed(() =>
+    this.catalogDocs().filter((doc) => !!this.currentFile(doc.Key)),
+  );
+
+  protected readonly filterLabel = computed(() => {
+    switch (this.docFilter()) {
+      case 'pending':
+        return 'Por revisar';
+      case 'rejected':
+        return 'Rechazados';
+      case 'missing':
+        return 'Faltantes';
+      case 'approved':
+        return 'Aprobados';
+      default:
+        return 'Todos';
+    }
+  });
+  protected readonly filterHasDocs = computed(() => {
+    switch (this.docFilter()) {
+      case 'pending':
+        return this.pendingDocs().length > 0;
+      case 'rejected':
+        return this.rejectedDocs().length > 0;
+      case 'missing':
+        return this.missingDocs().length > 0 || this.optionalMissingDocs().length > 0;
+      case 'approved':
+        return this.approvedDocs().length > 0;
+      default:
+        return true;
+    }
   });
 
   protected readonly formatDate = formatDate;
@@ -263,6 +333,23 @@ export class UserDetail implements OnInit {
     this.viewer.set(null);
   }
 
+  protected openDocuments(): void {
+    this.docFilter.set('all');
+    this.documentsOpen.set(true);
+  }
+
+  protected closeDocuments(): void {
+    this.documentsOpen.set(false);
+  }
+
+  protected toggleDocFilter(filter: Exclude<DocFilter, 'all'>): void {
+    this.docFilter.set(this.docFilter() === filter ? 'all' : filter);
+  }
+
+  protected clearDocFilter(): void {
+    this.docFilter.set('all');
+  }
+
   protected openHistory(doc: DocumentDef): void {
     const files = this.historyFiles(doc.Key);
     if (!files.length) return;
@@ -299,7 +386,15 @@ export class UserDetail implements OnInit {
 
   @HostListener('document:keydown.escape')
   protected onEscape(): void {
-    if (this.viewer()) this.closeViewer();
+    if (this.viewer()) {
+      this.closeViewer();
+      return;
+    }
+    if (this.historyOpen()) {
+      this.closeHistory();
+      return;
+    }
+    if (this.documentsOpen()) this.closeDocuments();
   }
 
   protected async openPdf(file: UserFile): Promise<void> {

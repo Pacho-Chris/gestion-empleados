@@ -68,72 +68,6 @@
 .phone-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .phone-line .btn { flex: 0 0 auto; }
 
-/* ---------- documentos ---------- */
-
-.doc-admin-list { display: flex; flex-direction: column; }
-.doc-admin-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: 10px;
-  padding: 11px 20px;
-  border-top: 1px solid var(--rule-soft);
-}
-.doc-admin-row:first-child { border-top: 0; }
-.doc-admin-row.missing { background: var(--paper-2); }
-
-.doc-admin-main { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; }
-.doc-admin-main strong { font-size: 12.5px; font-weight: 600; }
-.doc-meta-line { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
-.doc-meta-line .cell-sub { margin-top: 0; }
-.doc-admin-note { font-size: 11px; color: var(--stamp-red); line-height: 1.4; }
-.doc-admin-note.request { color: var(--stamp-ochre); }
-.doc-admin-row.pending { background: #fbf7ec; }
-.doc-admin-row.rejected { background: var(--paper-2); }
-.doc-admin-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-start;
-  gap: 5px;
-  flex: 1 1 100%;
-  width: 100%;
-  padding-left: 68px;
-  margin-top: 1px;
-}
-
-.doc-thumb {
-  width: 58px;
-  height: 44px;
-  flex: 0 0 58px;
-  object-fit: cover;
-  border-radius: 2px;
-  border: 1px solid var(--rule);
-  background: var(--paper-2);
-}
-.doc-thumb-btn {
-  padding: 0;
-  border: 0;
-  background: transparent;
-  cursor: zoom-in;
-  border-radius: 2px;
-  flex: 0 0 58px;
-}
-.doc-thumb-btn .doc-thumb { display: block; }
-.doc-file-icon {
-  width: 58px;
-  height: 44px;
-  flex: 0 0 58px;
-  display: grid;
-  place-items: center;
-  border: 1px solid #d8b4ac;
-  border-radius: 2px;
-  background: var(--stamp-red-soft);
-  color: var(--stamp-red);
-  font-size: 10.5px;
-  font-weight: 600;
-  letter-spacing: 0.05em;
-}
-
 /* ---------- cargas familiares ---------- */
 
 .dependent-row {
@@ -200,5 +134,4 @@
   .identity-main .page-title { font-size: 21px; }
   .data-list { grid-template-columns: 1fr; }
   .dependent-row { flex-wrap: wrap; }
-  .doc-admin-actions { padding-left: 0; }
 }
