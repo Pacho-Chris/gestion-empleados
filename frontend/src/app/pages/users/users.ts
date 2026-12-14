@@ -7,12 +7,15 @@ import {
   UserService,
   bytesToBase64,
   copyText,
+  credentialsMessage,
   describeError,
   fichaComplete,
   formatDate,
   fullName,
   initials,
   requiredDocCount,
+  shareCredentialsWhatsApp,
+  whatsappDigits,
   type Catalog,
   type CreatedUser,
   type ImportPreview,
@@ -68,6 +71,7 @@ export class Users implements OnInit {
   protected readonly formatDate = formatDate;
   protected readonly fullName = fullName;
   protected readonly initials = initials;
+  protected readonly whatsappDigits = whatsappDigits;
 
   protected complete(user: User): boolean {
     return fichaComplete(user, this.requiredDocs());
@@ -146,9 +150,19 @@ export class Users implements OnInit {
   protected async copyCredentials(): Promise<void> {
     const created = this.created();
     if (!created) return;
-    await copyText(`Usuario: ${created.User.Username}\nContraseña: ${created.Password}`);
+    await copyText(credentialsMessage(created.User.Username, created.Password));
     this.copied.set(true);
     setTimeout(() => this.copied.set(false), 1800);
+  }
+
+  protected async shareCredentials(): Promise<void> {
+    const created = this.created();
+    if (!created || !whatsappDigits(created.User.Phone)) return;
+    try {
+      await shareCredentialsWhatsApp(created.User.Phone, created.User.Username, created.Password);
+    } catch (err) {
+      this.error.set(describeError(err));
+    }
   }
 
   protected closeCreated(): void {

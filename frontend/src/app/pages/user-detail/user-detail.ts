@@ -11,6 +11,7 @@ import {
   UserService,
   ageFrom,
   copyText,
+  credentialsMessage,
   describeError,
   fichaComplete,
   formatBytes,
@@ -19,8 +20,12 @@ import {
   fullName,
   initials,
   isPdf,
+  openExternal,
   requiredDocCount,
+  shareCredentialsWhatsApp,
   tenureFrom,
+  whatsappDigits,
+  whatsappURL,
   type Catalog,
   type Dependent,
   type DependentInput,
@@ -87,6 +92,21 @@ export class UserDetail implements OnInit {
   protected readonly isPdf = isPdf;
   protected readonly ageFrom = ageFrom;
   protected readonly tenureFrom = tenureFrom;
+  protected readonly whatsappDigits = whatsappDigits;
+
+  protected whatsappLink(value: string | null | undefined): string {
+    return whatsappURL(value);
+  }
+
+  protected async openWhatsApp(value: string): Promise<void> {
+    const url = whatsappURL(value);
+    if (!url) return;
+    try {
+      await openExternal(url);
+    } catch (err) {
+      this.error.set(describeError(err));
+    }
+  }
 
   protected readonly dependentForm = new FormGroup({
     FullName: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
@@ -340,11 +360,30 @@ export class UserDetail implements OnInit {
         creds = await UserService.RevealPassword(this.userID);
         this.credentials.set(creds);
       }
-      await copyText(`Usuario: ${creds.Username}\nContraseña: ${creds.Password}`);
+      await copyText(credentialsMessage(creds.Username, creds.Password));
       this.copied.set(true);
       setTimeout(() => this.copied.set(false), 1800);
     } catch (err) {
       this.error.set(describeError(err));
+    }
+  }
+
+  protected async shareAccess(): Promise<void> {
+    const user = this.user();
+    if (!user || !whatsappDigits(user.Phone)) return;
+    this.credentialsBusy.set(true);
+    this.error.set('');
+    try {
+      let creds = this.credentials();
+      if (!creds) {
+        creds = await UserService.RevealPassword(this.userID);
+        this.credentials.set(creds);
+      }
+      await shareCredentialsWhatsApp(user.Phone, creds.Username, creds.Password);
+    } catch (err) {
+      this.error.set(describeError(err));
+    } finally {
+      this.credentialsBusy.set(false);
     }
   }
 
@@ -457,9 +496,20 @@ export class UserDetail implements OnInit {
     const user = this.user();
     const result = this.resetResult();
     if (!user || !result) return;
-    await copyText(`Usuario: ${user.Username}\nContraseña: ${result.Password}`);
+    await copyText(credentialsMessage(user.Username, result.Password));
     this.copied.set(true);
     setTimeout(() => this.copied.set(false), 1800);
+  }
+
+  protected async shareReset(): Promise<void> {
+    const user = this.user();
+    const result = this.resetResult();
+    if (!user || !result || !whatsappDigits(user.Phone)) return;
+    try {
+      await shareCredentialsWhatsApp(user.Phone, user.Username, result.Password);
+    } catch (err) {
+      this.error.set(describeError(err));
+    }
   }
 
   protected async deleteUser(): Promise<void> {

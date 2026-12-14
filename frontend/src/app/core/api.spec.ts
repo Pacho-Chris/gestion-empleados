@@ -1,0 +1,36 @@
+import { credentialsMessage, whatsappDigits, whatsappURL } from './api';
+
+describe('whatsappDigits', () => {
+  it('converts Ecuadorian local mobile numbers', () => {
+    expect(whatsappDigits('0999999999')).toBe('593999999999');
+    expect(whatsappDigits('999999999')).toBe('593999999999');
+    expect(whatsappDigits('+593 99 999 9999')).toBe('593999999999');
+    expect(whatsappDigits('00593 99 999 9999')).toBe('593999999999');
+  });
+
+  it('keeps already-international numbers', () => {
+    expect(whatsappDigits('593999999999')).toBe('593999999999');
+    expect(whatsappDigits('+1 (555) 123-4567')).toBe('15551234567');
+  });
+
+  it('returns empty for missing or too-short values', () => {
+    expect(whatsappDigits('')).toBe('');
+    expect(whatsappDigits(null)).toBe('');
+    expect(whatsappDigits('12345')).toBe('');
+    expect(whatsappDigits('---')).toBe('');
+  });
+});
+
+describe('whatsappURL', () => {
+  it('builds a wa.me link with encoded text', () => {
+    const message = credentialsMessage('juan.perez', 'clave 123');
+    const url = whatsappURL('0999999999', message);
+    expect(url).toBe(
+      `https://wa.me/593999999999?text=${encodeURIComponent('Credenciales de acceso al portal\nUsuario: juan.perez\nContraseña: clave 123')}`,
+    );
+  });
+
+  it('returns empty when the number is not usable', () => {
+    expect(whatsappURL('123')).toBe('');
+  });
+});

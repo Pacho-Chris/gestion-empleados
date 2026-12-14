@@ -1,4 +1,4 @@
-import { Clipboard } from '@wailsio/runtime';
+import { Browser, Clipboard } from '@wailsio/runtime';
 import type { Catalog, User } from '../../../bindings/wailsangular/internal/model/models';
 
 export {
@@ -163,4 +163,56 @@ export async function copyText(value: string): Promise<void> {
 export function describeError(err: unknown): string {
   const text = err instanceof Error ? err.message : String(err ?? '');
   return text.replace(/^Error:\s*/, '') || 'Ha ocurrido un error inesperado.';
+}
+
+/**
+ * Converts a phone number stored as free text into the international digits
+ * required by wa.me. Ecuador (+593) is assumed for local formats.
+ */
+export function whatsappDigits(value: string | null | undefined): string {
+  const raw = (value ?? '').trim();
+  if (!raw) return '';
+  const hasPlus = raw.startsWith('+');
+  let digits = raw.replace(/\D/g, '');
+  if (!digits) return '';
+  if (hasPlus) {
+    digits = digits.replace(/^00/, '');
+  } else if (digits.startsWith('00')) {
+    digits = digits.slice(2);
+  } else if (digits.startsWith('0')) {
+    digits = `593${digits.slice(1)}`;
+  } else if (/^9\d{8}$/.test(digits)) {
+    digits = `593${digits}`;
+  }
+  return digits.length >= 8 ? digits : '';
+}
+
+export function whatsappURL(value: string | null | undefined, text = ''): string {
+  const digits = whatsappDigits(value);
+  if (!digits) return '';
+  const query = text ? `?text=${encodeURIComponent(text)}` : '';
+  return `https://wa.me/${digits}${query}`;
+}
+
+export function credentialsMessage(username: string, password: string): string {
+  return `Credenciales de acceso al portal\nUsuario: ${username}\nContraseña: ${password}`;
+}
+
+export async function openExternal(url: string): Promise<void> {
+  try {
+    await Browser.OpenURL(url);
+  } catch {
+    window.open(url, '_blank', 'noopener,noreferrer');
+  }
+}
+
+export async function shareCredentialsWhatsApp(
+  phone: string | null | undefined,
+  username: string,
+  password: string,
+): Promise<boolean> {
+  const url = whatsappURL(phone, credentialsMessage(username, password));
+  if (!url) return false;
+  await openExternal(url);
+  return true;
 }

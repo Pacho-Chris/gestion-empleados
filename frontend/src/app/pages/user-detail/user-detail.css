@@ -65,6 +65,9 @@
 
 .cred-actions { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 9px; }
 
+.phone-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.phone-line .btn { flex: 0 0 auto; }
+
 /* ---------- documentos ---------- */
 
 .doc-admin-list { display: flex; flex-direction: column; }

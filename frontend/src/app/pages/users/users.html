@@ -327,10 +327,21 @@
           </div>
         </div>
         <p class="hint mt-s">Comparte estas credenciales junto con el enlace temporal del portal.</p>
+        @if (!whatsappDigits(result.User.Phone)) {
+          <p class="hint mt-s">Agrega un celular personal válido para compartir por WhatsApp.</p>
+        }
       </div>
       <div class="modal-foot">
         <button type="button" class="btn ghost" (click)="copyCredentials()">
           {{ copied() ? 'Copiado ✓' : 'Copiar credenciales' }}
+        </button>
+        <button
+          type="button"
+          class="btn whatsapp"
+          (click)="shareCredentials()"
+          [disabled]="!whatsappDigits(result.User.Phone)"
+        >
+          Compartir por WhatsApp
         </button>
         <a class="btn" [routerLink]="['/usuarios', result.User.ID]" (click)="closeCreated()">Ver ficha</a>
       </div>

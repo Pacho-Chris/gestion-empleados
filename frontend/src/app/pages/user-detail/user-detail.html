@@ -116,8 +116,38 @@
           <dl class="data-list">
             <div><dt>Mail empresarial</dt><dd>{{ user.Email || '—' }}</dd></div>
             <div><dt>Mail personal</dt><dd>{{ user.PersonalEmail || '—' }}</dd></div>
-            <div><dt>Celular personal</dt><dd>{{ user.Phone || '—' }}</dd></div>
-            <div><dt>Teléfono casa</dt><dd>{{ user.HomePhone || '—' }}</dd></div>
+            <div>
+              <dt>Celular personal</dt>
+              <dd class="phone-line">
+                <span>{{ user.Phone || '—' }}</span>
+                @if (whatsappLink(user.Phone)) {
+                  <button
+                    type="button"
+                    class="btn whatsapp sm"
+                    (click)="openWhatsApp(user.Phone)"
+                    [attr.aria-label]="'Abrir WhatsApp con ' + user.Phone"
+                  >
+                    WhatsApp
+                  </button>
+                }
+              </dd>
+            </div>
+            <div>
+              <dt>Teléfono casa</dt>
+              <dd class="phone-line">
+                <span>{{ user.HomePhone || '—' }}</span>
+                @if (whatsappLink(user.HomePhone)) {
+                  <button
+                    type="button"
+                    class="btn whatsapp sm"
+                    (click)="openWhatsApp(user.HomePhone)"
+                    [attr.aria-label]="'Abrir WhatsApp con ' + user.HomePhone"
+                  >
+                    WhatsApp
+                  </button>
+                }
+              </dd>
+            </div>
             <div><dt>Ciudad</dt><dd>{{ user.City || '—' }}</dd></div>
             <div class="full"><dt>Dirección casa</dt><dd>{{ user.Address || '—' }}</dd></div>
           </dl>
@@ -125,7 +155,22 @@
           <h3 class="data-group-title">Contacto en caso de emergencia</h3>
           <dl class="data-list">
             <div><dt>Nombres</dt><dd>{{ user.EmergencyName || '—' }}</dd></div>
-            <div><dt>Número</dt><dd>{{ user.EmergencyPhone || '—' }}</dd></div>
+            <div>
+              <dt>Número</dt>
+              <dd class="phone-line">
+                <span>{{ user.EmergencyPhone || '—' }}</span>
+                @if (whatsappLink(user.EmergencyPhone)) {
+                  <button
+                    type="button"
+                    class="btn whatsapp sm"
+                    (click)="openWhatsApp(user.EmergencyPhone)"
+                    [attr.aria-label]="'Abrir WhatsApp con ' + user.EmergencyPhone"
+                  >
+                    WhatsApp
+                  </button>
+                }
+              </dd>
+            </div>
           </dl>
 
           <h3 class="data-group-title">Datos laborales</h3>
@@ -142,8 +187,38 @@
             <div><dt>Área funcional</dt><dd>{{ user.FunctionalArea || '—' }}</dd></div>
             <div><dt>Cargo</dt><dd>{{ user.Position || '—' }}</dd></div>
             <div><dt>Jefe directo</dt><dd>{{ user.ManagerName || '—' }}</dd></div>
-            <div><dt>Contacto jefe</dt><dd>{{ user.ManagerPhone || '—' }}</dd></div>
-            <div><dt>Número empresarial</dt><dd>{{ user.WorkPhone || '—' }}</dd></div>
+            <div>
+              <dt>Contacto jefe</dt>
+              <dd class="phone-line">
+                <span>{{ user.ManagerPhone || '—' }}</span>
+                @if (whatsappLink(user.ManagerPhone)) {
+                  <button
+                    type="button"
+                    class="btn whatsapp sm"
+                    (click)="openWhatsApp(user.ManagerPhone)"
+                    [attr.aria-label]="'Abrir WhatsApp con ' + user.ManagerPhone"
+                  >
+                    WhatsApp
+                  </button>
+                }
+              </dd>
+            </div>
+            <div>
+              <dt>Número empresarial</dt>
+              <dd class="phone-line">
+                <span>{{ user.WorkPhone || '—' }}</span>
+                @if (whatsappLink(user.WorkPhone)) {
+                  <button
+                    type="button"
+                    class="btn whatsapp sm"
+                    (click)="openWhatsApp(user.WorkPhone)"
+                    [attr.aria-label]="'Abrir WhatsApp con ' + user.WorkPhone"
+                  >
+                    WhatsApp
+                  </button>
+                }
+              </dd>
+            </div>
             <div class="full"><dt>Dirección oficina</dt><dd>{{ user.OfficeAddress || '—' }}</dd></div>
             <div class="full"><dt>Notas</dt><dd>{{ user.Notes || '—' }}</dd></div>
           </dl>
@@ -326,9 +401,21 @@
             <button type="button" class="btn ghost sm" (click)="copyAccess()">
               {{ copied() ? 'Copiado ✓' : 'Copiar credenciales' }}
             </button>
+            <button
+              type="button"
+              class="btn whatsapp sm"
+              (click)="shareAccess()"
+              [disabled]="credentialsBusy() || !whatsappDigits(user.Phone)"
+              [title]="whatsappDigits(user.Phone) ? 'Compartir credenciales al celular personal' : 'Agrega un celular personal válido'"
+            >
+              Compartir por WhatsApp
+            </button>
             <button type="button" class="btn ghost sm" (click)="resetPassword()">Resetear</button>
           </div>
           <p class="hint mt-s">El empleado usa estas credenciales en el enlace temporal del portal.</p>
+          @if (!whatsappDigits(user.Phone)) {
+            <p class="hint mt-s">Agrega un celular personal válido para compartir por WhatsApp.</p>
+          }
         </div>
       </section>
     </div>
@@ -498,10 +585,21 @@
           </div>
         </div>
         <p class="hint mt-s">Puedes volver a consultarla en “Acceso al portal”.</p>
+        @if (!whatsappDigits(user()?.Phone)) {
+          <p class="hint mt-s">Agrega un celular personal válido para compartir por WhatsApp.</p>
+        }
       </div>
       <div class="modal-foot">
         <button type="button" class="btn ghost" (click)="copyReset()">
           {{ copied() ? 'Copiado ✓' : 'Copiar credenciales' }}
+        </button>
+        <button
+          type="button"
+          class="btn whatsapp"
+          (click)="shareReset()"
+          [disabled]="!whatsappDigits(user()?.Phone)"
+        >
+          Compartir por WhatsApp
         </button>
         <button type="button" class="btn" (click)="resetResult.set(null)">Entendido</button>
       </div>
