@@ -10,7 +10,7 @@ Panel de administración con **Wails v3 + Angular 22**; portal público con **Go
 - **Cédula y pasaporte obligatorios** en el alta/edición manual, con unicidad.
 - **Importación inicial desde JSON** con vista previa y una sola carga permitida.
 - **Cargas familiares** por empleado (hijos, cónyuge, padre/madre u otros) con edad calculada.
-- **Catálogo de documentos definido en código**: cédula frontal, cédula trasera, pasaporte, foto de perfil y acta de matrimonio (PDF opcional).
+- **Catálogo de documentos definido en código**: cédula frontal, cédula trasera, pasaporte, foto de perfil y acta de matrimonio (PDF obligatorio si el empleado no es soltero).
 - El **empleado los captura desde el portal** con cámara en vivo o subiendo un archivo, según lo permita el admin.
 - El **admin no sube archivos**: solo ve, descarga, abre los PDF con el visor del sistema y aprueba o rechaza cada documento con motivo.
 - **Versionado de documentos**: un reemplazo queda en espera y no invalida el documento vigente; al aprobarlo pasa a ser el vigente y el anterior queda en el historial. La ficha solo cuenta la última versión aprobada.
@@ -125,7 +125,7 @@ Definido en `internal/model/catalog.go`:
 | Cédula — trasera | sí | cámara trasera, guía rectangular |
 | Pasaporte | sí | cámara trasera, guía rectangular |
 | Foto de perfil | sí | cámara frontal, guía rectangular |
-| Acta de matrimonio | no | solo archivo PDF (15 MB) |
+| Acta de matrimonio | si no es soltero | solo archivo PDF (15 MB) |
 
 - Agregar un documento nuevo es **una entrada más** en el catálogo: la ficha, el portal y la validación del backend se generan desde ahí.
 - Cada categoría tiene **una versión vigente** y, como máximo, **una versión pendiente**. Subir un reemplazo no toca la vigente: queda en revisión.
@@ -133,7 +133,7 @@ Definido en `internal/model/catalog.go`:
 - Rechazar una pendiente no invalida la vigente; el empleado ve el motivo y puede volver a intentarlo. Se conserva solo el último rechazo.
 - El admin puede consultar el historial de versiones aprobadas por documento y descargar cualquiera; el empleado no accede a versiones anteriores.
 - Estados de revisión: `pending` → `approved` / `rejected` (con motivo visible para el empleado).
-- Los documentos obligatorios no se pueden ocultar desde la configuración; el acta es opcional y empieza oculta.
+- Los documentos obligatorios no se pueden ocultar desde la configuración; el acta de matrimonio se exige automáticamente a los empleados que no tienen estado civil de soltero/a y se omite para quienes sí son solteros/as.
 - El empleado ve el estado de sus documentos, pero no puede descargarlos; solo el admin accede a las imágenes y PDFs.
 - Límite: imágenes 6 MB (reducidas a 1600 px JPEG en el navegador); PDF 15 MB.
 - En **Configuración del portal** cada documento tiene un **método de carga**: “Cámara o archivo” o “Solo cámara”. El acta PDF usa “Solo archivo (PDF)” fijo.

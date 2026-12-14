@@ -307,8 +307,8 @@ func TestPortalPolicyIsEnforced(t *testing.T) {
 	if !strings.Contains(docsPage, "Cédula — frontal") {
 		t.Fatal("required documents must stay visible")
 	}
-	if strings.Contains(docsPage, `data-upload=`) {
-		t.Fatal("live-only policy should hide file inputs")
+	if strings.Contains(docsPage, `data-upload="cedula_front"`) {
+		t.Fatal("live-only policy should hide file inputs for camera documents")
 	}
 	if !strings.Contains(docsPage, "Solo se puede capturar en vivo") {
 		t.Fatal("live-only hint not rendered")
@@ -348,17 +348,40 @@ func TestPortalPdfDocument(t *testing.T) {
 	client := newClient(t)
 	base := srv.URL
 	login(t, client, base)
-	csrf := portalCSRF(t, client, base)
 
-	// Hidden by default.
+	// Single employees are exempt from the marriage certificate.
+	user, err := st.GetUser(userID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	user.MaritalStatus = "SOLTERO/A"
+	if err := st.UpdateUser(user); err != nil {
+		t.Fatal(err)
+	}
+	csrf := portalCSRF(t, client, base)
+	_, portalBody := getBody(t, client, base+"/portal/archivos")
+	if strings.Contains(portalBody, "Acta de matrimonio") {
+		t.Fatal("single employee should not see the marriage certificate")
+	}
 	status, body := postDoc(t, client, base, "marriage_certificate", csrf, []byte("%PDF-1.4 acta"))
 	if status != http.StatusOK || !strings.Contains(body, "Documento no válido") {
-		t.Fatalf("hidden PDF: code=%d body=%s", status, body)
+		t.Fatalf("exempt PDF upload: code=%d body=%s", status, body)
+	}
+	if files, err := st.ListFilesByUser(userID); err != nil || len(files) != 0 {
+		t.Fatalf("exempt upload should not be stored: files=%+v err=%v", files, err)
 	}
 
-	_ = st.SetMeta("portal_policy", `{"EditableFields":["Phone"],"VisibleDocs":["marriage_certificate"]}`)
+	// Non-single employees must see and upload the marriage certificate.
+	user, err = st.GetUser(userID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	user.MaritalStatus = "CASADO/A"
+	if err := st.UpdateUser(user); err != nil {
+		t.Fatal(err)
+	}
 	page := portalCSRF(t, client, base)
-	_, portalBody := getBody(t, client, base+"/portal/archivos")
+	_, portalBody = getBody(t, client, base+"/portal/archivos")
 	if !strings.Contains(portalBody, "Acta de matrimonio") || !strings.Contains(portalBody, `accept=".pdf,application/pdf"`) {
 		t.Fatalf("PDF document not rendered: %s", portalBody)
 	}
@@ -377,9 +400,9 @@ func TestPortalPdfDocument(t *testing.T) {
 	if files[0].Category != "marriage_certificate" || files[0].Mime != "application/pdf" || files[0].ReviewStatus != model.ReviewPending {
 		t.Fatalf("stored PDF = %+v", files[0])
 	}
-	user, _ := st.GetUser(userID)
-	if user.DocsUploaded != 0 || user.DocsApproved != 0 {
-		t.Fatal("optional PDF changed required document counts")
+	user, _ = st.GetUser(userID)
+	if user.DocsUploaded != 1 || user.DocsApproved != 0 || user.DocsPending != 1 {
+		t.Fatalf("required PDF counts: uploaded=%d approved=%d pending=%d", user.DocsUploaded, user.DocsApproved, user.DocsPending)
 	}
 
 	status, body = postDoc(t, client, base, "marriage_certificate", page, pngBytes)

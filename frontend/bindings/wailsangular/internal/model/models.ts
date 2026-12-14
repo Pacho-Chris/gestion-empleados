@@ -77,6 +77,7 @@ export interface DocumentDef {
     "Label": string;
     "Hint": string;
     "Required": boolean;
+    "ExemptIfSingle": boolean;
     "Capture": CaptureMode;
     "Accept": string;
     "MimeTypes": string[] | null;

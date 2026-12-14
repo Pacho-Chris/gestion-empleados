@@ -547,7 +547,8 @@ func (s *Server) handleDocumentUpload(w http.ResponseWriter, r *http.Request) {
 	category := r.PathValue("category")
 	def, known := model.DocumentByKey(category)
 	policy, err := s.portalPolicy()
-	if err != nil || !known || !policy.ShowsDocument(category) {
+	user, userErr := s.store.GetUser(info.UserID)
+	if err != nil || userErr != nil || !known || !policy.ShowsDocument(category) || !def.AppliesTo(user) {
 		s.renderDocError(w, info, "Documento no válido.")
 		return
 	}
@@ -688,7 +689,7 @@ func (s *Server) pageFor(info store.SessionInfo, title string) (pageData, error)
 		Profile: &user,
 		Sharing: true,
 	}
-	data.Docs, data.DocsPresent, data.DocsTotal, data.DocsApproved, data.DocsPending = buildDocSlots(policy, files)
+	data.Docs, data.DocsPresent, data.DocsTotal, data.DocsApproved, data.DocsPending = buildDocSlots(policy, files, user)
 	data.Sections = buildFieldSections(policy, user, nil)
 	data.ReadOnly = buildReadOnlyFields(policy, user)
 	if unread, countErr := s.store.UnreadNotificationCount(model.AudienceUser, info.UserID); countErr == nil {
@@ -728,7 +729,7 @@ func buildReadOnlyFields(policy model.PortalPolicy, user model.User) []Field {
 	return fields
 }
 
-func buildDocSlots(policy model.PortalPolicy, files []model.File) ([]DocSlot, int, int, int, int) {
+func buildDocSlots(policy model.PortalPolicy, files []model.File, user model.User) ([]DocSlot, int, int, int, int) {
 	type documentSet struct {
 		current  *model.File
 		pending  *model.File
@@ -761,7 +762,7 @@ func buildDocSlots(policy model.PortalPolicy, files []model.File) ([]DocSlot, in
 	slots := make([]DocSlot, 0, len(model.DocumentCatalog))
 	present, approved, pending := 0, 0, 0
 	for _, def := range model.DocumentCatalog {
-		if !policy.ShowsDocument(def.Key) {
+		if !policy.ShowsDocument(def.Key) || !def.AppliesTo(user) {
 			continue
 		}
 		slot := DocSlot{

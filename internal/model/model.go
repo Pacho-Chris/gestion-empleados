@@ -1,6 +1,9 @@
 package model
 
-import "time"
+import (
+	"strings"
+	"time"
+)
 
 const (
 	MaxFileSize          = 10 << 20 // 10 MB per file
@@ -22,6 +25,22 @@ const (
 	DependentAgeMax     = 130
 	DependentNameMaxLen = 160
 )
+
+// SingleMaritalStatusValues lists the normalized values treated as single.
+// The store SQL uses the same values when computing required-document counts.
+var SingleMaritalStatusValues = []string{"SOLTERO", "SOLTERA", "SOLTERO/A", "SOLTERA/O"}
+
+// IsSingleMaritalStatus reports whether a stored marital status means single.
+// It tolerates case, surrounding spaces and extra spaces around the slash.
+func IsSingleMaritalStatus(value string) bool {
+	normalized := strings.ToUpper(strings.ReplaceAll(strings.TrimSpace(value), " ", ""))
+	for _, candidate := range SingleMaritalStatusValues {
+		if normalized == candidate {
+			return true
+		}
+	}
+	return false
+}
 
 // User is the admin-facing representation of an employee. It never contains
 // password material: plaintext passwords are only returned by an explicit

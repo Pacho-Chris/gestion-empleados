@@ -50,7 +50,9 @@
                     />
                     <span>{{ doc.Label }}</span>
                     @if (doc.Required) {
-                      <span class="badge gray">Obligatorio</span>
+                      <span class="badge gray">
+                        {{ doc.ExemptIfSingle ? 'Obligatorio si no es soltero' : 'Obligatorio' }}
+                      </span>
                     }
                   </label>
                   <div class="doc-method">

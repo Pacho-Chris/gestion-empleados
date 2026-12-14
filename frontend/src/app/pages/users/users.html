@@ -106,7 +106,7 @@
                 }
               </td>
               <td class="col-docs nowrap">
-                <strong class="docs-count">{{ user.DocsApproved }}/{{ requiredDocs() }}</strong>
+                <strong class="docs-count">{{ user.DocsApproved }}/{{ requiredDocsFor(user) }}</strong>
                 @if (user.DocsPending) {
                   <span class="cell-sub">{{ user.DocsPending }} en revisión</span>
                 } @else {

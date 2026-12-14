@@ -13,6 +13,7 @@ import {
   copyText,
   credentialsMessage,
   describeError,
+  documentAppliesToUser,
   fichaComplete,
   formatBytes,
   formatDate,
@@ -78,7 +79,7 @@ export class UserDetail implements OnInit {
 
   protected readonly relationshipOptions = RELATIONSHIPS;
 
-  protected readonly requiredDocs = computed(() => requiredDocCount(this.catalog()));
+  protected readonly requiredDocs = computed(() => requiredDocCount(this.catalog(), this.user()));
   protected readonly approvedPercent = computed(() => {
     const total = this.requiredDocs();
     const approved = this.user()?.DocsApproved ?? 0;
@@ -94,7 +95,10 @@ export class UserDetail implements OnInit {
     return current ? (this.thumbnails()[String(current.ID)] ?? '') : '';
   });
 
-  private readonly catalogDocs = computed(() => this.catalog()?.Documents ?? []);
+  private readonly catalogDocs = computed(() => {
+    const user = this.user();
+    return (this.catalog()?.Documents ?? []).filter((doc) => documentAppliesToUser(doc, user));
+  });
   protected readonly pendingDocs = computed(() =>
     this.catalogDocs().filter((doc) => !!this.pendingFile(doc.Key)),
   );

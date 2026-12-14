@@ -13,14 +13,25 @@ const (
 // system is a single entry in DocumentCatalog: the admin ficha, the portal and
 // the API validation all read from this list.
 type DocumentDef struct {
-	Key       string
-	Label     string
-	Hint      string
-	Required  bool
-	Capture   CaptureMode
-	Accept    string
-	MimeTypes []string
-	MaxSize   int64
+	Key            string
+	Label          string
+	Hint           string
+	Required       bool
+	ExemptIfSingle bool
+	Capture        CaptureMode
+	Accept         string
+	MimeTypes      []string
+	MaxSize        int64
+}
+
+// AppliesTo reports whether the document is relevant to the given employee.
+func (d DocumentDef) AppliesTo(user User) bool {
+	return !(d.ExemptIfSingle && IsSingleMaritalStatus(user.MaritalStatus))
+}
+
+// IsRequiredFor reports whether the employee must have this document approved.
+func (d DocumentDef) IsRequiredFor(user User) bool {
+	return d.Required && d.AppliesTo(user)
 }
 
 var imageAccept = ".jpg,.jpeg,.png,.webp,image/*"
@@ -69,14 +80,15 @@ var DocumentCatalog = []DocumentDef{
 		MaxSize:   MaxImageDocumentSize,
 	},
 	{
-		Key:       "marriage_certificate",
-		Label:     "Acta de matrimonio",
-		Hint:      "Sube el acta de matrimonio en PDF (máximo 15 MB).",
-		Required:  false,
-		Capture:   CaptureFile,
-		Accept:    ".pdf,application/pdf",
-		MimeTypes: []string{"application/pdf"},
-		MaxSize:   MaxPdfDocumentSize,
+		Key:            "marriage_certificate",
+		Label:          "Acta de matrimonio",
+		Hint:           "Sube el acta de matrimonio en PDF (máximo 15 MB).",
+		Required:       true,
+		ExemptIfSingle: true,
+		Capture:        CaptureFile,
+		Accept:         ".pdf,application/pdf",
+		MimeTypes:      []string{"application/pdf"},
+		MaxSize:        MaxPdfDocumentSize,
 	},
 }
 

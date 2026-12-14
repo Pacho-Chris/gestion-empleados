@@ -1,5 +1,5 @@
 import { Browser, Clipboard } from '@wailsio/runtime';
-import type { Catalog, User } from '../../../bindings/wailsangular/internal/model/models';
+import type { Catalog, DocumentDef, User } from '../../../bindings/wailsangular/internal/model/models';
 
 export {
   FileService,
@@ -123,9 +123,26 @@ export function fullName(name: string, username: string): string {
   return (name || '').trim() || username;
 }
 
-/** Number of required documents in the catalog. */
-export function requiredDocCount(catalog: Catalog | null | undefined): number {
-  return (catalog?.Documents ?? []).filter((doc) => doc.Required).length;
+export function isSingleMaritalStatus(value: string | null | undefined): boolean {
+  const normalized = (value ?? '').trim().toUpperCase().replace(/\s+/g, '');
+  return ['SOLTERO', 'SOLTERA', 'SOLTERO/A', 'SOLTERA/O'].includes(normalized);
+}
+
+export function documentAppliesToUser(
+  doc: Pick<DocumentDef, 'ExemptIfSingle'>,
+  user: Pick<User, 'MaritalStatus'> | null | undefined,
+): boolean {
+  return !(doc.ExemptIfSingle && isSingleMaritalStatus(user?.MaritalStatus));
+}
+
+/** Number of required documents that apply to the given employee. */
+export function requiredDocCount(
+  catalog: Catalog | null | undefined,
+  user?: Pick<User, 'MaritalStatus'> | null,
+): number {
+  return (catalog?.Documents ?? []).filter(
+    (doc) => doc.Required && (!doc.ExemptIfSingle || !isSingleMaritalStatus(user?.MaritalStatus)),
+  ).length;
 }
 
 /** A ficha is complete when both numbers and every required document are approved. */

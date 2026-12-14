@@ -66,15 +66,17 @@ export class Users implements OnInit {
     );
   });
 
-  protected readonly requiredDocs = computed(() => requiredDocCount(this.catalog()));
-
   protected readonly formatDate = formatDate;
   protected readonly fullName = fullName;
   protected readonly initials = initials;
   protected readonly whatsappDigits = whatsappDigits;
 
+  protected requiredDocsFor(user: User): number {
+    return requiredDocCount(this.catalog(), user);
+  }
+
   protected complete(user: User): boolean {
-    return fichaComplete(user, this.requiredDocs());
+    return fichaComplete(user, this.requiredDocsFor(user));
   }
 
   ngOnInit(): void {

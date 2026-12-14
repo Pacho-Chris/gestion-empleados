@@ -300,32 +300,62 @@ const userColumns = `u.id, u.username, u.full_name, u.cedula_number, u.passport_
 	u.work_phone, u.city, u.office_address, u.notes, u.status, u.created_at, u.updated_at,
 	COALESCE(f.cnt, 0), COALESCE(f.approved, 0), COALESCE(f.pending, 0), COALESCE(d.cnt, 0)`
 
-// requiredDocFilter restricts document counts to required catalog entries, so
-// optional documents do not affect completeness.
-var requiredDocFilter = buildRequiredDocFilter()
-
-func buildRequiredDocFilter() string {
-	keys := make([]string, 0, len(model.DocumentCatalog))
-	for _, doc := range model.DocumentCatalog {
-		if doc.Required {
-			keys = append(keys, "'"+strings.ReplaceAll(doc.Key, "'", "''")+"'")
-		}
+func sqlStringList(values []string) string {
+	quoted := make([]string, 0, len(values))
+	for _, value := range values {
+		quoted = append(quoted, "'"+strings.ReplaceAll(value, "'", "''")+"'")
 	}
-	if len(keys) == 0 {
-		return "1 = 0"
-	}
-	return "category IN (" + strings.Join(keys, ", ") + ")"
+	return strings.Join(quoted, ", ")
 }
 
-var userJoin = ` FROM users u
-	LEFT JOIN (SELECT user_id,
-		COUNT(DISTINCT CASE WHEN (review_status = 'approved' AND superseded_at = 0) OR review_status = 'pending' THEN category END) AS cnt,
-		COUNT(DISTINCT CASE WHEN review_status = 'approved' AND superseded_at = 0 THEN category END) AS approved,
-		COUNT(DISTINCT CASE WHEN review_status = 'pending' THEN category END) AS pending
-		FROM files WHERE ` + requiredDocFilter + ` GROUP BY user_id) f
+func singleStatusSQL(column string) string {
+	return "UPPER(REPLACE(TRIM(" + column + "), ' ', '')) IN (" + sqlStringList(model.SingleMaritalStatusValues) + ")"
+}
+
+// buildUserJoin builds the user query joins, computing document counts only
+// from the required documents that apply to each employee.
+func buildUserJoin() string {
+	var all, unconditional, conditional []string
+	for _, doc := range model.DocumentCatalog {
+		if !doc.Required {
+			continue
+		}
+		all = append(all, doc.Key)
+		if doc.ExemptIfSingle {
+			conditional = append(conditional, doc.Key)
+		} else {
+			unconditional = append(unconditional, doc.Key)
+		}
+	}
+	conditions := make([]string, 0, 2)
+	if len(unconditional) > 0 {
+		conditions = append(conditions, "files.category IN ("+sqlStringList(unconditional)+")")
+	}
+	if len(conditional) > 0 {
+		conditions = append(conditions, "(files.category IN ("+sqlStringList(conditional)+") AND NOT ("+singleStatusSQL("u2.marital_status")+"))")
+	}
+	requiredClause := "0 = 1"
+	if len(conditions) > 0 {
+		requiredClause = "(" + strings.Join(conditions, " OR ") + ")"
+	}
+	allFilter := "0 = 1"
+	if len(all) > 0 {
+		allFilter = "files.category IN (" + sqlStringList(all) + ")"
+	}
+
+	return ` FROM users u
+	LEFT JOIN (SELECT files.user_id,
+		COUNT(DISTINCT CASE WHEN ((files.review_status = 'approved' AND files.superseded_at = 0) OR files.review_status = 'pending') AND ` + requiredClause + ` THEN files.category END) AS cnt,
+		COUNT(DISTINCT CASE WHEN files.review_status = 'approved' AND files.superseded_at = 0 AND ` + requiredClause + ` THEN files.category END) AS approved,
+		COUNT(DISTINCT CASE WHEN files.review_status = 'pending' AND ` + requiredClause + ` THEN files.category END) AS pending
+		FROM files JOIN users u2 ON u2.id = files.user_id
+		WHERE ` + allFilter + ` GROUP BY files.user_id) f
 	ON f.user_id = u.id
 	LEFT JOIN (SELECT user_id, COUNT(*) AS cnt FROM dependents GROUP BY user_id) d
 	ON d.user_id = u.id`
+}
+
+var userJoin = buildUserJoin()
 
 const insertUserColumns = `username, full_name, cedula_number, passport_number, email, phone,
 	birth_date, address, gender, nationality, education_level, profession, marital_status,

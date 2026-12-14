@@ -1,4 +1,11 @@
-import { credentialsMessage, whatsappDigits, whatsappURL } from './api';
+import {
+  credentialsMessage,
+  isSingleMaritalStatus,
+  requiredDocCount,
+  whatsappDigits,
+  whatsappURL,
+  type Catalog,
+} from './api';
 
 describe('whatsappDigits', () => {
   it('converts Ecuadorian local mobile numbers', () => {
@@ -32,5 +39,37 @@ describe('whatsappURL', () => {
 
   it('returns empty when the number is not usable', () => {
     expect(whatsappURL('123')).toBe('');
+  });
+});
+
+describe('isSingleMaritalStatus', () => {
+  it('recognizes single variants', () => {
+    expect(isSingleMaritalStatus('SOLTERO/A')).toBe(true);
+    expect(isSingleMaritalStatus(' soltera ')).toBe(true);
+    expect(isSingleMaritalStatus('SOLTERO')).toBe(true);
+  });
+
+  it('treats other states as non-single', () => {
+    expect(isSingleMaritalStatus('CASADO/A')).toBe(false);
+    expect(isSingleMaritalStatus('UNIÓN DE HECHO')).toBe(false);
+    expect(isSingleMaritalStatus('')).toBe(false);
+  });
+});
+
+describe('requiredDocCount', () => {
+  const catalog = {
+    Documents: [
+      { Key: 'cedula_front', Required: true, ExemptIfSingle: false },
+      { Key: 'marriage_certificate', Required: true, ExemptIfSingle: true },
+    ],
+  } as Catalog;
+
+  it('exempts single employees from the marriage certificate', () => {
+    expect(requiredDocCount(catalog, { MaritalStatus: 'SOLTERO/A' })).toBe(1);
+  });
+
+  it('requires the marriage certificate for non-single employees', () => {
+    expect(requiredDocCount(catalog, { MaritalStatus: 'CASADO/A' })).toBe(2);
+    expect(requiredDocCount(catalog, { MaritalStatus: '' })).toBe(2);
   });
 });

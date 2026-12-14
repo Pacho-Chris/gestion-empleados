@@ -134,7 +134,7 @@ func TestUserLifecycle(t *testing.T) {
 		t.Fatal("invalid review status should fail")
 	}
 
-	// Optional PDF documents do not change required-document counts.
+	// Non-single employees require the marriage certificate to be approved.
 	pdfStored, pdfHash, pdfSize, err := stg.Save(created.User.ID, []byte("%PDF-1.4 acta"))
 	if err != nil {
 		t.Fatal(err)
@@ -144,8 +144,8 @@ func TestUserLifecycle(t *testing.T) {
 		t.Fatal(err)
 	}
 	u, _ = users.Get(created.User.ID)
-	if u.DocsUploaded != 1 || u.DocsApproved != 1 {
-		t.Fatalf("optional document changed required counts: %d/%d", u.DocsUploaded, u.DocsApproved)
+	if u.DocsUploaded != 2 || u.DocsApproved != 1 || u.DocsPending != 1 {
+		t.Fatalf("required document counts: uploaded=%d approved=%d pending=%d", u.DocsUploaded, u.DocsApproved, u.DocsPending)
 	}
 	if _, err := files.DocDataURL(created.User.ID, "marriage_certificate"); err == nil {
 		t.Fatal("PDF documents should not produce image data URLs")
@@ -159,6 +159,34 @@ func TestUserLifecycle(t *testing.T) {
 	}
 	if _, err := users.Get(created.User.ID); err == nil {
 		t.Fatal("user should be gone")
+	}
+}
+
+func TestSingleEmployeeExemptFromMarriageCertificate(t *testing.T) {
+	users, _, st, stg := newServices(t)
+	created, err := users.Create(UserInput{
+		Username:       "soltera",
+		FullName:       "Ana Soltera",
+		CedulaNumber:   "0202030405",
+		PassportNumber: "AC123456",
+		MaritalStatus:  "SOLTERO/A",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	stored, hash, size, err := stg.Save(created.User.ID, []byte("%PDF-1.4 acta"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := st.StageDocument(created.User.ID, "marriage_certificate", stored, "marriage_certificate.pdf", "application/pdf", hash, size, "portal", model.ReviewPending); err != nil {
+		t.Fatal(err)
+	}
+	u, err := users.Get(created.User.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if u.DocsUploaded != 0 || u.DocsApproved != 0 || u.DocsPending != 0 {
+		t.Fatalf("single employee marriage certificate should not count: uploaded=%d approved=%d pending=%d", u.DocsUploaded, u.DocsApproved, u.DocsPending)
 	}
 }
 
@@ -176,8 +204,8 @@ func TestPortalPolicyService(t *testing.T) {
 	if !policy.AllowsUpload("cedula_front") {
 		t.Fatal("image documents should allow file upload by default")
 	}
-	if policy.ShowsDocument("marriage_certificate") {
-		t.Fatal("optional marriage certificate should start hidden")
+	if !policy.ShowsDocument("marriage_certificate") {
+		t.Fatal("conditional required marriage certificate should be visible")
 	}
 	if !policy.AllowsUpload("marriage_certificate") {
 		t.Fatal("file-only documents always allow upload")
@@ -213,13 +241,13 @@ func TestPortalPolicyService(t *testing.T) {
 		t.Fatalf("saved fields = %+v", saved.EditableFields)
 	}
 	// Required documents stay visible even if they were omitted.
-	for _, key := range []string{"cedula_front", "cedula_back", "passport", "profile_photo"} {
+	for _, key := range []string{"cedula_front", "cedula_back", "passport", "profile_photo", "marriage_certificate"} {
 		if !saved.ShowsDocument(key) {
 			t.Fatalf("required document %q was hidden", key)
 		}
 	}
-	if !saved.ShowsDocument("marriage_certificate") || !saved.AllowsUpload("marriage_certificate") {
-		t.Fatalf("optional PDF was not enabled: %+v", saved)
+	if !saved.AllowsUpload("marriage_certificate") {
+		t.Fatalf("marriage certificate upload was not enabled: %+v", saved)
 	}
 	if saved.AllowsUpload("passport") {
 		t.Fatal("passport upload was not enabled but allows upload")
