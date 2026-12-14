@@ -189,6 +189,12 @@ func TestPortalLoginProfileAndDocuments(t *testing.T) {
 	if !strings.Contains(docsPage, "Cédula — frontal") || !strings.Contains(docsPage, "Foto de perfil") {
 		t.Fatal("document catalog not rendered")
 	}
+	if !strings.Contains(docsPage, "Curriculum vitae (CV)") || !strings.Contains(docsPage, "Planilla de luz (servicio básico)") {
+		t.Fatal("required PDF documents not rendered")
+	}
+	if !strings.Contains(docsPage, `accept=".pdf,application/pdf"`) {
+		t.Fatal("PDF documents should only accept PDF files")
+	}
 	if !strings.Contains(docsPage, `data-upload="cedula_front"`) {
 		t.Fatal("default policy should allow choosing a file")
 	}

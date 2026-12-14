@@ -319,13 +319,15 @@ func TestPortalPolicyService(t *testing.T) {
 		t.Fatalf("saved fields = %+v", saved.EditableFields)
 	}
 	// Required documents stay visible even if they were omitted.
-	for _, key := range []string{"cedula_front", "cedula_back", "passport", "profile_photo", "marriage_certificate"} {
+	for _, key := range []string{"cedula_front", "cedula_back", "passport", "profile_photo", "marriage_certificate", "cv", "utility_bill"} {
 		if !saved.ShowsDocument(key) {
 			t.Fatalf("required document %q was hidden", key)
 		}
 	}
-	if !saved.AllowsUpload("marriage_certificate") {
-		t.Fatalf("marriage certificate upload was not enabled: %+v", saved)
+	for _, key := range []string{"marriage_certificate", "cv", "utility_bill"} {
+		if !saved.AllowsUpload(key) {
+			t.Fatalf("file-only document %q upload was not enabled: %+v", key, saved)
+		}
 	}
 	if saved.AllowsUpload("passport") {
 		t.Fatal("passport upload was not enabled but allows upload")

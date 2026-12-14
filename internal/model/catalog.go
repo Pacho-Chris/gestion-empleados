@@ -90,6 +90,26 @@ var DocumentCatalog = []DocumentDef{
 		MimeTypes:      []string{"application/pdf"},
 		MaxSize:        MaxPdfDocumentSize,
 	},
+	{
+		Key:       "cv",
+		Label:     "Curriculum vitae (CV)",
+		Hint:      "Sube tu currículum vitae en PDF (máximo 15 MB).",
+		Required:  true,
+		Capture:   CaptureFile,
+		Accept:    ".pdf,application/pdf",
+		MimeTypes: []string{"application/pdf"},
+		MaxSize:   MaxPdfDocumentSize,
+	},
+	{
+		Key:       "utility_bill",
+		Label:     "Planilla de luz (servicio básico)",
+		Hint:      "Sube la planilla de luz o servicio básico en PDF (máximo 15 MB).",
+		Required:  true,
+		Capture:   CaptureFile,
+		Accept:    ".pdf,application/pdf",
+		MimeTypes: []string{"application/pdf"},
+		MaxSize:   MaxPdfDocumentSize,
+	},
 }
 
 // FieldKind is the input type used to render and validate a portal field.

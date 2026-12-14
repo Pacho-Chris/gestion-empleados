@@ -127,6 +127,8 @@ Definido en `internal/model/catalog.go`:
 | Pasaporte | sí | cámara trasera, guía rectangular |
 | Foto de perfil | sí | cámara frontal, guía rectangular |
 | Acta de matrimonio | si no es soltero | solo archivo PDF (15 MB) |
+| Curriculum vitae (CV) | sí | solo archivo PDF (15 MB) |
+| Planilla de luz (servicio básico) | sí | solo archivo PDF (15 MB) |
 
 - Agregar un documento nuevo es **una entrada más** en el catálogo: la ficha, el portal y la validación del backend se generan desde ahí.
 - Cada categoría tiene **una versión vigente** y, como máximo, **una versión pendiente**. Subir un reemplazo no toca la vigente: queda en revisión.
@@ -137,7 +139,7 @@ Definido en `internal/model/catalog.go`:
 - Los documentos obligatorios no se pueden ocultar desde la configuración; el acta de matrimonio se exige automáticamente a los empleados que no tienen estado civil de soltero/a y se omite para quienes sí son solteros/as.
 - El empleado ve el estado de sus documentos, pero no puede descargarlos; solo el admin accede a las imágenes y PDFs.
 - Límite: imágenes 6 MB (reducidas a 1600 px JPEG en el navegador); PDF 15 MB.
-- En **Configuración del portal** cada documento tiene un **método de carga**: “Cámara o archivo” o “Solo cámara”. El acta PDF usa “Solo archivo (PDF)” fijo.
+- En **Configuración del portal** cada documento tiene un **método de carga**: “Cámara o archivo” o “Solo cámara”. El acta de matrimonio, el CV y la planilla de luz usan “Solo archivo (PDF)” fijo.
 - Las imágenes se abren en un visor dentro de la ficha; los PDF se abren con el visor predeterminado del sistema.
 - Si no hay cámara o se niega el permiso, el empleado puede **elegir un archivo** cuando el admin lo permite.
 
