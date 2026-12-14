@@ -9,16 +9,17 @@ Panel de administración con **Wails v3 + Angular 22**; portal público con **Go
 - Ficha completa por empleado: identificación, datos personales, contacto, emergencia y datos laborales.
 - **Cédula y pasaporte obligatorios** en el alta/edición manual, con unicidad.
 - **Importación inicial desde JSON** con vista previa y una sola carga permitida.
-- **Cargas familiares** por empleado (hijos, cónyuge, padre/madre u otros) con edad calculada.
+- **Cargas familiares** por empleado (hijos, cónyuge, padre/madre u otros) con edad calculada y documento obligatorio: cédula o, si no tiene, acta de nacimiento (PDF o imagen).
+- Los documentos de cargas se pueden subir desde la ficha (el admin los aprueba al instante) o desde el portal (quedan pendientes de revisión del admin).
 - **Catálogo de documentos definido en código**: cédula frontal, cédula trasera, pasaporte, foto de perfil y acta de matrimonio (PDF obligatorio si el empleado no es soltero).
 - El **empleado los captura desde el portal** con cámara en vivo o subiendo un archivo, según lo permita el admin.
-- El **admin no sube archivos**: solo ve, descarga, abre los PDF con el visor del sistema y aprueba o rechaza cada documento con motivo.
+- En los documentos del empleado el **admin no sube archivos**: solo ve, descarga, abre los PDF con el visor del sistema y aprueba o rechaza cada documento con motivo. Los documentos de cargas familiares sí se pueden adjuntar desde la ficha.
 - **Versionado de documentos**: un reemplazo queda en espera y no invalida el documento vigente; al aprobarlo pasa a ser el vigente y el anterior queda en el historial. La ficha solo cuenta la última versión aprobada.
 - **Solicitud de actualización**: el admin puede pedir una nueva versión sin invalidar la vigente.
 - **Configuración antes de compartir**: qué datos puede editar el empleado, qué documentos ve y si puede elegir archivo o solo capturar en vivo.
 - Edad, antigüedad y estado de completitud calculados.
 - Credenciales del portal consultables y copiables por el administrador.
-- **Portal del empleado con dos secciones**: **Datos** (perfil editable) y **Archivos** (documentos).
+- **Portal del empleado con tres secciones**: **Datos** (perfil editable), **Archivos** (documentos del empleado) y **Cargas** (documentos de cargas familiares).
 - **Notificaciones persistentes** para admin y empleado: campana, badge y bandeja, con actualización en vivo en el admin y polling en el portal.
 - Login público por **usuario + contraseña**.
 - Un enlace temporal para todos los empleados.

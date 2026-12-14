@@ -12,10 +12,13 @@
     <nav class="portal-nav" aria-label="Secciones">
       <a href="/portal" class="portal-tab{{if eq .ActivePage "datos"}} active{{end}}">Datos</a>
       <a href="/portal/archivos" class="portal-tab{{if eq .ActivePage "archivos"}} active{{end}}">Archivos</a>
+      <a href="/portal/cargas" class="portal-tab{{if eq .ActivePage "cargas"}} active{{end}}">Cargas</a>
     </nav>
 
     {{if eq .ActivePage "archivos"}}
       {{template "docs" .}}
+    {{else if eq .ActivePage "cargas"}}
+      {{template "dependents" .}}
     {{else if eq .ActivePage "notificaciones"}}
       {{template "notifications" .}}
     {{else}}

@@ -305,8 +305,36 @@
                   }
                   @if (dep.Notes) { · {{ dep.Notes }} }
                 </span>
+                <span class="dep-doc-line">
+                  @if (dep.Document; as current) {
+                    <span class="badge green">{{ dependentDocLabel(current.Type) }} · Aprobado</span>
+                  }
+                  @if (dep.PendingDocument; as pending) {
+                    <span class="badge ochre">{{ dependentDocLabel(pending.Type) }} · Por revisar</span>
+                  }
+                  @if (dep.RejectedDocument; as rejected) {
+                    @if (!dep.Document && !dep.PendingDocument) {
+                      <span class="badge red">{{ dependentDocLabel(rejected.Type) }} · Rechazado</span>
+                    }
+                    <span class="cell-sub">Último rechazo: {{ rejected.ReviewNote || 'sin motivo' }}</span>
+                  }
+                  @if (!dep.Document && !dep.PendingDocument && !dep.RejectedDocument) {
+                    <span class="badge red">Documento pendiente</span>
+                  }
+                </span>
               </span>
-              <span class="file-actions">
+              <span class="file-actions dep-actions">
+                @if (dep.Document && dep.PendingDocument) {
+                  <button type="button" class="btn ghost sm" (click)="viewDependentDocument(dep.Document)">Ver vigente</button>
+                }
+                @if (primaryDependentDoc(dep); as doc) {
+                  <button type="button" class="btn ghost sm" (click)="viewDependentDocument(doc)">Ver</button>
+                  <button type="button" class="btn ghost sm" (click)="downloadDependentDocument(doc)">Descargar</button>
+                }
+                @if (dep.PendingDocument; as pending) {
+                  <button type="button" class="btn approve sm" (click)="reviewDependentDocument(pending, 'approved')">Aprobar</button>
+                  <button type="button" class="btn reject sm" (click)="reviewDependentDocument(pending, 'rejected')">Rechazar</button>
+                }
                 <button type="button" class="btn ghost sm" (click)="openDependent(dep)">Editar</button>
                 <button type="button" class="btn ghost sm" (click)="deleteDependent(dep)">Eliminar</button>
               </span>
@@ -334,7 +362,7 @@
 
 @if (dependentOpen()) {
   <div class="modal-backdrop" (click)="closeDependent()">
-    <div class="modal sm" (click)="$event.stopPropagation()">
+    <div class="modal dep-modal" (click)="$event.stopPropagation()">
       <div class="modal-head">
         <div>
           <h2 class="modal-title">{{ dependentEditing() ? 'Editar carga' : 'Nueva carga' }}</h2>
@@ -369,6 +397,59 @@
             <span class="label">Notas</span>
             <textarea class="textarea" formControlName="Notes" placeholder="Información adicional…"></textarea>
           </label>
+
+          <h3 class="form-section full">Documento de identidad de la carga</h3>
+
+          @if (dependentEditing(); as dep) {
+            @if (primaryDependentDoc(dep); as doc) {
+              <div class="field full dep-existing">
+                <span class="label">Documento actual</span>
+                <span class="dep-existing-line">
+                  <span class="badge {{ dependentReviewBadge(doc.ReviewStatus) }}">
+                    {{ dependentDocLabel(doc.Type) }} · {{ dependentReviewLabel(doc.ReviewStatus) }}
+                  </span>
+                  <span class="cell-sub">{{ doc.OriginalName }}</span>
+                </span>
+                @if (doc.ReviewNote) {
+                  <span class="error-text">Motivo: {{ doc.ReviewNote }}</span>
+                }
+              </div>
+            }
+          }
+
+          <label class="field">
+            <span class="label">Tipo de documento *</span>
+            <select class="select" [value]="dependentDocType()" (change)="onDependentDocType($event)">
+              @for (option of dependentDocTypes; track option.value) {
+                <option [value]="option.value" [selected]="dependentDocType() === option.value">{{ option.label }}</option>
+              }
+            </select>
+          </label>
+          <label class="field">
+            <span class="label">{{ dependentEditing() ? 'Adjuntar nuevo archivo' : 'Archivo *' }}</span>
+            <input
+              class="input dep-file-input"
+              type="file"
+              accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp"
+              (change)="onDependentFileSelected($event)"
+            />
+            <span class="hint">Sube la cédula. Si no tiene cédula, selecciona Acta de nacimiento.</span>
+          </label>
+          @if (dependentFileError()) {
+            <span class="error-text full">{{ dependentFileError() }}</span>
+          }
+          @if (dependentFileName()) {
+            <div class="field full dep-file-selected">
+              <span class="label">Archivo seleccionado</span>
+              <span class="dep-existing-line">
+                @if (dependentFilePreview()) {
+                  <img class="dep-file-preview" [src]="dependentFilePreview()" alt="Vista previa" />
+                }
+                <span class="cell-sub">{{ dependentFileName() }}</span>
+              </span>
+            </div>
+          }
+
           <div class="form-actions">
             <button type="button" class="btn ghost" (click)="closeDependent()">Cancelar</button>
             <button type="submit" class="btn" [disabled]="dependentBusy()">

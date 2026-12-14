@@ -57,6 +57,28 @@ export interface Dependent {
     "Notes": string;
     "CreatedAt": string;
     "UpdatedAt": string;
+    "Document": DependentDocument | null;
+    "PendingDocument": DependentDocument | null;
+    "RejectedDocument": DependentDocument | null;
+}
+
+/**
+ * DependentDocument is one submitted identity document for a dependent.
+ */
+export interface DependentDocument {
+    "ID": number;
+    "DependentID": number;
+    "UserID": number;
+    "Type": string;
+    "OriginalName": string;
+    "Mime": string;
+    "Size": number;
+    "Source": string;
+    "ReviewStatus": string;
+    "ReviewNote": string;
+    "ReviewedAt": string;
+    "UploadedAt": string;
+    "SupersededAt": string;
 }
 
 export interface DependentInput {
@@ -65,6 +87,10 @@ export interface DependentInput {
     "BirthDate": string;
     "DeclaredAge": number;
     "Notes": string;
+    "DocumentType": string;
+    "DocumentName": string;
+    "DocumentMime": string;
+    "DocumentDataBase64": string;
 }
 
 /**

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/base64"
 	"errors"
 	"testing"
 
@@ -232,10 +233,22 @@ func TestDependentCRUD(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	dep, err := users.CreateDependent(created.User.ID, model.DependentInput{
-		FullName:     "Lucía Pérez",
+	pdf := base64.StdEncoding.EncodeToString([]byte("%PDF-1.4 acta de nacimiento"))
+
+	if _, err := users.CreateDependent(created.User.ID, model.DependentInput{
+		FullName:     "Sin documento",
 		Relationship: model.RelationshipChild,
-		BirthDate:    "2015-05-10",
+	}); err == nil {
+		t.Fatal("dependent without document should fail")
+	}
+
+	dep, err := users.CreateDependent(created.User.ID, model.DependentInput{
+		FullName:           "Lucía Pérez",
+		Relationship:       model.RelationshipChild,
+		BirthDate:          "2015-05-10",
+		DocumentType:       model.DependentDocCedula,
+		DocumentName:       "cedula.pdf",
+		DocumentDataBase64: pdf,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -243,10 +256,16 @@ func TestDependentCRUD(t *testing.T) {
 	if dep.DeclaredAge == 0 {
 		t.Fatal("declared age should be derived from the birth date")
 	}
+	if dep.Document == nil || dep.Document.Type != model.DependentDocCedula || dep.Document.ReviewStatus != model.ReviewApproved {
+		t.Fatalf("admin document should be approved: %+v", dep.Document)
+	}
 
 	if _, err := users.CreateDependent(created.User.ID, model.DependentInput{
-		FullName:     "Sin relación",
-		Relationship: "Primo lejano",
+		FullName:           "Sin relación",
+		Relationship:       "Primo lejano",
+		DocumentType:       model.DependentDocCedula,
+		DocumentName:       "cedula.pdf",
+		DocumentDataBase64: pdf,
 	}); err == nil {
 		t.Fatal("invalid relationship should fail")
 	}
@@ -263,6 +282,9 @@ func TestDependentCRUD(t *testing.T) {
 	if updated.FullName != "Lucía Pérez Mora" || updated.Notes == "" {
 		t.Fatalf("updated = %+v", updated)
 	}
+	if updated.Document == nil {
+		t.Fatal("updating metadata should preserve the existing document")
+	}
 
 	if err := users.DeleteDependent(created.User.ID, dep.ID); err != nil {
 		t.Fatal(err)
@@ -270,6 +292,9 @@ func TestDependentCRUD(t *testing.T) {
 	list, err := users.ListDependents(created.User.ID)
 	if err != nil || len(list) != 0 {
 		t.Fatalf("dependents after delete = %+v, err = %v", list, err)
+	}
+	if docs, err := users.store.ListDependentDocumentRecords(dep.ID); err != nil || len(docs) != 0 {
+		t.Fatalf("dependent documents after delete = %+v, err = %v", docs, err)
 	}
 }
 

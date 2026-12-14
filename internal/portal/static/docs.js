@@ -16,6 +16,7 @@
 
   const MAX_SIDE = 1600;
   const JPEG_QUALITY = 0.85;
+  const staged = new Map();
 
   let stream = null;
   let currentCategory = '';
@@ -75,7 +76,7 @@
     stopStream();
     hideError();
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      showError('Este navegador no permite usar la cámara. Usa “Elegir imagen”.');
+      showError('Este navegador no permite usar la cámara. Usa “Elegir archivo”.');
       return;
     }
     facing = currentCapture === 'face' ? 'user' : 'environment';
@@ -95,7 +96,7 @@
       btnSwitch.hidden = false;
       await video.play().catch(function () {});
     } catch (err) {
-      showError('No se pudo abrir la cámara. Revisa el permiso o usa “Elegir imagen”.');
+      showError('No se pudo abrir la cámara. Revisa el permiso o usa “Elegir archivo”.');
     }
   }
 
@@ -176,10 +177,67 @@
     });
   }
 
-  async function upload(category, imageBlob, filename) {
+  function cardFor(category) {
+    return document.querySelector('[data-doc-card="' + category + '"]');
+  }
+
+  function renderStaged(category) {
+    const card = cardFor(category);
+    if (!card) return;
+    const box = card.querySelector('[data-selection]');
+    if (!box) return;
+    const entry = staged.get(category);
+    const name = box.querySelector('[data-selection-name]');
+    const thumb = box.querySelector('[data-selection-preview]');
+    const confirm = box.querySelector('[data-upload-confirm]');
+    const clear = box.querySelector('[data-selection-clear]');
+    if (!entry) {
+      if (name) name.textContent = 'Sin archivo seleccionado';
+      if (thumb) {
+        thumb.hidden = true;
+        thumb.removeAttribute('src');
+      }
+      if (confirm) confirm.disabled = true;
+      if (clear) clear.disabled = true;
+      return;
+    }
+    if (name) name.textContent = entry.filename || 'Archivo seleccionado';
+    if (thumb) {
+      if (entry.previewURL) {
+        thumb.src = entry.previewURL;
+        thumb.hidden = false;
+      } else {
+        thumb.hidden = true;
+        thumb.removeAttribute('src');
+      }
+    }
+    if (confirm) confirm.disabled = false;
+    if (clear) clear.disabled = false;
+  }
+
+  function setStaged(category, fileBlob, filename) {
+    const existing = staged.get(category);
+    if (existing && existing.previewURL) URL.revokeObjectURL(existing.previewURL);
+    const isImage = fileBlob.type && fileBlob.type.indexOf('image/') === 0;
+    staged.set(category, {
+      blob: fileBlob,
+      filename: filename || 'documento',
+      previewURL: isImage ? URL.createObjectURL(fileBlob) : '',
+    });
+    renderStaged(category);
+  }
+
+  function clearStaged(category) {
+    const existing = staged.get(category);
+    if (existing && existing.previewURL) URL.revokeObjectURL(existing.previewURL);
+    staged.delete(category);
+    renderStaged(category);
+  }
+
+  async function upload(category, fileBlob, filename) {
     const form = new FormData();
     form.append('_csrf', csrf());
-    form.append('image', imageBlob, filename || 'captura.jpg');
+    form.append('image', fileBlob, filename || 'captura.jpg');
     try {
       const response = await fetch('/portal/docs/' + encodeURIComponent(category), {
         method: 'POST',
@@ -187,7 +245,7 @@
         headers: { 'HX-Request': 'true' },
       });
       const html = await response.text();
-      if (!response.ok) throw new Error('No se pudo subir la imagen');
+      if (!response.ok) throw new Error('No se pudo subir el documento');
       const parsed = new DOMParser().parseFromString(html, 'text/html');
       const fresh = parsed.querySelector('#docs-card');
       const current = document.getElementById('docs-card');
@@ -198,10 +256,10 @@
       throw new Error('Respuesta no válida');
     } catch (err) {
       if (!modal.hidden) {
-        showError('No se pudo subir la imagen. Inténtalo de nuevo.');
+        showError('No se pudo subir el documento. Inténtalo de nuevo.');
         return false;
       }
-      alert('No se pudo subir la imagen. Inténtalo de nuevo.');
+      alert('No se pudo subir el documento. Inténtalo de nuevo.');
       return false;
     }
   }
@@ -217,18 +275,38 @@
     startCamera();
   });
   btnSwitch.addEventListener('click', startCamera);
-  btnSave.addEventListener('click', async function () {
+  btnSave.addEventListener('click', function () {
     if (!blob) return;
-    btnSave.disabled = true;
-    const ok = await upload(currentCategory, blob, 'captura.jpg');
-    btnSave.disabled = false;
-    if (ok) closeModal();
+    setStaged(currentCategory, blob, 'captura.jpg');
+    closeModal();
   });
 
-  document.addEventListener('click', function (event) {
+  document.addEventListener('click', async function (event) {
+    const confirm = event.target.closest('[data-upload-confirm]');
+    if (confirm) {
+      const category = confirm.dataset.uploadConfirm;
+      const entry = staged.get(category);
+      if (!entry) return;
+      confirm.disabled = true;
+      const ok = await upload(category, entry.blob, entry.filename);
+      if (ok) {
+        clearStaged(category);
+      } else {
+        confirm.disabled = false;
+      }
+      return;
+    }
+    const clear = event.target.closest('[data-selection-clear]');
+    if (clear) {
+      const category = clear.dataset.selectionClear;
+      const card = cardFor(category);
+      const input = card ? card.querySelector('[data-upload]') : null;
+      if (input) input.value = '';
+      clearStaged(category);
+      return;
+    }
     const button = event.target.closest('[data-doc]');
-    if (!button) return;
-    openModal(button.dataset.doc, button.dataset.capture, button.dataset.label);
+    if (button) openModal(button.dataset.doc, button.dataset.capture, button.dataset.label);
   });
 
   document.addEventListener('change', async function (event) {
@@ -240,10 +318,11 @@
     try {
       const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
       if (isPdf) {
-        await upload(category, file, file.name || 'documento.pdf');
+        setStaged(category, file, file.name || 'documento.pdf');
       } else {
         const jpeg = await fileToJpeg(file);
-        await upload(category, jpeg, 'imagen.jpg');
+        const base = (file.name || 'imagen').replace(/\.[^.]+$/, '');
+        setStaged(category, jpeg, base + '.jpg');
       }
     } catch (err) {
       alert('No se pudo procesar el archivo. Revisa que sea del tipo permitido.');

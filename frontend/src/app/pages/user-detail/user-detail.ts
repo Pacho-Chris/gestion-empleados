@@ -10,6 +10,7 @@ import {
   SettingsService,
   UserService,
   ageFrom,
+  bytesToBase64,
   copyText,
   credentialsMessage,
   describeError,
@@ -29,6 +30,7 @@ import {
   whatsappURL,
   type Catalog,
   type Dependent,
+  type DependentDocument,
   type DependentInput,
   type DocumentDef,
   type File as UserFile,
@@ -76,8 +78,18 @@ export class UserDetail implements OnInit {
   protected readonly dependentOpen = signal(false);
   protected readonly dependentBusy = signal(false);
   protected readonly dependentEditing = signal<Dependent | null>(null);
+  protected readonly dependentDocType = signal('cedula');
+  protected readonly dependentFileName = signal('');
+  protected readonly dependentFileMime = signal('');
+  protected readonly dependentFileData = signal('');
+  protected readonly dependentFilePreview = signal('');
+  protected readonly dependentFileError = signal('');
 
   protected readonly relationshipOptions = RELATIONSHIPS;
+  protected readonly dependentDocTypes = [
+    { value: 'cedula', label: 'Cédula' },
+    { value: 'birth_certificate', label: 'Acta de nacimiento' },
+  ] as const;
 
   protected readonly requiredDocs = computed(() => requiredDocCount(this.catalog(), this.user()));
   protected readonly approvedPercent = computed(() => {
@@ -492,6 +504,38 @@ export class UserDetail implements OnInit {
 
   // ---- cargas familiares ----
 
+  protected primaryDependentDoc(dep: Dependent): DependentDocument | null {
+    return dep.PendingDocument ?? dep.Document ?? dep.RejectedDocument ?? null;
+  }
+
+  protected dependentDocLabel(type: string | null | undefined): string {
+    if (type === 'birth_certificate') return 'Acta de nacimiento';
+    if (type === 'cedula') return 'Cédula';
+    return 'Documento';
+  }
+
+  protected dependentReviewLabel(status: string | null | undefined): string {
+    if (status === REVIEW_APPROVED) return 'Aprobado';
+    if (status === REVIEW_REJECTED) return 'Rechazado';
+    if (status === 'pending') return 'Por revisar';
+    return 'Pendiente';
+  }
+
+  protected dependentReviewBadge(status: string | null | undefined): string {
+    if (status === REVIEW_APPROVED) return 'green';
+    if (status === REVIEW_REJECTED) return 'red';
+    if (status === 'pending') return 'ochre';
+    return 'gray';
+  }
+
+  private clearDependentFile(): void {
+    this.dependentFileName.set('');
+    this.dependentFileMime.set('');
+    this.dependentFileData.set('');
+    this.dependentFilePreview.set('');
+    this.dependentFileError.set('');
+  }
+
   protected openDependent(dep?: Dependent): void {
     this.dependentEditing.set(dep ?? null);
     this.dependentForm.reset({
@@ -501,11 +545,52 @@ export class UserDetail implements OnInit {
       DeclaredAge: dep?.DeclaredAge ?? 0,
       Notes: dep?.Notes ?? '',
     });
+    const existing = dep ? this.primaryDependentDoc(dep) : null;
+    this.dependentDocType.set(existing?.Type || 'cedula');
+    this.clearDependentFile();
     this.dependentOpen.set(true);
   }
 
   protected closeDependent(): void {
     this.dependentOpen.set(false);
+    this.clearDependentFile();
+  }
+
+  protected onDependentDocType(event: Event): void {
+    this.dependentDocType.set((event.target as HTMLSelectElement).value);
+  }
+
+  protected async onDependentFileSelected(event: Event): Promise<void> {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file) {
+      this.clearDependentFile();
+      return;
+    }
+    this.dependentFileError.set('');
+    const allowed = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'];
+    if (!allowed.includes(file.type)) {
+      this.clearDependentFile();
+      this.dependentFileError.set('Usa un archivo PDF, JPG, PNG o WebP.');
+      input.value = '';
+      return;
+    }
+    if (file.size > 15 * 1024 * 1024) {
+      this.clearDependentFile();
+      this.dependentFileError.set('El archivo supera el máximo de 15 MB.');
+      input.value = '';
+      return;
+    }
+    try {
+      const data = bytesToBase64(await file.arrayBuffer());
+      this.dependentFileName.set(file.name);
+      this.dependentFileMime.set(file.type);
+      this.dependentFileData.set(data);
+      this.dependentFilePreview.set(file.type.startsWith('image/') ? `data:${file.type};base64,${data}` : '');
+    } catch {
+      this.clearDependentFile();
+      this.dependentFileError.set('No se pudo leer el archivo.');
+    }
   }
 
   protected async saveDependent(): Promise<void> {
@@ -513,11 +598,28 @@ export class UserDetail implements OnInit {
       this.dependentForm.markAllAsTouched();
       return;
     }
+    const editing = this.dependentEditing();
+    const existingDoc = editing ? this.primaryDependentDoc(editing) : null;
+    const hasNewFile = !!this.dependentFileData();
+    if (!editing && !hasNewFile) {
+      this.dependentFileError.set('Adjunta la cédula o el acta de nacimiento de la carga.');
+      return;
+    }
+    if (editing && existingDoc && existingDoc.Type !== this.dependentDocType() && !hasNewFile) {
+      this.dependentFileError.set('Adjunta un archivo nuevo para cambiar el tipo de documento.');
+      return;
+    }
     this.dependentBusy.set(true);
     this.error.set('');
+    this.dependentFileError.set('');
     try {
-      const input = this.dependentForm.getRawValue() as DependentInput;
-      const editing = this.dependentEditing();
+      const input: DependentInput = {
+        ...this.dependentForm.getRawValue(),
+        DocumentType: this.dependentDocType(),
+        DocumentName: this.dependentFileName(),
+        DocumentMime: this.dependentFileMime(),
+        DocumentDataBase64: this.dependentFileData(),
+      };
       if (editing) {
         await UserService.UpdateDependent(this.userID, editing.ID, input);
         this.notice.set('Carga actualizada.');
@@ -526,11 +628,54 @@ export class UserDetail implements OnInit {
         this.notice.set('Carga agregada.');
       }
       this.dependentOpen.set(false);
+      this.clearDependentFile();
       await this.loadDependents();
     } catch (err) {
       this.error.set(describeError(err));
     } finally {
       this.dependentBusy.set(false);
+    }
+  }
+
+  protected async reviewDependentDocument(doc: DependentDocument, status: string): Promise<void> {
+    let note = '';
+    if (status === REVIEW_REJECTED) {
+      const input = prompt('Motivo del rechazo (lo verá el empleado):');
+      if (input === null) return;
+      note = input.trim();
+      if (!note) {
+        this.error.set('Indica el motivo del rechazo.');
+        return;
+      }
+    }
+    try {
+      await UserService.ReviewDependentDocument(doc.ID, status, note);
+      await this.loadDependents();
+      this.notice.set(status === REVIEW_APPROVED ? 'Documento de la carga aprobado.' : 'Documento de la carga rechazado.');
+    } catch (err) {
+      this.error.set(describeError(err));
+    }
+  }
+
+  protected async viewDependentDocument(doc: DependentDocument): Promise<void> {
+    try {
+      if (doc.Mime.startsWith('image/')) {
+        const src = await UserService.DependentDocDataURL(doc.ID);
+        this.viewer.set({ label: `${this.dependentDocLabel(doc.Type)} · ${doc.OriginalName}`, src });
+        return;
+      }
+      await UserService.OpenDependentDocument(doc.ID);
+    } catch (err) {
+      this.error.set(describeError(err));
+    }
+  }
+
+  protected async downloadDependentDocument(doc: DependentDocument): Promise<void> {
+    try {
+      const path = await UserService.ExportDependentDocument(doc.ID);
+      if (path) this.notice.set(`Documento guardado en ${path}`);
+    } catch (err) {
+      this.error.set(describeError(err));
     }
   }
 

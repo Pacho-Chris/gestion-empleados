@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -297,6 +298,51 @@ func (s *UserService) ListDependents(userID int64) ([]model.Dependent, error) {
 	return s.store.ListDependents(userID)
 }
 
+type dependentDocumentUpload struct {
+	Type string
+	Name string
+	Mime string
+	Data []byte
+	Ext  string
+}
+
+func decodeDependentDocument(in model.DependentInput) (dependentDocumentUpload, error) {
+	docType := strings.TrimSpace(in.DocumentType)
+	if !model.IsValidDependentDocumentType(docType) {
+		return dependentDocumentUpload{}, fmt.Errorf("selecciona el tipo de documento de la carga")
+	}
+	raw := strings.TrimSpace(in.DocumentDataBase64)
+	if raw == "" {
+		return dependentDocumentUpload{}, fmt.Errorf("adjunta la cédula o el acta de nacimiento de la carga")
+	}
+	if strings.HasPrefix(raw, "data:") {
+		if idx := strings.Index(raw, ","); idx >= 0 {
+			raw = raw[idx+1:]
+		}
+	}
+	data, err := base64.StdEncoding.DecodeString(raw)
+	if err != nil || len(data) == 0 {
+		return dependentDocumentUpload{}, fmt.Errorf("el archivo no es válido")
+	}
+	if int64(len(data)) > model.MaxDependentDocumentSize {
+		return dependentDocumentUpload{}, fmt.Errorf("el archivo supera el máximo permitido (15 MB)")
+	}
+	mime := http.DetectContentType(data)
+	ext, ok := model.DependentDocumentExtension(mime)
+	if !ok {
+		return dependentDocumentUpload{}, fmt.Errorf("formato no admitido: usa PDF, JPG, PNG o WebP")
+	}
+	name := storage.SanitizeName(in.DocumentName)
+	if strings.TrimSpace(name) == "" || name == "archivo" {
+		name = "documento" + ext
+	}
+	return dependentDocumentUpload{Type: docType, Name: name, Mime: mime, Data: data, Ext: ext}, nil
+}
+
+func hasDependentDocumentInput(in model.DependentInput) bool {
+	return strings.TrimSpace(in.DocumentDataBase64) != "" || strings.TrimSpace(in.DocumentName) != ""
+}
+
 func (s *UserService) CreateDependent(userID int64, in model.DependentInput) (model.Dependent, error) {
 	if _, err := s.store.GetUser(userID); err != nil {
 		return model.Dependent{}, err
@@ -305,15 +351,36 @@ func (s *UserService) CreateDependent(userID int64, in model.DependentInput) (mo
 	if err != nil {
 		return model.Dependent{}, err
 	}
+	upload, err := decodeDependentDocument(in)
+	if err != nil {
+		return model.Dependent{}, err
+	}
 	created, err := s.store.CreateDependent(userID, dep)
 	if err != nil {
 		return model.Dependent{}, err
 	}
+	stored, hash, size, err := s.storage.Save(userID, upload.Data)
+	if err != nil {
+		_ = s.store.DeleteDependent(userID, created.ID)
+		return model.Dependent{}, err
+	}
+	if _, err := s.store.StageDependentDocument(userID, created.ID, upload.Type, stored, upload.Name, upload.Mime, hash, size, "admin", model.ReviewApproved); err != nil {
+		_ = s.storage.Delete(userID, stored)
+		_ = s.store.DeleteDependent(userID, created.ID)
+		return model.Dependent{}, err
+	}
 	_ = s.store.AddAudit("admin", "dependent.create", "dependent", created.FullName)
-	return created, nil
+	return s.store.GetDependent(created.ID)
 }
 
 func (s *UserService) UpdateDependent(userID, dependentID int64, in model.DependentInput) (model.Dependent, error) {
+	current, err := s.store.GetDependent(dependentID)
+	if err != nil {
+		return model.Dependent{}, err
+	}
+	if current.UserID != userID {
+		return model.Dependent{}, store.ErrNotFound
+	}
 	dep, err := validateDependentInput(in)
 	if err != nil {
 		return model.Dependent{}, err
@@ -330,16 +397,133 @@ func (s *UserService) UpdateDependent(userID, dependentID int64, in model.Depend
 	if err := s.store.UpdateDependent(userID, updated); err != nil {
 		return model.Dependent{}, err
 	}
+	if hasDependentDocumentInput(in) {
+		upload, err := decodeDependentDocument(in)
+		if err != nil {
+			return model.Dependent{}, err
+		}
+		stored, hash, size, err := s.storage.Save(userID, upload.Data)
+		if err != nil {
+			return model.Dependent{}, err
+		}
+		if _, err := s.store.StageDependentDocument(userID, dependentID, upload.Type, stored, upload.Name, upload.Mime, hash, size, "admin", model.ReviewApproved); err != nil {
+			_ = s.storage.Delete(userID, stored)
+			return model.Dependent{}, err
+		}
+	}
 	_ = s.store.AddAudit("admin", "dependent.update", "dependent", updated.FullName)
 	return s.store.GetDependent(dependentID)
 }
 
 func (s *UserService) DeleteDependent(userID, dependentID int64) error {
+	docs, err := s.store.ListDependentDocumentRecords(dependentID)
+	if err != nil {
+		return err
+	}
 	if err := s.store.DeleteDependent(userID, dependentID); err != nil {
 		return err
 	}
+	for _, doc := range docs {
+		if doc.UserID == userID {
+			_ = s.storage.Delete(userID, doc.StoredName)
+		}
+	}
 	_ = s.store.AddAudit("admin", "dependent.delete", "dependent", fmt.Sprintf("#%d", dependentID))
 	return nil
+}
+
+func (s *UserService) ReviewDependentDocument(id int64, status, note string) (model.DependentDocument, error) {
+	if status != model.ReviewApproved && status != model.ReviewRejected {
+		return model.DependentDocument{}, fmt.Errorf("estado de revisión no válido")
+	}
+	note = strings.TrimSpace(note)
+	if status == model.ReviewRejected && note == "" {
+		return model.DependentDocument{}, fmt.Errorf("indica el motivo del rechazo")
+	}
+	var (
+		doc model.DependentDocument
+		err error
+	)
+	if status == model.ReviewApproved {
+		doc, err = s.store.ApproveDependentDocument(id)
+	} else {
+		doc, err = s.store.RejectDependentDocument(id, note)
+	}
+	if err != nil {
+		return model.DependentDocument{}, err
+	}
+	_ = s.store.AddAudit("admin", "dependent_document."+status, "dependent_document", fmt.Sprintf("#%d", id))
+	return doc, nil
+}
+
+func (s *UserService) DependentDocDataURL(id int64) (string, error) {
+	rec, err := s.store.GetDependentDocumentRecord(id)
+	if err != nil {
+		return "", err
+	}
+	if !strings.HasPrefix(rec.Mime, "image/") {
+		return "", fmt.Errorf("el documento no es una imagen")
+	}
+	data, err := s.storage.Read(rec.UserID, rec.StoredName)
+	if err != nil {
+		return "", err
+	}
+	return "data:" + rec.Mime + ";base64," + base64.StdEncoding.EncodeToString(data), nil
+}
+
+func (s *UserService) OpenDependentDocument(id int64) error {
+	rec, err := s.store.GetDependentDocumentRecord(id)
+	if err != nil {
+		return err
+	}
+	data, err := s.storage.Read(rec.UserID, rec.StoredName)
+	if err != nil {
+		return err
+	}
+	dir, err := os.UserCacheDir()
+	if err != nil || dir == "" {
+		dir = os.TempDir()
+	}
+	dir = filepath.Join(dir, brand.DataDir, "previews")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return err
+	}
+	ext, ok := model.DependentDocumentExtension(rec.Mime)
+	if !ok {
+		ext = ".bin"
+	}
+	path := filepath.Join(dir, fmt.Sprintf("dependent-%d-%s%s", rec.ID, rec.Type, ext))
+	if err := os.WriteFile(path, data, 0o600); err != nil {
+		return err
+	}
+	_ = s.store.AddAudit("admin", "dependent_document.open", "dependent_document", fmt.Sprintf("#%d", id))
+	return application.Get().Browser.OpenFile(path)
+}
+
+func (s *UserService) ExportDependentDocument(id int64) (string, error) {
+	rec, err := s.store.GetDependentDocumentRecord(id)
+	if err != nil {
+		return "", err
+	}
+	data, err := s.storage.Read(rec.UserID, rec.StoredName)
+	if err != nil {
+		return "", err
+	}
+	path, err := application.Get().Dialog.SaveFile().
+		SetFilename(rec.OriginalName).
+		AddFilter("Todos los archivos", "*").
+		PromptForSingleSelection()
+	if err != nil {
+		return "", err
+	}
+	if path == "" {
+		return "", nil
+	}
+	if err := os.WriteFile(path, data, 0o600); err != nil {
+		return "", err
+	}
+	_ = s.store.AddAudit("admin", "dependent_document.download", "dependent_document", rec.OriginalName)
+	return path, nil
 }
 
 func validateDependentInput(in model.DependentInput) (store.NewDependent, error) {

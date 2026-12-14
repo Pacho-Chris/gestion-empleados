@@ -192,6 +192,12 @@ func TestPortalLoginProfileAndDocuments(t *testing.T) {
 	if !strings.Contains(docsPage, `data-upload="cedula_front"`) {
 		t.Fatal("default policy should allow choosing a file")
 	}
+	if !strings.Contains(docsPage, `data-upload-confirm="cedula_front"`) || !strings.Contains(docsPage, "Subir documento") {
+		t.Fatal("documents should show an explicit upload confirmation button")
+	}
+	if !strings.Contains(docsPage, "/static/docs.js?v=") {
+		t.Fatal("portal assets should be versioned to avoid stale cached scripts")
+	}
 	if strings.Contains(docsPage, `capture="environment"`) {
 		t.Fatal("file picker must not force the camera")
 	}
@@ -408,6 +414,152 @@ func TestPortalPdfDocument(t *testing.T) {
 	status, body = postDoc(t, client, base, "marriage_certificate", page, pngBytes)
 	if status != http.StatusOK || !strings.Contains(body, "Formato no admitido") {
 		t.Fatalf("image in PDF slot: code=%d body=%s", status, body)
+	}
+}
+
+func postDependentDoc(t *testing.T, client *http.Client, base string, dependentID int64, csrf, docType, filename string, data []byte) (int, string) {
+	t.Helper()
+	var buf bytes.Buffer
+	writer := multipart.NewWriter(&buf)
+	if csrf != "" {
+		if err := writer.WriteField("_csrf", csrf); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if docType != "" {
+		if err := writer.WriteField("doc_type", docType); err != nil {
+			t.Fatal(err)
+		}
+	}
+	part, err := writer.CreateFormFile("document", filename)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := part.Write(data); err != nil {
+		t.Fatal(err)
+	}
+	writer.Close()
+
+	req, err := http.NewRequest(http.MethodPost, base+"/portal/cargas/"+strconv.FormatInt(dependentID, 10)+"/documento", &buf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Content-Type", writer.FormDataContentType())
+	resp, err := client.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	return resp.StatusCode, string(body)
+}
+
+func TestPortalDependentDocumentUpload(t *testing.T) {
+	_, srv, st, userID := setup(t)
+	dep, err := st.CreateDependent(userID, store.NewDependent{
+		FullName:     "Lucía Pérez",
+		Relationship: model.RelationshipChild,
+		BirthDate:    "2015-05-10",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	client := newClient(t)
+	base := srv.URL
+	login(t, client, base)
+
+	code, page := getBody(t, client, base+"/portal/cargas")
+	if code != http.StatusOK || !strings.Contains(page, "Cargas familiares") || !strings.Contains(page, "Lucía Pérez") {
+		t.Fatalf("dependents page: code=%d body=%s", code, page)
+	}
+	if !strings.Contains(page, ">Cargas</a>") {
+		t.Fatal("portal navigation missing Cargas tab")
+	}
+	if !strings.Contains(page, "Documento pendiente") && !strings.Contains(page, "Pendiente") {
+		t.Fatal("missing dependent document should show pending state")
+	}
+	csrf := portalCSRF(t, client, base)
+
+	status, body := postDependentDoc(t, client, base, dep.ID, csrf, "cedula", "cedula.pdf", []byte("%PDF-1.4 acta"))
+	if status != http.StatusOK || !strings.Contains(body, "Queda pendiente de revisión") {
+		t.Fatalf("dependent upload: code=%d body=%s", status, body)
+	}
+	updated, err := st.GetDependent(dep.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if updated.PendingDocument == nil || updated.PendingDocument.Type != model.DependentDocCedula {
+		t.Fatalf("pending document = %+v", updated.PendingDocument)
+	}
+	if updated.Document != nil {
+		t.Fatal("portal upload must not be auto-approved")
+	}
+
+	status, body = postDependentDoc(t, client, base, dep.ID, csrf, "cedula", "cedula.pdf", []byte("%PDF-1.4 otra"))
+	if status != http.StatusConflict || !strings.Contains(body, "Ya hay un documento en revisión") {
+		t.Fatalf("duplicate pending upload: code=%d body=%s", status, body)
+	}
+
+	// Another employee cannot upload to this dependent.
+	hash, _ := auth.HashPassword("secret123")
+	other, err := st.CreateUser(store.NewUser{
+		Username:       "otro.usuario",
+		FullName:       "Otro Usuario",
+		CedulaNumber:   "9999999999",
+		PassportNumber: "ZZ999999",
+		PasswordHash:   hash,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	otherDep, err := st.CreateDependent(other.ID, store.NewDependent{FullName: "Hija", Relationship: model.RelationshipChild})
+	if err != nil {
+		t.Fatal(err)
+	}
+	status, body = postDependentDoc(t, client, base, otherDep.ID, csrf, model.DependentDocBirthCertificate, "acta.pdf", []byte("%PDF-1.4 acta"))
+	if status != http.StatusNotFound || !strings.Contains(body, "no encontrada") {
+		t.Fatalf("cross-user upload: code=%d body=%s", status, body)
+	}
+
+	// After approval the portal shows the approved state.
+	if _, err := st.ApproveDependentDocument(updated.PendingDocument.ID); err != nil {
+		t.Fatal(err)
+	}
+	_, page = getBody(t, client, base+"/portal/cargas")
+	if !strings.Contains(page, "Aprobado") || !strings.Contains(page, "Cédula") {
+		t.Fatalf("approved document not rendered: %s", page)
+	}
+}
+
+func TestPortalDependentDocumentValidation(t *testing.T) {
+	_, srv, st, userID := setup(t)
+	dep, err := st.CreateDependent(userID, store.NewDependent{FullName: "Mateo", Relationship: model.RelationshipChild})
+	if err != nil {
+		t.Fatal(err)
+	}
+	client := newClient(t)
+	base := srv.URL
+	login(t, client, base)
+	csrf := portalCSRF(t, client, base)
+
+	status, body := postDependentDoc(t, client, base, dep.ID, "", model.DependentDocCedula, "cedula.pdf", []byte("%PDF-1.4 x"))
+	if status != http.StatusBadRequest || !strings.Contains(body, "ha caducado") {
+		t.Fatalf("missing csrf: code=%d body=%s", status, body)
+	}
+	status, body = postDependentDoc(t, client, base, dep.ID, csrf, "pasaporte", "cedula.pdf", []byte("%PDF-1.4 x"))
+	if status != http.StatusBadRequest || !strings.Contains(body, "Selecciona Cédula o Acta de nacimiento") {
+		t.Fatalf("invalid type: code=%d body=%s", status, body)
+	}
+	status, body = postDependentDoc(t, client, base, dep.ID, csrf, model.DependentDocCedula, "nota.txt", []byte("esto no es un documento"))
+	if status != http.StatusBadRequest || !strings.Contains(body, "Formato no admitido") {
+		t.Fatalf("invalid mime: code=%d body=%s", status, body)
+	}
+	user, err := st.GetDependent(dep.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if user.PendingDocument != nil || user.Document != nil {
+		t.Fatal("invalid uploads must not be stored")
 	}
 }
 

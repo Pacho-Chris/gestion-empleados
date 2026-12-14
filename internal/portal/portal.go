@@ -2,6 +2,7 @@ package portal
 
 import (
 	"context"
+	"crypto/sha256"
 	"crypto/subtle"
 	"embed"
 	"encoding/json"
@@ -109,6 +110,7 @@ type pageData struct {
 	DocsTotal           int
 	DocsApproved        int
 	DocsPending         int
+	Dependents          []model.Dependent
 	Sections            []FieldSection
 	ReadOnly            []Field
 	ActivePage          string
@@ -117,14 +119,27 @@ type pageData struct {
 	Sharing             bool
 }
 
+func staticAssetVersion() string {
+	h := sha256.New()
+	for _, name := range []string{"static/portal.css", "static/docs.js", "static/htmx.min.js"} {
+		if data, err := fs.ReadFile(staticFS, name); err == nil {
+			_, _ = h.Write(data)
+		}
+	}
+	return fmt.Sprintf("%x", h.Sum(nil))[:10]
+}
+
 func New(st *store.Store, stg *storage.Storage, addr string) (*Server, error) {
+	assetVersion := staticAssetVersion()
 	funcs := template.FuncMap{
-		"bytes":     formatBytes,
-		"date":      formatDate,
-		"day":       formatDay,
-		"short":     shortName,
-		"brandName": func() string { return brand.Name },
-		"brandLogo": func() string { return brand.Logo },
+		"bytes":        formatBytes,
+		"date":         formatDate,
+		"day":          formatDay,
+		"short":        shortName,
+		"brandName":    func() string { return brand.Name },
+		"brandLogo":    func() string { return brand.Logo },
+		"docTypeLabel": model.DependentDocumentLabel,
+		"assetVersion": func() string { return assetVersion },
 	}
 	tpl, err := template.New("").Funcs(funcs).ParseFS(templateFS, "templates/*.html")
 	if err != nil {
@@ -221,12 +236,14 @@ func (s *Server) routes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /login", s.handleLogin)
 	mux.HandleFunc("GET /portal", s.handleProfilePage)
 	mux.HandleFunc("GET /portal/archivos", s.handleDocumentsPage)
+	mux.HandleFunc("GET /portal/cargas", s.handleDependentsPage)
 	mux.HandleFunc("GET /portal/notificaciones", s.handleNotificationsPage)
 	mux.HandleFunc("GET /portal/notificaciones/contador", s.handleNotificationCount)
 	mux.HandleFunc("POST /portal/notificaciones/{id}/leer", s.handleNotificationRead)
 	mux.HandleFunc("POST /portal/notificaciones/leer-todas", s.handleNotificationsReadAll)
 	mux.HandleFunc("POST /portal/profile", s.handleProfile)
 	mux.HandleFunc("POST /portal/docs/{category}", s.handleDocumentUpload)
+	mux.HandleFunc("POST /portal/cargas/{id}/documento", s.handleDependentDocumentUpload)
 	mux.HandleFunc("POST /portal/logout", s.handleLogout)
 }
 
@@ -349,6 +366,27 @@ func (s *Server) handleDocumentsPage(w http.ResponseWriter, r *http.Request) {
 	s.render(w, "portal.html", data, http.StatusOK)
 }
 
+func (s *Server) handleDependentsPage(w http.ResponseWriter, r *http.Request) {
+	info, ok := s.currentSession(r)
+	if !ok {
+		http.Redirect(w, r, "/", http.StatusSeeOther)
+		return
+	}
+	s.renderDependents(w, info, "", "", http.StatusOK)
+}
+
+func (s *Server) renderDependents(w http.ResponseWriter, info store.SessionInfo, errMsg, notice string, status int) {
+	data, err := s.pageFor(info, "Cargas familiares")
+	if err != nil {
+		s.render(w, "closed.html", pageData{Title: "Error", Error: err.Error()}, http.StatusInternalServerError)
+		return
+	}
+	data.ActivePage = "cargas"
+	data.Error = errMsg
+	data.Notice = notice
+	s.render(w, "portal.html", data, status)
+}
+
 func (s *Server) handleNotificationsPage(w http.ResponseWriter, r *http.Request) {
 	info, ok := s.currentSession(r)
 	if !ok {
@@ -418,7 +456,7 @@ func (s *Server) handleNotificationsReadAll(w http.ResponseWriter, r *http.Reque
 
 func safeNotificationNext(next string) string {
 	switch next {
-	case "/portal", "/portal/archivos", "/portal/notificaciones":
+	case "/portal", "/portal/archivos", "/portal/cargas", "/portal/notificaciones":
 		return next
 	default:
 		return "/portal/notificaciones"
@@ -537,6 +575,79 @@ func (s *Server) renderDocsOrProfile(w http.ResponseWriter, templateName string,
 }
 
 // --- documents ---
+
+func (s *Server) handleDependentDocumentUpload(w http.ResponseWriter, r *http.Request) {
+	info, ok := s.currentSession(r)
+	if !ok {
+		http.Error(w, "No autorizado", http.StatusUnauthorized)
+		return
+	}
+	dependentID, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		s.renderDependents(w, info, "Carga familiar no válida.", "", http.StatusNotFound)
+		return
+	}
+	dep, err := s.store.GetDependent(dependentID)
+	if err != nil || dep.UserID != info.UserID {
+		s.renderDependents(w, info, "Carga familiar no encontrada.", "", http.StatusNotFound)
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, model.MaxDependentDocumentSize+(1<<20))
+	if err := r.ParseMultipartForm(model.MaxDependentDocumentSize); err != nil {
+		s.renderDependents(w, info, "El archivo es demasiado grande o no es válido.", "", http.StatusBadRequest)
+		return
+	}
+	if !validCSRF(r, info.CSRF) {
+		s.renderDependents(w, info, "La sesión del formulario ha caducado. Recarga la página.", "", http.StatusBadRequest)
+		return
+	}
+	if dep.PendingDocument != nil {
+		s.renderDependents(w, info, "Ya hay un documento en revisión para esta carga.", "", http.StatusConflict)
+		return
+	}
+	docType := strings.TrimSpace(r.FormValue("doc_type"))
+	if !model.IsValidDependentDocumentType(docType) {
+		s.renderDependents(w, info, "Selecciona Cédula o Acta de nacimiento.", "", http.StatusBadRequest)
+		return
+	}
+	file, header, err := r.FormFile("document")
+	if err != nil {
+		s.renderDependents(w, info, "Selecciona un archivo.", "", http.StatusBadRequest)
+		return
+	}
+	defer file.Close()
+	data, err := io.ReadAll(io.LimitReader(file, model.MaxDependentDocumentSize+1))
+	if err != nil || len(data) == 0 {
+		s.renderDependents(w, info, "No se pudo leer el archivo.", "", http.StatusBadRequest)
+		return
+	}
+	if int64(len(data)) > model.MaxDependentDocumentSize {
+		s.renderDependents(w, info, "El archivo supera el máximo permitido (15 MB).", "", http.StatusBadRequest)
+		return
+	}
+	mimeType := http.DetectContentType(data)
+	ext, allowed := model.DependentDocumentExtension(mimeType)
+	if !allowed {
+		s.renderDependents(w, info, "Formato no admitido: usa PDF, JPG, PNG o WebP.", "", http.StatusBadRequest)
+		return
+	}
+	originalName := storage.SanitizeName(header.Filename)
+	if strings.TrimSpace(originalName) == "" || originalName == "archivo" {
+		originalName = "documento" + ext
+	}
+	stored, hash, size, err := s.storage.Save(info.UserID, data)
+	if err != nil {
+		s.renderDependents(w, info, "No se pudo guardar el archivo.", "", http.StatusInternalServerError)
+		return
+	}
+	if _, err := s.store.StageDependentDocument(info.UserID, dependentID, docType, stored, originalName, mimeType, hash, size, "portal", model.ReviewPending); err != nil {
+		_ = s.storage.Delete(info.UserID, stored)
+		s.renderDependents(w, info, err.Error(), "", http.StatusBadRequest)
+		return
+	}
+	_ = s.store.AddAudit("user", "dependent_document.upload", "dependent_document", fmt.Sprintf("#%d · %s", dependentID, docType))
+	s.renderDependents(w, info, "", model.DependentDocumentLabel(docType)+" enviada. Queda pendiente de revisión.", http.StatusOK)
+}
 
 func (s *Server) handleDocumentUpload(w http.ResponseWriter, r *http.Request) {
 	info, ok := s.currentSession(r)
@@ -690,6 +801,11 @@ func (s *Server) pageFor(info store.SessionInfo, title string) (pageData, error)
 		Sharing: true,
 	}
 	data.Docs, data.DocsPresent, data.DocsTotal, data.DocsApproved, data.DocsPending = buildDocSlots(policy, files, user)
+	dependents, err := s.store.ListDependents(info.UserID)
+	if err != nil {
+		return pageData{}, err
+	}
+	data.Dependents = dependents
 	data.Sections = buildFieldSections(policy, user, nil)
 	data.ReadOnly = buildReadOnlyFields(policy, user)
 	if unread, countErr := s.store.UnreadNotificationCount(model.AudienceUser, info.UserID); countErr == nil {
@@ -1023,6 +1139,7 @@ func (s *Server) clearSessionCookie(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) render(w http.ResponseWriter, name string, data pageData, status int) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(status)
 	if err := s.templates.ExecuteTemplate(w, name, data); err != nil {
 		log.Printf("portal: render %s: %v", name, err)

@@ -24,6 +24,11 @@ const (
 	RelationshipOther   = "Otro"
 	DependentAgeMax     = 130
 	DependentNameMaxLen = 160
+
+	// Dependent identity document types and limits.
+	DependentDocCedula           = "cedula"
+	DependentDocBirthCertificate = "birth_certificate"
+	MaxDependentDocumentSize     = 15 << 20
 )
 
 // SingleMaritalStatusValues lists the normalized values treated as single.
@@ -87,26 +92,77 @@ type User struct {
 	DocsPending      int
 }
 
+// DependentDocument is one submitted identity document for a dependent.
+type DependentDocument struct {
+	ID           int64
+	DependentID  int64
+	UserID       int64
+	Type         string
+	OriginalName string
+	Mime         string
+	Size         int64
+	Source       string
+	ReviewStatus string
+	ReviewNote   string
+	ReviewedAt   string
+	UploadedAt   string
+	SupersededAt string
+}
+
 // Dependent is a family member registered under an employee (the "Cargas"
 // section of the ficha).
 type Dependent struct {
-	ID           int64
-	UserID       int64
-	FullName     string
-	Relationship string
-	BirthDate    string
-	DeclaredAge  int
-	Notes        string
-	CreatedAt    string
-	UpdatedAt    string
+	ID               int64
+	UserID           int64
+	FullName         string
+	Relationship     string
+	BirthDate        string
+	DeclaredAge      int
+	Notes            string
+	CreatedAt        string
+	UpdatedAt        string
+	Document         *DependentDocument
+	PendingDocument  *DependentDocument
+	RejectedDocument *DependentDocument
 }
 
 type DependentInput struct {
-	FullName     string
-	Relationship string
-	BirthDate    string
-	DeclaredAge  int
-	Notes        string
+	FullName           string
+	Relationship       string
+	BirthDate          string
+	DeclaredAge        int
+	Notes              string
+	DocumentType       string
+	DocumentName       string
+	DocumentMime       string
+	DocumentDataBase64 string
+}
+
+func IsValidDependentDocumentType(value string) bool {
+	return value == DependentDocCedula || value == DependentDocBirthCertificate
+}
+
+func DependentDocumentLabel(value string) string {
+	switch value {
+	case DependentDocCedula:
+		return "Cédula"
+	case DependentDocBirthCertificate:
+		return "Acta de nacimiento"
+	default:
+		return "Documento"
+	}
+}
+
+var DependentDocumentExtensions = map[string]string{
+	"application/pdf": ".pdf",
+	"image/jpeg":      ".jpg",
+	"image/png":       ".png",
+	"image/webp":      ".webp",
+}
+
+func DependentDocumentExtension(mime string) (string, bool) {
+	ext, ok := DependentDocumentExtensions[mime]
+	return ext, ok
 }
 
 // PortalCredentials is the admin-only view of an employee's portal access.

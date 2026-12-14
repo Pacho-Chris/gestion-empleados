@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/base64"
 	"strings"
 	"testing"
 
@@ -187,6 +188,80 @@ func TestSingleEmployeeExemptFromMarriageCertificate(t *testing.T) {
 	}
 	if u.DocsUploaded != 0 || u.DocsApproved != 0 || u.DocsPending != 0 {
 		t.Fatalf("single employee marriage certificate should not count: uploaded=%d approved=%d pending=%d", u.DocsUploaded, u.DocsApproved, u.DocsPending)
+	}
+}
+
+func TestDependentDocumentReviewFlow(t *testing.T) {
+	users, _, st, stg := newServices(t)
+	created, err := users.Create(UserInput{
+		Username:       "cargas",
+		FullName:       "Ana Cargas",
+		CedulaNumber:   "0302030405",
+		PassportNumber: "AD123456",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	pdf := base64.StdEncoding.EncodeToString([]byte("%PDF-1.4 acta de nacimiento"))
+	dep, err := users.CreateDependent(created.User.ID, model.DependentInput{
+		FullName:           "Hijo Uno",
+		Relationship:       model.RelationshipChild,
+		DocumentType:       model.DependentDocBirthCertificate,
+		DocumentName:       "acta.pdf",
+		DocumentDataBase64: pdf,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if dep.Document == nil || dep.Document.Type != model.DependentDocBirthCertificate {
+		t.Fatalf("admin document = %+v", dep.Document)
+	}
+
+	// Portal uploads become pending until the admin approves them.
+	stored, hash, size, err := stg.Save(created.User.ID, []byte("%PDF-1.4 cedula"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	pending, err := st.StageDependentDocument(created.User.ID, dep.ID, model.DependentDocCedula, stored, "cedula.pdf", "application/pdf", hash, size, "portal", model.ReviewPending)
+	if err != nil {
+		t.Fatal(err)
+	}
+	list, _ := users.ListDependents(created.User.ID)
+	if len(list) != 1 || list[0].Document == nil || list[0].PendingDocument == nil {
+		t.Fatalf("dependent with pending replacement = %+v", list)
+	}
+	if _, err := users.ReviewDependentDocument(pending.ID, model.ReviewRejected, ""); err == nil {
+		t.Fatal("reject without note should fail")
+	}
+	if _, err := users.ReviewDependentDocument(pending.ID, model.ReviewRejected, "La cédula no es legible"); err != nil {
+		t.Fatal(err)
+	}
+	list, _ = users.ListDependents(created.User.ID)
+	if list[0].Document == nil || list[0].PendingDocument != nil || list[0].RejectedDocument == nil {
+		t.Fatalf("dependent after rejection = %+v", list[0])
+	}
+
+	stored2, hash2, size2, err := stg.Save(created.User.ID, []byte("%PDF-1.4 cedula nueva"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	pending2, err := st.StageDependentDocument(created.User.ID, list[0].ID, model.DependentDocCedula, stored2, "cedula2.pdf", "application/pdf", hash2, size2, "portal", model.ReviewPending)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := users.ReviewDependentDocument(pending2.ID, model.ReviewApproved, ""); err != nil {
+		t.Fatal(err)
+	}
+	list, _ = users.ListDependents(created.User.ID)
+	if list[0].Document == nil || list[0].Document.ID != pending2.ID || list[0].Document.Type != model.DependentDocCedula || list[0].PendingDocument != nil {
+		t.Fatalf("dependent after approval = %+v", list[0])
+	}
+
+	if err := users.DeleteDependent(created.User.ID, list[0].ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := users.DependentDocDataURL(pending2.ID); err == nil {
+		t.Fatal("deleted dependent document should not be available")
 	}
 }
 

@@ -98,6 +98,25 @@
 .list-main > span { font-size: 11px; color: var(--muted); }
 
 .file-actions { display: flex; gap: 5px; flex: 0 0 auto; }
+.dependent-row { flex-wrap: wrap; }
+.dep-actions { flex-wrap: wrap; justify-content: flex-end; }
+.dep-doc-line { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-top: 4px; }
+.dep-doc-line .cell-sub { margin-top: 0; }
+
+.dep-modal { width: min(580px, 100%); }
+.dep-existing,
+.dep-file-selected { gap: 4px; }
+.dep-existing-line { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.dep-existing-line .cell-sub { margin-top: 0; }
+.dep-file-input { padding: 6px; background: var(--paper-2); font-size: 11px; }
+.dep-file-preview {
+  width: 86px;
+  height: 62px;
+  object-fit: cover;
+  border: 1px solid var(--rule);
+  border-radius: 2px;
+  background: var(--paper-2);
+}
 
 /* ---------- visor de imágenes ---------- */
 

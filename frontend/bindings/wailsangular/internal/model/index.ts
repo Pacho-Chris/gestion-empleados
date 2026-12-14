@@ -11,6 +11,7 @@ export type {
     Catalog,
     CreatedUser,
     Dependent,
+    DependentDocument,
     DependentInput,
     DocumentDef,
     FieldDef,

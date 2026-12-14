@@ -7,9 +7,9 @@
   <meta name="color-scheme" content="light">
   <meta name="theme-color" content="#15211d">
   <title>{{.Title}} · {{brandName}}</title>
-  <link rel="stylesheet" href="/static/portal.css">
-  <script src="/static/htmx.min.js" defer></script>
-  <script src="/static/docs.js" defer></script>
+  <link rel="stylesheet" href="/static/portal.css?v={{assetVersion}}">
+  <script src="/static/htmx.min.js?v={{assetVersion}}" defer></script>
+  <script src="/static/docs.js?v={{assetVersion}}" defer></script>
 </head>
 <body>
 {{end}}
@@ -151,7 +151,7 @@
 
   <div class="docs-grid">
     {{range .Docs}}
-    <article class="doc-card {{.Status}}">
+    <article class="doc-card {{.Status}}" data-doc-card="{{.Key}}">
       <div class="doc-head">
         <strong>{{.Label}}</strong>
         <span class="status {{.Status}}">{{.StatusLabel}}</span>
@@ -177,6 +177,24 @@
       {{if and (not .FileOnly) (not .AllowUpload)}}
       <p class="doc-meta">Solo se puede capturar en vivo.</p>
       {{end}}
+      <div class="doc-selection" data-selection="{{.Key}}">
+        <span class="doc-selection-hint">Elige o toma una foto y luego pulsa Subir documento.</span>
+        <div class="doc-selection-file">
+          <img class="doc-selection-preview" data-selection-preview alt="Vista previa" hidden>
+          <span class="doc-selection-name" data-selection-name>Sin archivo seleccionado</span>
+        </div>
+        <div class="doc-selection-actions">
+          <button type="button" class="btn sm" data-upload-confirm="{{.Key}}" disabled>
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M12 16V4"></path>
+              <path d="m7 9 5-5 5 5"></path>
+              <path d="M4 17v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2"></path>
+            </svg>
+            Subir documento
+          </button>
+          <button type="button" class="btn ghost sm" data-selection-clear="{{.Key}}" disabled>Quitar</button>
+        </div>
+      </div>
       <div class="doc-actions">
         {{if not .FileOnly}}
         <button type="button" class="btn sm" data-doc="{{.Key}}" data-capture="{{.Capture}}" data-label="{{.Label}}">
@@ -195,6 +213,83 @@
   </div>
 
   <input type="hidden" id="docs-csrf" value="{{.CSRF}}">
+</section>
+{{end}}
+
+{{define "dependents"}}
+<section id="dependents-card" class="card upload-card">
+  <div class="upload-head">
+    <div>
+      <h2>Cargas familiares</h2>
+      <p>Sube la cédula de cada carga o, si no tiene, el acta de nacimiento.</p>
+    </div>
+  </div>
+
+  {{if .Error}}<div class="alert error">{{.Error}}</div>{{end}}
+  {{if .Notice}}<div class="alert success">{{.Notice}}</div>{{end}}
+
+  {{if .Dependents}}
+  <div class="docs-grid">
+    {{range .Dependents}}
+    <article class="doc-card {{if .PendingDocument}}pending{{else if .Document}}approved{{else if .RejectedDocument}}rejected{{else}}missing{{end}}">
+      <div class="doc-head">
+        <div>
+          <strong>{{.FullName}}</strong>
+          <span class="muted">{{.Relationship}}{{if .BirthDate}} · {{day .BirthDate}}{{end}}</span>
+        </div>
+        {{if .PendingDocument}}
+        <span class="status pending">En revisión</span>
+        {{else if .Document}}
+        <span class="status approved">Aprobado</span>
+        {{else if .RejectedDocument}}
+        <span class="status rejected">Rechazado</span>
+        {{else}}
+        <span class="status missing">Pendiente</span>
+        {{end}}
+      </div>
+
+      {{if .Document}}
+      <p class="doc-meta">{{docTypeLabel .Document.Type}} · aprobado el {{date .Document.ReviewedAt}}</p>
+      {{end}}
+      {{if .PendingDocument}}
+      <p class="doc-meta">{{docTypeLabel .PendingDocument.Type}} · enviado el {{date .PendingDocument.UploadedAt}}</p>
+      {{end}}
+      {{if and .RejectedDocument (not .PendingDocument)}}
+      <p class="doc-note">Último intento rechazado{{if .RejectedDocument.ReviewNote}}: {{.RejectedDocument.ReviewNote}}{{end}}</p>
+      {{end}}
+
+      {{if .PendingDocument}}
+      <p class="doc-meta">Ya hay un documento en revisión. Espera la aprobación del administrador.</p>
+      {{else}}
+      <form method="post" action="/portal/cargas/{{.ID}}/documento" enctype="multipart/form-data" class="dep-upload">
+        <input type="hidden" name="_csrf" value="{{$.CSRF}}">
+        <label class="field">
+          <span>Tipo de documento</span>
+          <select class="input" name="doc_type">
+            <option value="cedula">Cédula</option>
+            <option value="birth_certificate">Acta de nacimiento</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>Archivo (PDF, JPG, PNG o WebP · máx. 15 MB)</span>
+          <input class="input dep-file" type="file" name="document" accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp" required>
+        </label>
+        <button class="btn dep-submit" type="submit">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M12 16V4"></path>
+            <path d="m7 9 5-5 5 5"></path>
+            <path d="M4 17v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2"></path>
+          </svg>
+          {{if .Document}}Reemplazar documento{{else}}Subir documento{{end}}
+        </button>
+      </form>
+      {{end}}
+    </article>
+    {{end}}
+  </div>
+  {{else}}
+  <p class="empty">El administrador aún no ha registrado cargas familiares.</p>
+  {{end}}
 </section>
 {{end}}
 
