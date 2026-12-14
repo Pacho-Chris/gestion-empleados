@@ -331,6 +331,8 @@ h2 { font-size: 15px; font-weight: 600; letter-spacing: -0.01em; }
   font-size: 12px;
 }
 .dep-upload .dep-submit svg { flex: 0 0 auto; }
+.role-current { margin-bottom: 12px; }
+.role-upload { margin-bottom: 4px; }
 .doc-actions .btn { padding: 6px 10px; font-size: 11px; border-radius: 2px; }
 .doc-selection {
   display: flex;

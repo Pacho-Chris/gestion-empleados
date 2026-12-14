@@ -37,6 +37,10 @@ export function ExportDependentDocument(id: number): $CancellablePromise<string>
     return $Call.ByID(1662341914, id);
 }
 
+export function ExportRoleDocument(id: number): $CancellablePromise<string> {
+    return $Call.ByID(344820845, id);
+}
+
 export function GeneratePassword(): $CancellablePromise<string> {
     return $Call.ByID(3056841804);
 }
@@ -53,8 +57,16 @@ export function ListDependents(userID: number): $CancellablePromise<model$0.Depe
     return $Call.ByID(1109746110, userID);
 }
 
+export function ListRoles(userID: number): $CancellablePromise<model$0.EmployeeRole[] | null> {
+    return $Call.ByID(2968195883, userID);
+}
+
 export function OpenDependentDocument(id: number): $CancellablePromise<void> {
     return $Call.ByID(537359380, id);
+}
+
+export function OpenRoleDocument(id: number): $CancellablePromise<void> {
+    return $Call.ByID(2274639115, id);
 }
 
 export function ResetPassword(id: number): $CancellablePromise<model$0.ResetPasswordResult> {
@@ -71,6 +83,14 @@ export function RevealPassword(id: number): $CancellablePromise<model$0.PortalCr
 
 export function ReviewDependentDocument(id: number, status: string, note: string): $CancellablePromise<model$0.DependentDocument> {
     return $Call.ByID(4047179212, id, status, note);
+}
+
+export function ReviewRole(id: number, status: string, note: string): $CancellablePromise<model$0.EmployeeRole> {
+    return $Call.ByID(3625509614, id, status, note);
+}
+
+export function RoleDocDataURL(id: number): $CancellablePromise<string> {
+    return $Call.ByID(2092843809, id);
 }
 
 export function SetStatus(id: number, status: string): $CancellablePromise<void> {

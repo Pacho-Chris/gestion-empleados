@@ -111,6 +111,22 @@ export interface DocumentDef {
 }
 
 /**
+ * EmployeeRole is one monthly payroll role uploaded by the employee.
+ */
+export interface EmployeeRole {
+    "ID": number;
+    "UserID": number;
+    "Period": string;
+    "OriginalName": string;
+    "Mime": string;
+    "Size": number;
+    "ReviewStatus": string;
+    "ReviewNote": string;
+    "UploadedAt": string;
+    "ReviewedAt": string;
+}
+
+/**
  * FieldDef defines a user field that the admin may allow the employee to edit
  * from the portal. Identity and employment data are intentionally absent.
  */

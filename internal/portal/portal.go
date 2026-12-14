@@ -6,11 +6,13 @@ import (
 	"crypto/subtle"
 	"embed"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"html/template"
 	"io"
 	"io/fs"
 	"log"
+	"mime"
 	"net"
 	"net/http"
 	"regexp"
@@ -111,6 +113,9 @@ type pageData struct {
 	DocsApproved        int
 	DocsPending         int
 	Dependents          []model.Dependent
+	Roles               []model.EmployeeRole
+	CurrentPeriod       string
+	CurrentRole         *model.EmployeeRole
 	Sections            []FieldSection
 	ReadOnly            []Field
 	ActivePage          string
@@ -132,14 +137,16 @@ func staticAssetVersion() string {
 func New(st *store.Store, stg *storage.Storage, addr string) (*Server, error) {
 	assetVersion := staticAssetVersion()
 	funcs := template.FuncMap{
-		"bytes":        formatBytes,
-		"date":         formatDate,
-		"day":          formatDay,
-		"short":        shortName,
-		"brandName":    func() string { return brand.Name },
-		"brandLogo":    func() string { return brand.Logo },
-		"docTypeLabel": model.DependentDocumentLabel,
-		"assetVersion": func() string { return assetVersion },
+		"bytes":           formatBytes,
+		"date":            formatDate,
+		"day":             formatDay,
+		"short":           shortName,
+		"brandName":       func() string { return brand.Name },
+		"brandLogo":       func() string { return brand.Logo },
+		"docTypeLabel":    model.DependentDocumentLabel,
+		"rolePeriodLabel": formatRolePeriod,
+		"roleStatusLabel": roleStatusLabel,
+		"assetVersion":    func() string { return assetVersion },
 	}
 	tpl, err := template.New("").Funcs(funcs).ParseFS(templateFS, "templates/*.html")
 	if err != nil {
@@ -237,6 +244,7 @@ func (s *Server) routes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /portal", s.handleProfilePage)
 	mux.HandleFunc("GET /portal/archivos", s.handleDocumentsPage)
 	mux.HandleFunc("GET /portal/cargas", s.handleDependentsPage)
+	mux.HandleFunc("GET /portal/roles", s.handleRolesPage)
 	mux.HandleFunc("GET /portal/notificaciones", s.handleNotificationsPage)
 	mux.HandleFunc("GET /portal/notificaciones/contador", s.handleNotificationCount)
 	mux.HandleFunc("POST /portal/notificaciones/{id}/leer", s.handleNotificationRead)
@@ -244,6 +252,8 @@ func (s *Server) routes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /portal/profile", s.handleProfile)
 	mux.HandleFunc("POST /portal/docs/{category}", s.handleDocumentUpload)
 	mux.HandleFunc("POST /portal/cargas/{id}/documento", s.handleDependentDocumentUpload)
+	mux.HandleFunc("POST /portal/roles", s.handleRoleUpload)
+	mux.HandleFunc("GET /portal/roles/{id}/archivo", s.handleRoleFile)
 	mux.HandleFunc("POST /portal/logout", s.handleLogout)
 }
 
@@ -387,6 +397,27 @@ func (s *Server) renderDependents(w http.ResponseWriter, info store.SessionInfo,
 	s.render(w, "portal.html", data, status)
 }
 
+func (s *Server) handleRolesPage(w http.ResponseWriter, r *http.Request) {
+	info, ok := s.currentSession(r)
+	if !ok {
+		http.Redirect(w, r, "/", http.StatusSeeOther)
+		return
+	}
+	s.renderRoles(w, info, "", "", http.StatusOK)
+}
+
+func (s *Server) renderRoles(w http.ResponseWriter, info store.SessionInfo, errMsg, notice string, status int) {
+	data, err := s.pageFor(info, "Roles")
+	if err != nil {
+		s.render(w, "closed.html", pageData{Title: "Error", Error: err.Error()}, http.StatusInternalServerError)
+		return
+	}
+	data.ActivePage = "roles"
+	data.Error = errMsg
+	data.Notice = notice
+	s.render(w, "portal.html", data, status)
+}
+
 func (s *Server) handleNotificationsPage(w http.ResponseWriter, r *http.Request) {
 	info, ok := s.currentSession(r)
 	if !ok {
@@ -456,7 +487,7 @@ func (s *Server) handleNotificationsReadAll(w http.ResponseWriter, r *http.Reque
 
 func safeNotificationNext(next string) string {
 	switch next {
-	case "/portal", "/portal/archivos", "/portal/cargas", "/portal/notificaciones":
+	case "/portal", "/portal/archivos", "/portal/cargas", "/portal/roles", "/portal/notificaciones":
 		return next
 	default:
 		return "/portal/notificaciones"
@@ -649,6 +680,116 @@ func (s *Server) handleDependentDocumentUpload(w http.ResponseWriter, r *http.Re
 	s.renderDependents(w, info, "", model.DependentDocumentLabel(docType)+" enviada. Queda pendiente de revisión.", http.StatusOK)
 }
 
+func (s *Server) handleRoleUpload(w http.ResponseWriter, r *http.Request) {
+	info, ok := s.currentSession(r)
+	if !ok {
+		http.Error(w, "No autorizado", http.StatusUnauthorized)
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, model.MaxRoleDocumentSize+(1<<20))
+	if err := r.ParseMultipartForm(model.MaxRoleDocumentSize); err != nil {
+		s.renderRoles(w, info, "El archivo es demasiado grande o no es válido.", "", http.StatusBadRequest)
+		return
+	}
+	if !validCSRF(r, info.CSRF) {
+		s.renderRoles(w, info, "La sesión del formulario ha caducado. Recarga la página.", "", http.StatusBadRequest)
+		return
+	}
+	period := time.Now().Format("2006-01")
+	existing, err := s.store.GetRoleForPeriod(info.UserID, period)
+	if err == nil && existing.ReviewStatus == model.ReviewApproved {
+		s.renderRoles(w, info, store.ErrRoleLocked.Error(), "", http.StatusConflict)
+		return
+	}
+	if err != nil && !errors.Is(err, store.ErrNotFound) {
+		s.renderRoles(w, info, "No se pudo consultar el rol del mes.", "", http.StatusInternalServerError)
+		return
+	}
+	replacing := err == nil && existing.ID != 0
+	file, header, err := r.FormFile("document")
+	if err != nil {
+		s.renderRoles(w, info, "Selecciona un archivo.", "", http.StatusBadRequest)
+		return
+	}
+	defer file.Close()
+	data, err := io.ReadAll(io.LimitReader(file, model.MaxRoleDocumentSize+1))
+	if err != nil || len(data) == 0 {
+		s.renderRoles(w, info, "No se pudo leer el archivo.", "", http.StatusBadRequest)
+		return
+	}
+	if int64(len(data)) > model.MaxRoleDocumentSize {
+		s.renderRoles(w, info, "El archivo supera el máximo permitido (15 MB).", "", http.StatusBadRequest)
+		return
+	}
+	mimeType := http.DetectContentType(data)
+	ext, allowed := model.RoleDocumentExtension(mimeType)
+	if !allowed {
+		s.renderRoles(w, info, "Formato no admitido: usa PDF, JPG, PNG o WebP.", "", http.StatusBadRequest)
+		return
+	}
+	originalName := storage.SanitizeName(header.Filename)
+	if strings.TrimSpace(originalName) == "" || originalName == "archivo" {
+		originalName = "rol-" + period + ext
+	}
+	stored, hash, size, err := s.storage.Save(info.UserID, data)
+	if err != nil {
+		s.renderRoles(w, info, "No se pudo guardar el archivo.", "", http.StatusInternalServerError)
+		return
+	}
+	_, oldStored, err := s.store.SaveRoleUpload(info.UserID, period, stored, originalName, mimeType, hash, size)
+	if err != nil {
+		_ = s.storage.Delete(info.UserID, stored)
+		if errors.Is(err, store.ErrRoleLocked) {
+			s.renderRoles(w, info, err.Error(), "", http.StatusConflict)
+			return
+		}
+		s.renderRoles(w, info, "No se pudo guardar el rol.", "", http.StatusInternalServerError)
+		return
+	}
+	if oldStored != "" {
+		_ = s.storage.Delete(info.UserID, oldStored)
+	}
+	_ = s.store.AddAudit("user", "role.upload", "role", fmt.Sprintf("%s · %s", period, mimeType))
+	notice := "Rol de " + formatRolePeriod(period) + " enviado. Queda pendiente de revisión."
+	if replacing {
+		notice = "Rol de " + formatRolePeriod(period) + " actualizado. Queda pendiente de revisión."
+	}
+	s.renderRoles(w, info, "", notice, http.StatusOK)
+}
+
+func (s *Server) handleRoleFile(w http.ResponseWriter, r *http.Request) {
+	info, ok := s.currentSession(r)
+	if !ok {
+		http.NotFound(w, r)
+		return
+	}
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	rec, err := s.store.GetRoleRecord(id)
+	if err != nil || rec.UserID != info.UserID || rec.ReviewStatus != model.ReviewApproved {
+		http.NotFound(w, r)
+		return
+	}
+	data, err := s.storage.Read(rec.UserID, rec.StoredName)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	disposition := "inline"
+	if r.URL.Query().Get("descargar") == "1" {
+		disposition = "attachment"
+	}
+	w.Header().Set("Content-Type", rec.Mime)
+	if cd := mime.FormatMediaType(disposition, map[string]string{"filename": rec.OriginalName}); cd != "" {
+		w.Header().Set("Content-Disposition", cd)
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	_, _ = w.Write(data)
+}
+
 func (s *Server) handleDocumentUpload(w http.ResponseWriter, r *http.Request) {
 	info, ok := s.currentSession(r)
 	if !ok {
@@ -806,6 +947,19 @@ func (s *Server) pageFor(info store.SessionInfo, title string) (pageData, error)
 		return pageData{}, err
 	}
 	data.Dependents = dependents
+	roles, err := s.store.ListRoles(info.UserID)
+	if err != nil {
+		return pageData{}, err
+	}
+	data.Roles = roles
+	data.CurrentPeriod = time.Now().Format("2006-01")
+	for i := range roles {
+		if roles[i].Period == data.CurrentPeriod {
+			role := roles[i]
+			data.CurrentRole = &role
+			break
+		}
+	}
 	data.Sections = buildFieldSections(policy, user, nil)
 	data.ReadOnly = buildReadOnlyFields(policy, user)
 	if unread, countErr := s.store.UnreadNotificationCount(model.AudienceUser, info.UserID); countErr == nil {
@@ -1190,6 +1344,30 @@ func cacheStatic(next http.Handler) http.Handler {
 		w.Header().Set("Cache-Control", "public, max-age=3600")
 		next.ServeHTTP(w, r)
 	})
+}
+
+var roleMonthNames = []string{
+	"Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",
+	"Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre",
+}
+
+func formatRolePeriod(period string) string {
+	t, err := time.Parse("2006-01", period)
+	if err != nil {
+		return period
+	}
+	return roleMonthNames[t.Month()-1] + " " + strconv.Itoa(t.Year())
+}
+
+func roleStatusLabel(status string) string {
+	switch status {
+	case model.ReviewApproved:
+		return "Aprobado"
+	case model.ReviewRejected:
+		return "Rechazado"
+	default:
+		return "En revisión"
+	}
 }
 
 func formatBytes(n int64) string {

@@ -33,6 +33,7 @@ import {
   type DependentDocument,
   type DependentInput,
   type DocumentDef,
+  type EmployeeRole,
   type File as UserFile,
   type PortalCredentials,
   type PortalPolicy,
@@ -55,6 +56,7 @@ export class UserDetail implements OnInit {
 
   protected readonly user = signal<User | null>(null);
   protected readonly dependents = signal<Dependent[]>([]);
+  protected readonly roles = signal<EmployeeRole[]>([]);
   protected readonly documents = signal<UserFile[]>([]);
   protected readonly catalog = signal<Catalog | null>(null);
   protected readonly policy = signal<PortalPolicy | null>(null);
@@ -213,15 +215,17 @@ export class UserDetail implements OnInit {
     this.loading.set(true);
     this.error.set('');
     try {
-      const [user, dependents, documents, catalog, policy] = await Promise.all([
+      const [user, dependents, roles, documents, catalog, policy] = await Promise.all([
         UserService.Get(this.userID),
         UserService.ListDependents(this.userID),
+        UserService.ListRoles(this.userID),
         FileService.List(this.userID),
         SettingsService.Catalog(),
         SettingsService.GetPortalPolicy(),
       ]);
       this.user.set(user);
       this.dependents.set(dependents ?? []);
+      this.roles.set(roles ?? []);
       this.documents.set(documents ?? []);
       this.catalog.set(catalog);
       this.policy.set(policy);
@@ -694,6 +698,70 @@ export class UserDetail implements OnInit {
     try {
       this.dependents.set((await UserService.ListDependents(this.userID)) ?? []);
       await this.refreshCounts();
+    } catch (err) {
+      this.error.set(describeError(err));
+    }
+  }
+
+  // ---- roles mensuales ----
+
+  protected rolePeriodLabel(period: string): string {
+    const [year, month] = period.split('-').map(Number);
+    if (!year || !month) return period;
+    const label = new Intl.DateTimeFormat('es-EC', { month: 'long', year: 'numeric' }).format(
+      new Date(year, month - 1, 1),
+    );
+    return label.charAt(0).toUpperCase() + label.slice(1);
+  }
+
+  private async loadRoles(): Promise<void> {
+    try {
+      this.roles.set((await UserService.ListRoles(this.userID)) ?? []);
+    } catch (err) {
+      this.error.set(describeError(err));
+    }
+  }
+
+  protected async reviewRole(role: EmployeeRole, status: string): Promise<void> {
+    let note = '';
+    if (status === REVIEW_REJECTED) {
+      const input = prompt('Motivo del rechazo (lo verá el empleado):');
+      if (input === null) return;
+      note = input.trim();
+      if (!note) {
+        this.error.set('Indica el motivo del rechazo.');
+        return;
+      }
+    }
+    try {
+      await UserService.ReviewRole(role.ID, status, note);
+      await this.loadRoles();
+      this.notice.set(status === REVIEW_APPROVED ? 'Rol aprobado.' : 'Rol rechazado.');
+    } catch (err) {
+      this.error.set(describeError(err));
+    }
+  }
+
+  protected async viewRole(role: EmployeeRole): Promise<void> {
+    try {
+      if (role.Mime.startsWith('image/')) {
+        const src = await UserService.RoleDocDataURL(role.ID);
+        this.viewer.set({
+          label: `Rol de ${this.rolePeriodLabel(role.Period)} · ${role.OriginalName}`,
+          src,
+        });
+        return;
+      }
+      await UserService.OpenRoleDocument(role.ID);
+    } catch (err) {
+      this.error.set(describeError(err));
+    }
+  }
+
+  protected async downloadRole(role: EmployeeRole): Promise<void> {
+    try {
+      const path = await UserService.ExportRoleDocument(role.ID);
+      if (path) this.notice.set(`Rol guardado en ${path}`);
     } catch (err) {
       this.error.set(describeError(err));
     }

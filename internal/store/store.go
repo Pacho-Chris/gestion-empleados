@@ -16,11 +16,12 @@ import (
 var (
 	ErrNotFound        = errors.New("not found")
 	ErrAlreadyImported = errors.New("la carga inicial ya se realizó")
+	ErrRoleLocked      = errors.New("el rol de este mes ya está aprobado y no se puede modificar")
 )
 
-// schemaVersion identifies the current schema. Version 3 is migrated in place
-// to add dependent documents; older schemas are recreated as before.
-const schemaVersion = 4
+// schemaVersion identifies the current schema. Versions 3 and 4 are migrated
+// in place; older schemas are recreated as before.
+const schemaVersion = 5
 
 type Store struct {
 	db *sql.DB
@@ -116,6 +117,11 @@ type DependentDocumentRecord struct {
 	StoredName string
 }
 
+type RoleRecord struct {
+	model.EmployeeRole
+	StoredName string
+}
+
 func Open(path string) (*Store, error) {
 	dsn := fmt.Sprintf("file:%s?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_pragma=foreign_keys(1)", path)
 	db, err := sql.Open("sqlite", dsn)
@@ -137,14 +143,15 @@ func Open(path string) (*Store, error) {
 
 func (s *Store) Close() error { return s.db.Close() }
 
-// migrate creates the current schema. Version 3 upgrades in place adding
-// dependent_documents; older development schemas are recreated.
+// migrate creates the current schema. Versions 3 and 4 upgrade in place;
+// older development schemas are recreated.
 func (s *Store) migrate() error {
 	var version int
 	_ = s.db.QueryRow(`PRAGMA user_version`).Scan(&version)
-	if version != 0 && version != 3 && version != schemaVersion {
+	if version != 0 && version != 3 && version != 4 && version != schemaVersion {
 		log.Printf("store: esquema antiguo (v%d), recreando base de datos", version)
 		if _, err := s.db.Exec(`
+			DROP TABLE IF EXISTS employee_roles;
 			DROP TABLE IF EXISTS dependent_documents;
 			DROP TABLE IF EXISTS notifications;
 			DROP TABLE IF EXISTS dependents;
@@ -241,6 +248,24 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_dependent_documents_current ON dependent_do
 CREATE UNIQUE INDEX IF NOT EXISTS uq_dependent_documents_pending ON dependent_documents(dependent_id)
 	WHERE review_status = 'pending';
 
+CREATE TABLE IF NOT EXISTS employee_roles (
+	id            INTEGER PRIMARY KEY AUTOINCREMENT,
+	user_id       INTEGER NOT NULL,
+	period        TEXT NOT NULL,
+	stored_name   TEXT NOT NULL,
+	original_name TEXT NOT NULL,
+	mime          TEXT NOT NULL DEFAULT 'application/octet-stream',
+	size          INTEGER NOT NULL,
+	sha256        TEXT NOT NULL,
+	review_status TEXT NOT NULL DEFAULT 'pending',
+	review_note   TEXT NOT NULL DEFAULT '',
+	reviewed_at   INTEGER NOT NULL DEFAULT 0,
+	uploaded_at   INTEGER NOT NULL,
+	FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_employee_roles_user ON employee_roles(user_id, period);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_employee_roles_period ON employee_roles(user_id, period);
+
 CREATE TABLE IF NOT EXISTS files (
 	id            INTEGER PRIMARY KEY AUTOINCREMENT,
 	user_id       INTEGER NOT NULL,
@@ -315,7 +340,7 @@ CREATE INDEX IF NOT EXISTS idx_notifications_admin ON notifications(audience, re
 CREATE INDEX IF NOT EXISTS idx_notifications_user ON notifications(user_id, read_at, created_at);
 CREATE INDEX IF NOT EXISTS idx_notifications_dedupe ON notifications(audience, user_id, dedupe_key, read_at);
 
-PRAGMA user_version = 4;
+PRAGMA user_version = 5;
 `); err != nil {
 		return err
 	}
@@ -937,6 +962,154 @@ func (s *Store) RejectDependentDocument(id int64, note string) (model.DependentD
 		return model.DependentDocument{}, err
 	}
 	return s.GetDependentDocument(id)
+}
+
+// --- monthly roles ---
+
+func scanRole(row scanner) (model.EmployeeRole, error) {
+	var r model.EmployeeRole
+	var reviewed, uploaded int64
+	err := row.Scan(&r.ID, &r.UserID, &r.Period, &r.OriginalName, &r.Mime, &r.Size,
+		&r.ReviewStatus, &r.ReviewNote, &reviewed, &uploaded)
+	if errors.Is(err, sql.ErrNoRows) {
+		return r, ErrNotFound
+	}
+	if err != nil {
+		return r, err
+	}
+	r.ReviewedAt = formatTime(reviewed)
+	r.UploadedAt = formatTime(uploaded)
+	return r, nil
+}
+
+func (s *Store) ListRoles(userID int64) ([]model.EmployeeRole, error) {
+	rows, err := s.db.Query(`SELECT id, user_id, period, original_name, mime, size,
+		review_status, review_note, reviewed_at, uploaded_at
+		FROM employee_roles WHERE user_id = ? ORDER BY period DESC, id DESC`, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := make([]model.EmployeeRole, 0)
+	for rows.Next() {
+		r, err := scanRole(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, r)
+	}
+	return out, rows.Err()
+}
+
+func (s *Store) GetRole(id int64) (model.EmployeeRole, error) {
+	row := s.db.QueryRow(`SELECT id, user_id, period, original_name, mime, size,
+		review_status, review_note, reviewed_at, uploaded_at FROM employee_roles WHERE id = ?`, id)
+	return scanRole(row)
+}
+
+func (s *Store) GetRoleRecord(id int64) (RoleRecord, error) {
+	row := s.db.QueryRow(`SELECT id, user_id, period, original_name, mime, size,
+		review_status, review_note, reviewed_at, uploaded_at, stored_name
+		FROM employee_roles WHERE id = ?`, id)
+	var rec RoleRecord
+	var reviewed, uploaded int64
+	err := row.Scan(&rec.ID, &rec.UserID, &rec.Period, &rec.OriginalName, &rec.Mime, &rec.Size,
+		&rec.ReviewStatus, &rec.ReviewNote, &reviewed, &uploaded, &rec.StoredName)
+	if errors.Is(err, sql.ErrNoRows) {
+		return rec, ErrNotFound
+	}
+	if err != nil {
+		return rec, err
+	}
+	rec.ReviewedAt = formatTime(reviewed)
+	rec.UploadedAt = formatTime(uploaded)
+	return rec, nil
+}
+
+func (s *Store) GetRoleForPeriod(userID int64, period string) (model.EmployeeRole, error) {
+	row := s.db.QueryRow(`SELECT id, user_id, period, original_name, mime, size,
+		review_status, review_note, reviewed_at, uploaded_at
+		FROM employee_roles WHERE user_id = ? AND period = ?`, userID, period)
+	return scanRole(row)
+}
+
+// SaveRoleUpload inserts a pending role or replaces a pending/rejected role
+// for the same month. Approved roles are immutable. It returns the previous
+// stored file name when an existing pending/rejected upload is replaced.
+func (s *Store) SaveRoleUpload(userID int64, period, storedName, originalName, mime, sha string, size int64) (model.EmployeeRole, string, error) {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return model.EmployeeRole{}, "", err
+	}
+	defer tx.Rollback()
+
+	now := time.Now().Unix()
+	var id int64
+	var status, oldStored string
+	err = tx.QueryRow(`SELECT id, review_status, stored_name FROM employee_roles WHERE user_id = ? AND period = ?`, userID, period).Scan(&id, &status, &oldStored)
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+		res, err := tx.Exec(`INSERT INTO employee_roles
+			(user_id, period, stored_name, original_name, mime, size, sha256, review_status,
+			 review_note, reviewed_at, uploaded_at)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, '', 0, ?)`,
+			userID, period, storedName, originalName, mime, size, sha, model.ReviewPending, now)
+		if err != nil {
+			return model.EmployeeRole{}, "", err
+		}
+		id, _ = res.LastInsertId()
+		oldStored = ""
+	case err != nil:
+		return model.EmployeeRole{}, "", err
+	case status == model.ReviewApproved:
+		return model.EmployeeRole{}, "", ErrRoleLocked
+	default:
+		if _, err := tx.Exec(`UPDATE employee_roles SET
+			stored_name = ?, original_name = ?, mime = ?, size = ?, sha256 = ?,
+			review_status = ?, review_note = '', reviewed_at = 0, uploaded_at = ?
+			WHERE id = ?`,
+			storedName, originalName, mime, size, sha, model.ReviewPending, now, id); err != nil {
+			return model.EmployeeRole{}, "", err
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return model.EmployeeRole{}, "", err
+	}
+	role, err := s.GetRole(id)
+	if err != nil {
+		return model.EmployeeRole{}, "", err
+	}
+	return role, oldStored, nil
+}
+
+func (s *Store) ApproveRole(id int64) (model.EmployeeRole, error) {
+	role, err := s.GetRole(id)
+	if err != nil {
+		return model.EmployeeRole{}, err
+	}
+	if role.ReviewStatus != model.ReviewPending {
+		return model.EmployeeRole{}, fmt.Errorf("el rol no está pendiente de revisión")
+	}
+	if _, err := s.db.Exec(`UPDATE employee_roles SET review_status = ?, review_note = '', reviewed_at = ? WHERE id = ?`,
+		model.ReviewApproved, time.Now().Unix(), id); err != nil {
+		return model.EmployeeRole{}, err
+	}
+	return s.GetRole(id)
+}
+
+func (s *Store) RejectRole(id int64, note string) (model.EmployeeRole, error) {
+	role, err := s.GetRole(id)
+	if err != nil {
+		return model.EmployeeRole{}, err
+	}
+	if role.ReviewStatus != model.ReviewPending {
+		return model.EmployeeRole{}, fmt.Errorf("el rol no está pendiente de revisión")
+	}
+	if _, err := s.db.Exec(`UPDATE employee_roles SET review_status = ?, review_note = ?, reviewed_at = ? WHERE id = ?`,
+		model.ReviewRejected, note, time.Now().Unix(), id); err != nil {
+		return model.EmployeeRole{}, err
+	}
+	return s.GetRole(id)
 }
 
 // --- app meta ---

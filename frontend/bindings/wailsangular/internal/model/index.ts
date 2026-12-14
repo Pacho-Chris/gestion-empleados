@@ -14,6 +14,7 @@ export type {
     DependentDocument,
     DependentInput,
     DocumentDef,
+    EmployeeRole,
     FieldDef,
     File,
     ImportIssue,

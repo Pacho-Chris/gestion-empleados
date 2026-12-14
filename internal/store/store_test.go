@@ -36,7 +36,7 @@ func TestOpenPreservesVersion3Schema(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := legacy.Exec(`DROP TABLE dependent_documents; PRAGMA user_version = 3;`); err != nil {
+	if _, err := legacy.Exec(`DROP TABLE employee_roles; DROP TABLE dependent_documents; PRAGMA user_version = 3;`); err != nil {
 		t.Fatal(err)
 	}
 	_ = legacy.Close()
@@ -54,7 +54,7 @@ func TestOpenPreservesVersion3Schema(t *testing.T) {
 		t.Fatalf("existing dependents = %+v, err = %v", list, err)
 	}
 	var version int
-	if err := reopened.db.QueryRow(`PRAGMA user_version`).Scan(&version); err != nil || version != 4 {
+	if err := reopened.db.QueryRow(`PRAGMA user_version`).Scan(&version); err != nil || version != schemaVersion {
 		t.Fatalf("schema version = %d, err = %v", version, err)
 	}
 }

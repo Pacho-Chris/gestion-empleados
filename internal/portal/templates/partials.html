@@ -293,6 +293,92 @@
 </section>
 {{end}}
 
+{{define "roles"}}
+<section id="roles-card" class="card upload-card">
+  <div class="upload-head">
+    <div>
+      <h2>Roles mensuales</h2>
+      <p>Sube tu rol firmado de cada mes. Un rol aprobado queda cerrado y no se puede modificar.</p>
+    </div>
+    <span class="progress-pill">{{len .Roles}}</span>
+  </div>
+
+  {{if .Error}}<div class="alert error">{{.Error}}</div>{{end}}
+  {{if .Notice}}<div class="alert success">{{.Notice}}</div>{{end}}
+
+  {{if .CurrentRole}}
+    {{if eq .CurrentRole.ReviewStatus "approved"}}
+    <div class="alert success role-current">
+      <strong>Rol de {{rolePeriodLabel .CurrentPeriod}}: aprobado y cerrado.</strong>
+      Ya no se puede modificar; puedes consultarlo o descargarlo.
+      <div class="doc-actions">
+        <a class="btn sm" href="/portal/roles/{{.CurrentRole.ID}}/archivo" target="_blank" rel="noopener">Ver</a>
+        <a class="btn ghost sm" href="/portal/roles/{{.CurrentRole.ID}}/archivo?descargar=1">Descargar</a>
+      </div>
+    </div>
+    {{else if eq .CurrentRole.ReviewStatus "pending"}}
+    <div class="alert info role-current">
+      El rol de {{rolePeriodLabel .CurrentPeriod}} está pendiente de revisión. Puedes reemplazarlo si necesitas corregirlo.
+    </div>
+    {{else if eq .CurrentRole.ReviewStatus "rejected"}}
+    <div class="alert error role-current">
+      El rol de {{rolePeriodLabel .CurrentPeriod}} fue rechazado{{if .CurrentRole.ReviewNote}}: {{.CurrentRole.ReviewNote}}{{end}}. Puedes subir una nueva versión.
+    </div>
+    {{end}}
+  {{else}}
+  <p class="doc-meta role-current">Aún no has subido el rol de {{rolePeriodLabel .CurrentPeriod}}.</p>
+  {{end}}
+
+  {{$showForm := true}}
+  {{if .CurrentRole}}
+    {{if eq .CurrentRole.ReviewStatus "approved"}}{{$showForm = false}}{{end}}
+  {{end}}
+  {{if $showForm}}
+  <form method="post" action="/portal/roles" enctype="multipart/form-data" class="dep-upload role-upload">
+    <input type="hidden" name="_csrf" value="{{.CSRF}}">
+    <label class="field">
+      <span>Archivo del rol de {{rolePeriodLabel .CurrentPeriod}} (PDF, JPG, PNG o WebP · máx. 15 MB)</span>
+      <input class="input dep-file" type="file" name="document" accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp" required>
+    </label>
+    <button class="btn dep-submit" type="submit">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <path d="M12 16V4"></path>
+        <path d="m7 9 5-5 5 5"></path>
+        <path d="M4 17v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2"></path>
+      </svg>
+      {{if .CurrentRole}}Reemplazar rol{{else}}Subir rol{{end}}
+    </button>
+  </form>
+  {{end}}
+
+  <h3 class="form-section">Historial de roles</h3>
+  {{if .Roles}}
+  <div class="docs-grid">
+    {{range .Roles}}
+    <article class="doc-card {{.ReviewStatus}}">
+      <div class="doc-head">
+        <strong>Rol de {{rolePeriodLabel .Period}}</strong>
+        <span class="status {{.ReviewStatus}}">{{roleStatusLabel .ReviewStatus}}</span>
+      </div>
+      <p class="doc-meta">Subido el {{date .UploadedAt}}{{if .ReviewedAt}} · revisado el {{date .ReviewedAt}}{{end}}</p>
+      {{if .ReviewNote}}<p class="doc-note">{{.ReviewNote}}</p>{{end}}
+      {{if eq .ReviewStatus "approved"}}
+      <div class="doc-actions">
+        <a class="btn sm" href="/portal/roles/{{.ID}}/archivo" target="_blank" rel="noopener">Ver</a>
+        <a class="btn ghost sm" href="/portal/roles/{{.ID}}/archivo?descargar=1">Descargar</a>
+      </div>
+      {{else}}
+      <p class="doc-meta">Disponible para consulta cuando sea aprobado.</p>
+      {{end}}
+    </article>
+    {{end}}
+  </div>
+  {{else}}
+  <p class="empty">Aún no tienes roles registrados.</p>
+  {{end}}
+</section>
+{{end}}
+
 {{define "notifications"}}
 <section class="card upload-card">
   <div class="upload-head">

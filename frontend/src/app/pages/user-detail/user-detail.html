@@ -346,6 +346,48 @@
       }
     </div>
   </section>
+
+  <section class="card mt">
+    <div class="card-head">
+      <div>
+        <h2 class="section-title">Roles mensuales</h2>
+        <p class="section-sub">{{ roles().length }} {{ roles().length === 1 ? 'rol registrado' : 'roles registrados' }} · un rol por mes; los aprobados quedan bloqueados</p>
+      </div>
+    </div>
+
+    <div class="card-body tight">
+      @if (roles().length) {
+        <div class="list">
+          @for (role of roles(); track role.ID) {
+            <div class="dependent-row">
+              <span class="dep-mark" aria-hidden="true">{{ role.Mime.startsWith('image/') ? 'IMG' : 'PDF' }}</span>
+              <span class="list-main">
+                <strong>Rol de {{ rolePeriodLabel(role.Period) }}</strong>
+                <span>
+                  Subido el {{ formatDate(role.UploadedAt) }}
+                  @if (role.ReviewedAt) { · Revisado el {{ formatDate(role.ReviewedAt) }} }
+                </span>
+                @if (role.ReviewNote) {
+                  <span class="cell-sub">Motivo: {{ role.ReviewNote }}</span>
+                }
+              </span>
+              <span class="file-actions dep-actions">
+                <span class="badge {{ dependentReviewBadge(role.ReviewStatus) }}">{{ dependentReviewLabel(role.ReviewStatus) }}</span>
+                <button type="button" class="btn ghost sm" (click)="viewRole(role)">Ver</button>
+                <button type="button" class="btn ghost sm" (click)="downloadRole(role)">Descargar</button>
+                @if (role.ReviewStatus === 'pending') {
+                  <button type="button" class="btn approve sm" (click)="reviewRole(role, 'approved')">Aprobar</button>
+                  <button type="button" class="btn reject sm" (click)="reviewRole(role, 'rejected')">Rechazar</button>
+                }
+              </span>
+            </div>
+          }
+        </div>
+      } @else {
+        <p class="empty">Aún no hay roles cargados por el empleado.</p>
+      }
+    </div>
+  </section>
 }
 
 @if (viewer(); as view) {

@@ -29,6 +29,9 @@ const (
 	DependentDocCedula           = "cedula"
 	DependentDocBirthCertificate = "birth_certificate"
 	MaxDependentDocumentSize     = 15 << 20
+
+	// Monthly roles.
+	MaxRoleDocumentSize = 15 << 20
 )
 
 // SingleMaritalStatusValues lists the normalized values treated as single.
@@ -161,6 +164,25 @@ var DependentDocumentExtensions = map[string]string{
 }
 
 func DependentDocumentExtension(mime string) (string, bool) {
+	ext, ok := DependentDocumentExtensions[mime]
+	return ext, ok
+}
+
+// EmployeeRole is one monthly payroll role uploaded by the employee.
+type EmployeeRole struct {
+	ID           int64
+	UserID       int64
+	Period       string
+	OriginalName string
+	Mime         string
+	Size         int64
+	ReviewStatus string
+	ReviewNote   string
+	UploadedAt   string
+	ReviewedAt   string
+}
+
+func RoleDocumentExtension(mime string) (string, bool) {
 	ext, ok := DependentDocumentExtensions[mime]
 	return ext, ok
 }

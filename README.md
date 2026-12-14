@@ -11,6 +11,7 @@ Panel de administración con **Wails v3 + Angular 22**; portal público con **Go
 - **Importación inicial desde JSON** con vista previa y una sola carga permitida.
 - **Cargas familiares** por empleado (hijos, cónyuge, padre/madre u otros) con edad calculada y documento obligatorio: cédula o, si no tiene, acta de nacimiento (PDF o imagen).
 - Los documentos de cargas se pueden subir desde la ficha (el admin los aprueba al instante) o desde el portal (quedan pendientes de revisión del admin).
+- **Roles mensuales**: el empleado sube un rol firmado por mes (PDF o imagen) desde el portal; el admin aprueba o rechaza y los aprobados quedan bloqueados e inmutables, disponibles para consulta y descarga del empleado.
 - **Catálogo de documentos definido en código**: cédula frontal, cédula trasera, pasaporte, foto de perfil y acta de matrimonio (PDF obligatorio si el empleado no es soltero).
 - El **empleado los captura desde el portal** con cámara en vivo o subiendo un archivo, según lo permita el admin.
 - En los documentos del empleado el **admin no sube archivos**: solo ve, descarga, abre los PDF con el visor del sistema y aprueba o rechaza cada documento con motivo. Los documentos de cargas familiares sí se pueden adjuntar desde la ficha.
@@ -19,7 +20,7 @@ Panel de administración con **Wails v3 + Angular 22**; portal público con **Go
 - **Configuración antes de compartir**: qué datos puede editar el empleado, qué documentos ve y si puede elegir archivo o solo capturar en vivo.
 - Edad, antigüedad y estado de completitud calculados.
 - Credenciales del portal consultables y copiables por el administrador.
-- **Portal del empleado con tres secciones**: **Datos** (perfil editable), **Archivos** (documentos del empleado) y **Cargas** (documentos de cargas familiares).
+- **Portal del empleado con cuatro secciones**: **Datos** (perfil editable), **Archivos** (documentos del empleado), **Cargas** (documentos de cargas familiares) y **Roles** (roles mensuales).
 - **Notificaciones persistentes** para admin y empleado: campana, badge y bandeja, con actualización en vivo en el admin y polling en el portal.
 - Login público por **usuario + contraseña**.
 - Un enlace temporal para todos los empleados.

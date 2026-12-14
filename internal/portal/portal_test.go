@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"wailsangular/internal/auth"
 	"wailsangular/internal/model"
@@ -566,6 +567,138 @@ func TestPortalDependentDocumentValidation(t *testing.T) {
 	}
 	if user.PendingDocument != nil || user.Document != nil {
 		t.Fatal("invalid uploads must not be stored")
+	}
+}
+
+func postRole(t *testing.T, client *http.Client, base, csrf, filename string, data []byte) (int, string) {
+	t.Helper()
+	var buf bytes.Buffer
+	writer := multipart.NewWriter(&buf)
+	if csrf != "" {
+		if err := writer.WriteField("_csrf", csrf); err != nil {
+			t.Fatal(err)
+		}
+	}
+	part, err := writer.CreateFormFile("document", filename)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := part.Write(data); err != nil {
+		t.Fatal(err)
+	}
+	writer.Close()
+	req, err := http.NewRequest(http.MethodPost, base+"/portal/roles", &buf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Content-Type", writer.FormDataContentType())
+	resp, err := client.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	return resp.StatusCode, string(body)
+}
+
+func TestPortalRolesFlow(t *testing.T) {
+	_, srv, st, userID := setup(t)
+	client := newClient(t)
+	base := srv.URL
+	login(t, client, base)
+	csrf := portalCSRF(t, client, base)
+
+	code, page := getBody(t, client, base+"/portal/roles")
+	if code != http.StatusOK || !strings.Contains(page, "Roles mensuales") {
+		t.Fatalf("roles page: code=%d body=%s", code, page)
+	}
+	if !strings.Contains(page, ">Roles</a>") {
+		t.Fatal("portal navigation missing Roles tab")
+	}
+	if !strings.Contains(page, "Aún no has subido el rol de") {
+		t.Fatal("missing current month upload prompt")
+	}
+
+	pdf := []byte("%PDF-1.4 rol de pagos firmado")
+	status, body := postRole(t, client, base, csrf, "rol.pdf", pdf)
+	if status != http.StatusOK || !strings.Contains(body, "Queda pendiente de revisión") {
+		t.Fatalf("role upload: code=%d body=%s", status, body)
+	}
+	period := time.Now().Format("2006-01")
+	roles, err := st.ListRoles(userID)
+	if err != nil || len(roles) != 1 || roles[0].Period != period || roles[0].ReviewStatus != model.ReviewPending {
+		t.Fatalf("roles = %+v, err = %v", roles, err)
+	}
+	roleID := roles[0].ID
+
+	// Pending roles cannot be downloaded by the employee.
+	code, _ = getBody(t, client, base+"/portal/roles/"+strconv.FormatInt(roleID, 10)+"/archivo")
+	if code != http.StatusNotFound {
+		t.Fatalf("pending role file code = %d, want 404", code)
+	}
+
+	// Replacing a pending role is allowed and keeps one row for the month.
+	status, body = postRole(t, client, base, csrf, "rol2.pdf", []byte("%PDF-1.4 rol corregido"))
+	if status != http.StatusOK || !strings.Contains(body, "actualizado") {
+		t.Fatalf("role replacement: code=%d body=%s", status, body)
+	}
+	roles, _ = st.ListRoles(userID)
+	if len(roles) != 1 || roles[0].ID != roleID || roles[0].OriginalName != "rol2.pdf" {
+		t.Fatalf("roles after replacement = %+v", roles)
+	}
+
+	if _, err := st.ApproveRole(roleID); err != nil {
+		t.Fatal(err)
+	}
+	_, page = getBody(t, client, base+"/portal/roles")
+	if !strings.Contains(page, "aprobado y cerrado") || strings.Contains(page, `action="/portal/roles"`) {
+		t.Fatalf("approved role should be locked in portal: %s", page)
+	}
+	status, body = postRole(t, client, base, csrf, "rol3.pdf", []byte("%PDF-1.4 no permitido"))
+	if status != http.StatusConflict || !strings.Contains(body, "ya está aprobado") {
+		t.Fatalf("approved role upload: code=%d body=%s", status, body)
+	}
+
+	resp, err := client.Get(base + "/portal/roles/" + strconv.FormatInt(roleID, 10) + "/archivo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	fileBody, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusOK || string(fileBody) != string([]byte("%PDF-1.4 rol corregido")) {
+		t.Fatalf("approved role file: code=%d body=%q", resp.StatusCode, string(fileBody))
+	}
+	if !strings.HasPrefix(resp.Header.Get("Content-Disposition"), "inline") {
+		t.Fatalf("content disposition = %q", resp.Header.Get("Content-Disposition"))
+	}
+	resp, err = client.Get(base + "/portal/roles/" + strconv.FormatInt(roleID, 10) + "/archivo?descargar=1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if !strings.HasPrefix(resp.Header.Get("Content-Disposition"), "attachment") {
+		t.Fatalf("download disposition = %q", resp.Header.Get("Content-Disposition"))
+	}
+
+}
+
+func TestPortalRoleValidation(t *testing.T) {
+	_, srv, st, userID := setup(t)
+	client := newClient(t)
+	base := srv.URL
+	login(t, client, base)
+	csrf := portalCSRF(t, client, base)
+
+	status, body := postRole(t, client, base, "", "rol.pdf", []byte("%PDF-1.4 x"))
+	if status != http.StatusBadRequest || !strings.Contains(body, "ha caducado") {
+		t.Fatalf("missing csrf: code=%d body=%s", status, body)
+	}
+	status, body = postRole(t, client, base, csrf, "nota.txt", []byte("esto no es un rol"))
+	if status != http.StatusBadRequest || !strings.Contains(body, "Formato no admitido") {
+		t.Fatalf("invalid mime: code=%d body=%s", status, body)
+	}
+	if roles, err := st.ListRoles(userID); err != nil || len(roles) != 0 {
+		t.Fatalf("invalid uploads should not be stored: roles=%+v err=%v", roles, err)
 	}
 }
 
