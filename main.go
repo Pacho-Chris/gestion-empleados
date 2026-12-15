@@ -63,7 +63,9 @@ func main() {
 
 	application.RegisterEvent[model.ShareState]("share-state")
 	application.RegisterEvent[model.Notification]("notification")
+	application.RegisterEvent[model.UpdateStatus]("update-state")
 
+	updaterSvc := &UpdaterService{}
 	app := application.New(application.Options{
 		Name:        brand.Name,
 		Description: brand.Description,
@@ -75,6 +77,7 @@ func main() {
 			application.NewService(&NotificationService{store: st}),
 			application.NewService(shareSvc),
 			application.NewService(tunnelSvc),
+			application.NewService(updaterSvc),
 		},
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(assets),
@@ -83,6 +86,10 @@ func main() {
 			ApplicationShouldTerminateAfterLastWindowClosed: true,
 		},
 	})
+
+	if err := updaterSvc.attach(app); err != nil {
+		log.Printf("actualizador no disponible: %v", err)
+	}
 
 	shareSvc.notify = func(state model.ShareState) {
 		app.Event.Emit("share-state", state)

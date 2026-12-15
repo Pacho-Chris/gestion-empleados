@@ -4,6 +4,8 @@ frontend/dist
 frontend/node_modules
 frontend/.angular
 build/linux/appimage/build
+build/linux/appimage/gestion-empleados
+build/linux/appimage/gestion-empleados.png
 build/windows/nsis/MicrosoftEdgeWebview2Setup.exe
 # Mobile generated (per-machine; overlays hold absolute paths)
 build/ios/xcode/overlay.json
@@ -16,6 +18,10 @@ DETALLE PARA FICHAS LIDENAR.csv
 *.db
 *.db-wal
 *.db-shm
+
+# Update signing keys (private keys never belong in the repo)
+updater.key
+*.key
 
 # Editors, Office locks and logs
 .~lock.*

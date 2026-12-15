@@ -1,0 +1,177 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+jobs:
+  validate:
+    name: Validar tag
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Comprobar versión y rama main
+        id: version
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION=$(grep -E '^  version:' build/config.yml | head -n 1 | sed -E 's/.*version:[[:space:]]*"?([^"#[:space:]]+)"?.*/\1/')
+          TAG="${GITHUB_REF_NAME#v}"
+          if [ -z "$VERSION" ]; then
+            echo "No se encontró la versión en build/config.yml" >&2
+            exit 1
+          fi
+          if [ "$VERSION" != "$TAG" ]; then
+            echo "El tag v$TAG no coincide con build/config.yml ($VERSION)" >&2
+            exit 1
+          fi
+          git fetch --no-tags origin main
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "El tag $GITHUB_REF_NAME debe apuntar a un commit contenido en main" >&2
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+  build:
+    name: Build ${{ matrix.key }}
+    needs: validate
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - key: windows-amd64
+            runner: windows-latest
+            file: gestion-empleados-windows-amd64.exe
+          - key: linux-amd64
+            runner: ubuntu-latest
+            file: gestion-empleados-linux-amd64.AppImage
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Instalar dependencias del sistema (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-4-dev libwebkitgtk-6.0-dev
+
+      - name: Instalar Wails CLI
+        run: |
+          go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+
+      - name: Sincronizar assets de build
+        run: wails3 task common:update:build-assets
+
+      - name: Compilar Windows amd64
+        if: runner.os == 'Windows'
+        run: |
+          wails3 task build
+          mkdir -p dist-artifacts
+          cp bin/gestion-empleados.exe "dist-artifacts/${{ matrix.file }}"
+
+      - name: Compilar Linux AppImage amd64
+        if: runner.os == 'Linux'
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: '1'
+        run: |
+          wails3 task linux:create:appimage
+          mkdir -p dist-artifacts
+          cp bin/*.AppImage "dist-artifacts/${{ matrix.file }}"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.key }}
+          path: dist-artifacts/${{ matrix.file }}
+          if-no-files-found: error
+
+  publish:
+    name: Firmar y publicar release
+    needs: [validate, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Instalar Wails CLI
+        run: |
+          go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-files
+          merge-multiple: true
+
+      - name: Generar notas del release
+        shell: bash
+        run: |
+          set -euo pipefail
+          PREV_TAG=$(git describe --tags --abbrev=0 "${GITHUB_SHA}^" 2>/dev/null || true)
+          if [ -n "$PREV_TAG" ]; then
+            git log --pretty=format:'- %s' "${PREV_TAG}..${GITHUB_SHA}" > release-notes.md
+          else
+            git log --pretty=format:'- %s' "$GITHUB_SHA" > release-notes.md
+          fi
+          printf '\n' >> release-notes.md
+
+      - name: Firmar manifiesto y verificar artefactos
+        shell: bash
+        env:
+          UPDATER_SIGNING_KEY: ${{ secrets.UPDATER_SIGNING_KEY }}
+          VERSION: ${{ needs.validate.outputs.version }}
+        run: |
+          set -euo pipefail
+          KEY_FILE="$RUNNER_TEMP/updater.key"
+          trap 'rm -f "$KEY_FILE"' EXIT
+          printf '%s' "$UPDATER_SIGNING_KEY" > "$KEY_FILE"
+          chmod 600 "$KEY_FILE"
+          wails3 updater manifest \
+            -version "$VERSION" \
+            -channel stable \
+            -name "Gestión de Empleados v$VERSION" \
+            -notes-file release-notes.md \
+            -key "$KEY_FILE" \
+            -output release-files/manifest.json \
+            release-files/*
+          wails3 updater verify \
+            -manifest release-files/manifest.json \
+            -dir release-files \
+            -publickey updater_public_key.pem
+
+      - name: Publicar GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" release-files/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "Gestión de Empleados $GITHUB_REF_NAME" \
+            --notes-file release-notes.md

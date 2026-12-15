@@ -14,6 +14,7 @@ declare module "@wailsio/runtime" {
         interface CustomEvents {
             "notification": model$0.Notification;
             "share-state": model$0.ShareState;
+            "update-state": model$0.UpdateStatus;
         }
     }
 }

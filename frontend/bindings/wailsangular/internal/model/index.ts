@@ -30,5 +30,6 @@ export type {
     TunnelBinaryStatus,
     TunnelConfigInput,
     TunnelSettings,
+    UpdateStatus,
     User
 } from "./models.js";

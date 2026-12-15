@@ -1,0 +1,193 @@
+@if (updates.modalOpen()) {
+  <div class="modal-backdrop" (click)="close()">
+    <div
+      class="modal update-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="updater-title"
+      (click)="$event.stopPropagation()"
+    >
+      <div class="modal-head update-head">
+        <div>
+          <h2 class="modal-title" id="updater-title">Actualizaciones</h2>
+          <p class="modal-sub">
+            Versión instalada
+            <span class="mono">{{ status()?.CurrentVersion || '…' }}</span>
+          </p>
+        </div>
+        <button type="button" class="icon-btn" (click)="close()" aria-label="Cerrar">✕</button>
+      </div>
+
+      <div class="modal-body update-body">
+        @if (status(); as s) {
+          @switch (s.State) {
+            @case ('checking') {
+              <div class="update-state">
+                <span class="update-spinner" aria-hidden="true"></span>
+                <div>
+                  <h3>Buscando actualizaciones…</h3>
+                  <p>Consultando la última versión publicada en GitHub.</p>
+                </div>
+              </div>
+            }
+
+            @case ('up-to-date') {
+              <div class="update-state">
+                <span class="update-seal green" aria-hidden="true">✓</span>
+                <div>
+                  <h3>Estás al día</h3>
+                  <p>La versión {{ s.CurrentVersion }} es la más reciente disponible.</p>
+                  @if (s.CheckedAt) {
+                    <p class="update-checked">Última comprobación: {{ formatDate(s.CheckedAt) }}</p>
+                  }
+                </div>
+              </div>
+            }
+
+            @case ('available') {
+              <div class="update-hero">
+                <span class="badge ochre">Nueva versión</span>
+                <div class="update-versions" aria-label="Versión actual y versión disponible">
+                  <span class="update-version old">v{{ s.CurrentVersion }}</span>
+                  <span class="update-arrow" aria-hidden="true">→</span>
+                  <span class="update-version new">v{{ s.AvailableVersion }}</span>
+                </div>
+                <p class="update-meta">
+                  {{ s.ReleaseName || 'Nueva versión disponible' }}
+                  @if (s.ArtifactSize) {
+                    <span> · {{ formatBytes(s.ArtifactSize) }}</span>
+                  }
+                </p>
+              </div>
+              @if (s.ReleaseNotes) {
+                <div class="update-notes-wrap">
+                  <h3 class="update-section-title">Notas de la versión</h3>
+                  <div class="update-notes">{{ s.ReleaseNotes }}</div>
+                </div>
+              }
+            }
+
+            @case ('downloading') {
+              <div class="update-hero compact">
+                <span class="badge ochre">Descargando</span>
+                <p class="update-meta">
+                  v{{ s.AvailableVersion }}
+                  @if (s.ArtifactSize) {
+                    <span> · {{ formatBytes(s.ArtifactSize) }}</span>
+                  }
+                </p>
+              </div>
+              <div class="update-progress">
+                <div class="update-progress-head">
+                  <span>Descargando actualización…</span>
+                  <strong class="mono">{{ progress() }}%</strong>
+                </div>
+                <div
+                  class="update-progress-track"
+                  role="progressbar"
+                  aria-label="Progreso de descarga"
+                  aria-valuemin="0"
+                  aria-valuemax="100"
+                  [attr.aria-valuenow]="progress()"
+                >
+                  <span [style.width.%]="progress()"></span>
+                </div>
+                <p class="hint">
+                  {{ formatBytes(s.ProgressWritten) }} de {{ formatBytes(s.ProgressTotal || s.ArtifactSize) }}
+                </p>
+              </div>
+            }
+
+            @case ('verifying') {
+              <div class="update-state">
+                <span class="update-spinner" aria-hidden="true"></span>
+                <div>
+                  <h3>Verificando la descarga…</h3>
+                  <p>Comprobando la firma y la integridad de la versión {{ s.AvailableVersion }}.</p>
+                </div>
+              </div>
+            }
+
+            @case ('installing') {
+              <div class="update-state">
+                <span class="update-spinner" aria-hidden="true"></span>
+                <div>
+                  <h3>Preparando la actualización…</h3>
+                  <p>Dejando lista la versión {{ s.AvailableVersion }} para el siguiente reinicio.</p>
+                </div>
+              </div>
+            }
+
+            @case ('ready') {
+              <div class="update-state">
+                <span class="update-seal green" aria-hidden="true">✓</span>
+                <div>
+                  <h3>Actualización lista</h3>
+                  <p>La versión v{{ s.AvailableVersion }} se aplicará al reiniciar la aplicación.</p>
+                </div>
+              </div>
+            }
+
+            @case ('error') {
+              <div class="alert error update-error">
+                <strong>No se pudo {{ stageLabel(s.ErrorStage) }}</strong>
+                <p>{{ s.ErrorMessage || 'Ocurrió un error inesperado.' }}</p>
+              </div>
+            }
+
+            @default {
+              <div class="update-state">
+                <span class="update-seal" aria-hidden="true">↻</span>
+                <div>
+                  <h3>Buscar actualizaciones</h3>
+                  <p>Comprueba si hay una versión nueva publicada en GitHub.</p>
+                  @if (s.CheckedAt) {
+                    <p class="update-checked">Última comprobación: {{ formatDate(s.CheckedAt) }}</p>
+                  }
+                </div>
+              </div>
+            }
+          }
+        } @else {
+          <p class="loading">Cargando estado del actualizador…</p>
+        }
+      </div>
+
+      <div class="modal-foot update-foot">
+        @switch (state()) {
+          @case ('checking') {
+            <button type="button" class="btn ghost" (click)="close()">Cerrar</button>
+          }
+          @case ('up-to-date') {
+            <button type="button" class="btn" (click)="check()">Buscar de nuevo</button>
+          }
+          @case ('available') {
+            <button type="button" class="btn ghost push-left" (click)="close()">Recordar más tarde</button>
+            <button type="button" class="btn ghost" (click)="skip()">Omitir esta versión</button>
+            <button type="button" class="btn" (click)="install()">Descargar e instalar</button>
+          }
+          @case ('downloading') {
+            <button type="button" class="btn ghost" (click)="close()">Cerrar</button>
+          }
+          @case ('verifying') {
+            <button type="button" class="btn ghost" (click)="close()">Cerrar</button>
+          }
+          @case ('installing') {
+            <button type="button" class="btn ghost" (click)="close()">Cerrar</button>
+          }
+          @case ('ready') {
+            <button type="button" class="btn ghost" (click)="close()">Más tarde</button>
+            <button type="button" class="btn" (click)="restart()">Reiniciar y aplicar</button>
+          }
+          @case ('error') {
+            <button type="button" class="btn ghost" (click)="close()">Cerrar</button>
+            <button type="button" class="btn" (click)="retry()">Reintentar</button>
+          }
+          @default {
+            <button type="button" class="btn" (click)="check()">Buscar actualizaciones</button>
+          }
+        }
+      </div>
+    </div>
+  </div>
+}

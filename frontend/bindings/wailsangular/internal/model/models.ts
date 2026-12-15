@@ -341,6 +341,31 @@ export interface TunnelSettings {
 }
 
 /**
+ * UpdateStatus is the serializable state of the in-app updater for the admin
+ * UI. The frontend never hardcodes the application version; it reads it here.
+ */
+export interface UpdateStatus {
+    "CurrentVersion": string;
+
+    /**
+     * idle | checking | up-to-date | available | downloading | verifying | installing | ready | error
+     */
+    "State": string;
+    "AvailableVersion": string;
+    "ReleaseName": string;
+    "ReleaseNotes": string;
+    "PublishedAt": string;
+    "ArtifactSize": number;
+    "ProgressWritten": number;
+    "ProgressTotal": number;
+    "ProgressRate": number;
+    "ErrorStage": string;
+    "ErrorMessage": string;
+    "SkippedVersion": string;
+    "CheckedAt": string;
+}
+
+/**
  * User is the admin-facing representation of an employee. It never contains
  * password material: plaintext passwords are only returned by an explicit
  * admin action.
