@@ -450,62 +450,6 @@ h2 { font-size: 15px; font-weight: 600; letter-spacing: -0.01em; }
 .selection-item.oversized .selection-size { color: var(--stamp-red); }
 .selection-warning { margin: 7px 0 0; font-size: 11px; color: var(--stamp-red); }
 
-/* ---------- modal de cámara ---------- */
-
-.modal-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 50;
-  display: grid;
-  place-items: center;
-  padding: 16px;
-  background: rgba(21, 33, 29, 0.56);
-}
-.modal-backdrop[hidden] { display: none; }
-.modal {
-  width: min(600px, 100%);
-  max-height: calc(100vh - 32px);
-  overflow: auto;
-  background: var(--paper);
-  border-radius: var(--radius);
-  border: 1px solid var(--rule);
-  box-shadow: 0 24px 64px rgba(21, 33, 29, 0.36);
-}
-.modal-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 18px 11px; border-bottom: 1px solid var(--rule-soft); }
-.modal-head h2 { font-size: 15px; }
-.icon-btn { border: 0; background: transparent; color: var(--muted); cursor: pointer; font-size: 14px; padding: 3px 6px; border-radius: 2px; }
-.icon-btn:hover { background: var(--paper-2); color: var(--ink); }
-.camera-stage {
-  position: relative;
-  margin: 14px 18px 0;
-  border-radius: 2px;
-  overflow: hidden;
-  background: var(--rail);
-  aspect-ratio: 4 / 3;
-}
-.camera-stage video, .camera-stage img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.camera-stage canvas { display: none; }
-.camera-stage [hidden] { display: none !important; }
-.guide {
-  position: absolute;
-  inset: 12%;
-  border: 2px dashed rgba(251, 250, 244, 0.9);
-  border-radius: 3px;
-  pointer-events: none;
-}
-.guide-face {
-  inset: auto;
-  top: 50%;
-  left: 50%;
-  height: 84%;
-  width: auto;
-  aspect-ratio: 3 / 4;
-  transform: translate(-50%, -50%);
-}
-.modal-foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; padding: 13px 18px 16px; }
-.modal-foot .btn { padding: 7px 12px; font-size: 12px; }
-.modal-foot [hidden] { display: none; }
-
 /* ---------- acceso cerrado ---------- */
 
 .lock {
@@ -538,7 +482,6 @@ h2 { font-size: 15px; font-weight: 600; letter-spacing: -0.01em; }
   .narrow { padding-top: 30px; }
   .card { padding: 18px 16px; }
   .profile-grid, .form-grid, .docs-grid { grid-template-columns: 1fr; }
-  .camera-stage { aspect-ratio: 3 / 4; }
   .doc-actions .btn, .file-btn { flex: 1; }
 }
 

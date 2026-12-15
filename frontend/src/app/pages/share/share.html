@@ -58,6 +58,8 @@
                   <div class="doc-method">
                     @if (isFileOnly(doc)) {
                       <span class="method-file-only">Solo archivo (PDF)</span>
+                    } @else if (isCameraOnly(doc)) {
+                      <span class="method-file-only">Solo cámara</span>
                     } @else {
                       <select
                         class="method-select"

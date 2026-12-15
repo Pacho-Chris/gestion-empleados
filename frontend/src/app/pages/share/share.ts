@@ -268,6 +268,10 @@ export class Share implements OnInit, OnDestroy {
     return doc.Capture === CaptureMode.CaptureFile;
   }
 
+  protected isCameraOnly(doc: DocumentDef): boolean {
+    return doc.Capture === CaptureMode.CaptureFace;
+  }
+
   protected uploadEnabled(key: string): boolean {
     return (this.policy()?.AllowUploadDocs ?? []).includes(key);
   }

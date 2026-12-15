@@ -34,40 +34,42 @@ func (d DocumentDef) IsRequiredFor(user User) bool {
 	return d.Required && d.AppliesTo(user)
 }
 
-var imageAccept = ".jpg,.jpeg,.png,.webp,image/*"
+var imageAccept = "image/*"
 var imageMimes = []string{"image/jpeg", "image/png", "image/webp"}
+var scanAccept = imageAccept + ",.pdf,application/pdf"
+var scanMimes = append(append([]string{}, imageMimes...), "application/pdf")
 
 // DocumentCatalog is the single source of truth for employee documents.
 var DocumentCatalog = []DocumentDef{
 	{
 		Key:       "cedula_front",
 		Label:     "Cédula — anverso",
-		Hint:      "Encuadra el anverso de la cédula dentro del recuadro.",
+		Hint:      "Toma una foto o sube un archivo escaneado (PDF o imagen) del anverso.",
 		Required:  true,
 		Capture:   CaptureDocument,
-		Accept:    imageAccept,
-		MimeTypes: imageMimes,
-		MaxSize:   MaxImageDocumentSize,
+		Accept:    scanAccept,
+		MimeTypes: scanMimes,
+		MaxSize:   MaxPdfDocumentSize,
 	},
 	{
 		Key:       "cedula_back",
 		Label:     "Cédula — reverso",
-		Hint:      "Encuadra el reverso de la cédula dentro del recuadro.",
+		Hint:      "Toma una foto o sube un archivo escaneado (PDF o imagen) del reverso.",
 		Required:  true,
 		Capture:   CaptureDocument,
-		Accept:    imageAccept,
-		MimeTypes: imageMimes,
-		MaxSize:   MaxImageDocumentSize,
+		Accept:    scanAccept,
+		MimeTypes: scanMimes,
+		MaxSize:   MaxPdfDocumentSize,
 	},
 	{
 		Key:       "passport",
 		Label:     "Pasaporte",
-		Hint:      "Encuadra la página de datos del pasaporte.",
+		Hint:      "Toma una foto o sube un archivo escaneado (PDF o imagen) de la página de datos.",
 		Required:  true,
 		Capture:   CaptureDocument,
-		Accept:    imageAccept,
-		MimeTypes: imageMimes,
-		MaxSize:   MaxImageDocumentSize,
+		Accept:    scanAccept,
+		MimeTypes: scanMimes,
+		MaxSize:   MaxPdfDocumentSize,
 	},
 	{
 		Key:       "profile_photo",
@@ -202,7 +204,7 @@ func FieldByKey(key string) (FieldDef, bool) {
 
 // DefaultPortalPolicy enables every editable field and shows every required
 // document (optional documents start hidden until enabled). Every document
-// allows choosing a file by default.
+// allows choosing a file by default except camera-only face documents.
 func DefaultPortalPolicy() PortalPolicy {
 	fields := make([]string, 0, len(EditableFieldCatalog))
 	for _, field := range EditableFieldCatalog {
@@ -211,7 +213,9 @@ func DefaultPortalPolicy() PortalPolicy {
 	docs := make([]string, 0, len(DocumentCatalog))
 	uploads := make([]string, 0, len(DocumentCatalog))
 	for _, doc := range DocumentCatalog {
-		uploads = append(uploads, doc.Key)
+		if doc.Capture != CaptureFace {
+			uploads = append(uploads, doc.Key)
+		}
 		if doc.Required {
 			docs = append(docs, doc.Key)
 		}
@@ -227,7 +231,9 @@ func NormalizePortalPolicy(policy PortalPolicy) PortalPolicy {
 	if policy.AllowUploadDocs == nil {
 		policy.AllowUploadDocs = make([]string, 0, len(DocumentCatalog))
 		for _, doc := range DocumentCatalog {
-			policy.AllowUploadDocs = append(policy.AllowUploadDocs, doc.Key)
+			if doc.Capture != CaptureFace {
+				policy.AllowUploadDocs = append(policy.AllowUploadDocs, doc.Key)
+			}
 		}
 	}
 	fields := make([]string, 0, len(policy.EditableFields))
@@ -264,8 +270,8 @@ func NormalizePortalPolicy(policy PortalPolicy) PortalPolicy {
 		if !ok || seenUploads[key] || !seenDocs[key] {
 			continue
 		}
-		if doc.Capture == CaptureFile {
-			continue // file-only documents are always handled as uploads
+		if doc.Capture == CaptureFile || doc.Capture == CaptureFace {
+			continue // file-only documents are uploads; face documents are camera-only
 		}
 		seenUploads[key] = true
 		uploads = append(uploads, key)
@@ -307,6 +313,9 @@ func (p PortalPolicy) AllowsUpload(key string) bool {
 	}
 	if doc.Capture == CaptureFile {
 		return true
+	}
+	if doc.Capture == CaptureFace {
+		return false
 	}
 	for _, allowed := range p.AllowUploadDocs {
 		if allowed == key {

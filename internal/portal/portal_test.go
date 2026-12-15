@@ -211,6 +211,12 @@ func TestPortalLoginProfileAndDocuments(t *testing.T) {
 	if strings.Contains(docsPage, `capture="environment"`) {
 		t.Fatal("file picker must not force the camera")
 	}
+	if !strings.Contains(docsPage, `data-upload="profile_photo" capture="user"`) {
+		t.Fatal("profile photo should open the phone camera directly")
+	}
+	if strings.Contains(docsPage, "data-camera") || strings.Contains(docsPage, "cam-modal") {
+		t.Fatal("custom camera modal should be removed")
+	}
 	csrf := portalCSRF(t, client, base)
 
 	resp, err := client.PostForm(base+"/portal/profile", url.Values{
@@ -323,11 +329,11 @@ func TestPortalPolicyIsEnforced(t *testing.T) {
 	if !strings.Contains(docsPage, "Cédula — anverso") {
 		t.Fatal("required documents must stay visible")
 	}
-	if strings.Contains(docsPage, `data-upload="cedula_front"`) {
-		t.Fatal("live-only policy should hide file inputs for camera documents")
+	if !strings.Contains(docsPage, `data-upload="cedula_front"`) {
+		t.Fatal("live-only policy should keep the single file input")
 	}
-	if !strings.Contains(docsPage, "Solo se puede capturar en vivo") {
-		t.Fatal("live-only hint not rendered")
+	if !strings.Contains(docsPage, `capture="environment"`) {
+		t.Fatal("live-only policy should request camera capture")
 	}
 }
 
@@ -689,6 +695,26 @@ func TestPortalRolesFlow(t *testing.T) {
 		t.Fatalf("download disposition = %q", resp.Header.Get("Content-Disposition"))
 	}
 
+}
+
+func TestPortalScannedIdentityPDF(t *testing.T) {
+	_, srv, st, userID := setup(t)
+	client := newClient(t)
+	base := srv.URL
+	login(t, client, base)
+	csrf := portalCSRF(t, client, base)
+
+	status, body := postDoc(t, client, base, "cedula_front", csrf, []byte("%PDF-1.4 cedula escaneada"))
+	if status != http.StatusOK || !strings.Contains(body, "Queda pendiente de revisión") {
+		t.Fatalf("scanned id upload: code=%d body=%s", status, body)
+	}
+	files, err := st.ListFilesByUser(userID)
+	if err != nil || len(files) != 1 {
+		t.Fatalf("files = %+v, err = %v", files, err)
+	}
+	if files[0].Category != "cedula_front" || files[0].Mime != "application/pdf" || files[0].ReviewStatus != model.ReviewPending {
+		t.Fatalf("stored scanned PDF = %+v", files[0])
+	}
 }
 
 func TestPortalRoleValidation(t *testing.T) {

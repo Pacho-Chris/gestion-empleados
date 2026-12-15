@@ -174,8 +174,8 @@
       <div class="alert info doc-request">El administrador solicita actualizar este documento.{{if .UpdateRequestNote}} {{.UpdateRequestNote}}{{end}}</div>
       {{end}}
       {{if .LastRejectedNote}}<p class="doc-note">Último intento rechazado: {{.LastRejectedNote}}</p>{{end}}
-      {{if and (not .FileOnly) (not .AllowUpload)}}
-      <p class="doc-meta">Solo se puede capturar en vivo.</p>
+      {{if .CaptureAttr}}
+      <p class="doc-meta">Se abrirá la cámara directamente en tu móvil.</p>
       {{end}}
       <div class="doc-selection" data-selection="{{.Key}}" hidden>
         <div class="doc-selection-file">
@@ -195,15 +195,21 @@
         </div>
       </div>
       <div class="doc-actions">
-        {{if not .FileOnly}}
-        <button type="button" class="btn sm" data-doc="{{.Key}}" data-capture="{{.Capture}}" data-label="{{.Label}}">
-          {{if or .Present .Pending}}Reemplazar{{else}}Tomar foto{{end}}
-        </button>
-        {{end}}
-        {{if .AllowUpload}}
+        {{if .CameraOnly}}
         <label class="file-btn">
-          {{if or .Present .Pending}}Reemplazar archivo{{else}}Elegir archivo{{end}} (máx. {{.MaxSizeMB}} MB)
-          <input type="file" accept="{{.Accept}}" data-upload="{{.Key}}">
+          {{if or .Present .Pending}}Retomar foto{{else}}Tomar foto{{end}}
+          (máx. {{.MaxSizeMB}} MB)
+          <input type="file" accept="{{.Accept}}" data-upload="{{.Key}}" capture="user">
+        </label>
+        {{else}}
+        <label class="file-btn">
+          {{if .FileOnly}}
+            {{if or .Present .Pending}}Reemplazar archivo{{else}}Elegir archivo{{end}}
+          {{else}}
+            {{if or .Present .Pending}}Reemplazar archivo o foto{{else}}Elegir archivo o tomar foto{{end}}
+          {{end}}
+          (máx. {{.MaxSizeMB}} MB)
+          <input type="file" accept="{{.Accept}}" data-upload="{{.Key}}"{{if .CaptureAttr}} capture="{{.CaptureAttr}}"{{end}}>
         </label>
         {{end}}
       </div>
@@ -420,28 +426,4 @@
   <p class="empty">No tienes notificaciones.</p>
   {{end}}
 </section>
-{{end}}
-
-{{define "doc-modal"}}
-<div id="doc-modal" class="modal-backdrop" hidden>
-  <div class="modal">
-    <div class="modal-head">
-      <h2 id="doc-modal-title">Tomar foto</h2>
-      <button type="button" id="doc-close" class="icon-btn" aria-label="Cerrar">✕</button>
-    </div>
-    <div class="camera-stage" id="doc-stage">
-      <video id="doc-video" autoplay playsinline muted></video>
-      <canvas id="doc-canvas" hidden></canvas>
-      <img id="doc-preview" alt="Vista previa" hidden>
-      <div id="doc-guide" class="guide guide-document" aria-hidden="true"></div>
-    </div>
-    <p id="doc-camera-error" class="alert error" hidden></p>
-    <div class="modal-foot">
-      <button type="button" id="doc-switch" class="btn ghost sm">Cambiar cámara</button>
-      <button type="button" id="doc-capture" class="btn sm">Capturar</button>
-      <button type="button" id="doc-retry" class="btn ghost sm" hidden>Repetir</button>
-      <button type="button" id="doc-save" class="btn sm" hidden>Usar foto</button>
-    </div>
-  </div>
-</div>
 {{end}}

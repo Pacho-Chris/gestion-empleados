@@ -13,7 +13,7 @@ Panel de administración con **Wails v3 + Angular 22**; portal público con **Go
 - Los documentos de cargas se pueden subir desde la ficha (el admin los aprueba al instante) o desde el portal (quedan pendientes de revisión del admin).
 - **Roles mensuales**: el empleado sube un rol firmado por mes (PDF o imagen) desde el portal; el admin aprueba o rechaza y los aprobados quedan bloqueados e inmutables, disponibles para consulta y descarga del empleado.
 - **Catálogo de documentos definido en código**: cédula anverso, cédula reverso, pasaporte, foto de perfil y acta de matrimonio (PDF obligatorio si el empleado no es soltero).
-- El **empleado los captura desde el portal** con cámara en vivo o subiendo un archivo, según lo permita el admin.
+- El **empleado los sube desde el portal** con un único selector que permite tomar una foto o elegir un archivo, según lo permita el admin.
 - En los documentos del empleado el **admin no sube archivos**: solo ve, descarga, abre los PDF con el visor del sistema y aprueba o rechaza cada documento con motivo. Los documentos de cargas familiares sí se pueden adjuntar desde la ficha.
 - **Versionado de documentos**: un reemplazo queda en espera y no invalida el documento vigente; al aprobarlo pasa a ser el vigente y el anterior queda en el historial. La ficha solo cuenta la última versión aprobada.
 - **Solicitud de actualización**: el admin puede pedir una nueva versión sin invalidar la vigente.
@@ -123,10 +123,10 @@ Definido en `internal/model/catalog.go`:
 
 | Documento | Obligatorio | Captura |
 |---|---|---|
-| Cédula — anverso | sí | cámara trasera, guía rectangular |
-| Cédula — reverso | sí | cámara trasera, guía rectangular |
-| Pasaporte | sí | cámara trasera, guía rectangular |
-| Foto de perfil | sí | cámara frontal, guía rectangular |
+| Cédula — anverso | sí | cámara o archivo escaneado (PDF/JPG/PNG/WebP, 15 MB) |
+| Cédula — reverso | sí | cámara o archivo escaneado (PDF/JPG/PNG/WebP, 15 MB) |
+| Pasaporte | sí | cámara o archivo escaneado (PDF/JPG/PNG/WebP, 15 MB) |
+| Foto de perfil | sí | solo cámara en el momento (no permite archivo) |
 | Acta de matrimonio | si no es soltero | solo archivo PDF (15 MB) |
 | Curriculum vitae (CV) | sí | solo archivo PDF (15 MB) |
 | Planilla de luz (servicio básico) | sí | solo archivo PDF (15 MB) |
@@ -139,10 +139,10 @@ Definido en `internal/model/catalog.go`:
 - Estados de revisión: `pending` → `approved` / `rejected` (con motivo visible para el empleado).
 - Los documentos obligatorios no se pueden ocultar desde la configuración; el acta de matrimonio se exige automáticamente a los empleados que no tienen estado civil de soltero/a y se omite para quienes sí son solteros/as.
 - El empleado ve el estado de sus documentos, pero no puede descargarlos; solo el admin accede a las imágenes y PDFs.
-- Límite: imágenes 6 MB (reducidas a 1600 px JPEG en el navegador); PDF 15 MB.
-- En **Configuración del portal** cada documento tiene un **método de carga**: “Cámara o archivo” o “Solo cámara”. El acta de matrimonio, el CV y la planilla de luz usan “Solo archivo (PDF)” fijo.
+- Límite: imágenes 6 MB (reducidas a 1600 px JPEG en el navegador); PDF 15 MB. En cédula y pasaporte se acepta tanto foto como archivo escaneado (PDF o imagen) hasta 15 MB.
+- En **Configuración del portal** cada documento tiene un **método de carga**: “Cámara o archivo” o “Solo cámara”. La foto de perfil usa la **cámara nativa del teléfono** (`capture="user"`); el acta de matrimonio, el CV y la planilla de luz usan “Solo archivo (PDF)” fijo. En cédula y pasaporte el selector de archivo permite cámara o archivos.
 - Las imágenes se abren en un visor dentro de la ficha; los PDF se abren con el visor predeterminado del sistema.
-- Si no hay cámara o se niega el permiso, el empleado puede **elegir un archivo** cuando el admin lo permite.
+- El selector de archivo usa el diálogo nativo del dispositivo, que permite **cámara o archivos**; si el documento está en modo “Solo cámara”, el input abre directamente la cámara en móvil.
 
 ## Qué puede editar el empleado
 

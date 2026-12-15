@@ -66,7 +66,9 @@ type DocSlot struct {
 	Label             string
 	Hint              string
 	Capture           string
+	CaptureAttr       string
 	FileOnly          bool
+	CameraOnly        bool
 	AllowUpload       bool
 	Accept            string
 	MaxSizeMB         int
@@ -1035,12 +1037,22 @@ func buildDocSlots(policy model.PortalPolicy, files []model.File, user model.Use
 		if !policy.ShowsDocument(def.Key) || !def.AppliesTo(user) {
 			continue
 		}
+		captureAttr := ""
+		if !policy.AllowsUpload(def.Key) && def.Capture != model.CaptureFile {
+			if def.Capture == model.CaptureFace {
+				captureAttr = "user"
+			} else {
+				captureAttr = "environment"
+			}
+		}
 		slot := DocSlot{
 			Key:         def.Key,
 			Label:       def.Label,
 			Hint:        def.Hint,
 			Capture:     string(def.Capture),
+			CaptureAttr: captureAttr,
 			FileOnly:    def.Capture == model.CaptureFile,
+			CameraOnly:  def.Capture == model.CaptureFace,
 			AllowUpload: policy.AllowsUpload(def.Key),
 			Accept:      def.Accept,
 			MaxSizeMB:   int(def.MaxSize / (1 << 20)),

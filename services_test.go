@@ -355,6 +355,9 @@ func TestPortalPolicyService(t *testing.T) {
 	if !policy.AllowsUpload("cedula_front") {
 		t.Fatal("image documents should allow file upload by default")
 	}
+	if policy.AllowsUpload("profile_photo") {
+		t.Fatal("profile photo must be camera-only")
+	}
 	if !policy.ShowsDocument("marriage_certificate") {
 		t.Fatal("conditional required marriage certificate should be visible")
 	}
