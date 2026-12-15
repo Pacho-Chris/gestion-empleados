@@ -66,10 +66,8 @@ type DocSlot struct {
 	Label             string
 	Hint              string
 	Capture           string
-	CaptureAttr       string
 	FileOnly          bool
 	CameraOnly        bool
-	AllowUpload       bool
 	Accept            string
 	MaxSizeMB         int
 	Present           bool
@@ -836,9 +834,8 @@ func (s *Server) handleDocumentUpload(w http.ResponseWriter, r *http.Request) {
 	}
 	category := r.PathValue("category")
 	def, known := model.DocumentByKey(category)
-	policy, err := s.portalPolicy()
 	user, userErr := s.store.GetUser(info.UserID)
-	if err != nil || userErr != nil || !known || !policy.ShowsDocument(category) || !def.AppliesTo(user) {
+	if userErr != nil || !known || !def.AppliesTo(user) {
 		s.renderDocError(w, info, "Documento no válido.")
 		return
 	}
@@ -979,7 +976,7 @@ func (s *Server) pageFor(info store.SessionInfo, title string) (pageData, error)
 		Profile: &user,
 		Sharing: true,
 	}
-	data.Docs, data.DocsPresent, data.DocsTotal, data.DocsApproved, data.DocsPending = buildDocSlots(policy, files, user)
+	data.Docs, data.DocsPresent, data.DocsTotal, data.DocsApproved, data.DocsPending = buildDocSlots(files, user)
 	dependents, err := s.store.ListDependents(info.UserID)
 	if err != nil {
 		return pageData{}, err
@@ -1037,7 +1034,7 @@ func buildReadOnlyFields(policy model.PortalPolicy, user model.User) []Field {
 	return fields
 }
 
-func buildDocSlots(policy model.PortalPolicy, files []model.File, user model.User) ([]DocSlot, int, int, int, int) {
+func buildDocSlots(files []model.File, user model.User) ([]DocSlot, int, int, int, int) {
 	type documentSet struct {
 		current  *model.File
 		pending  *model.File
@@ -1070,28 +1067,18 @@ func buildDocSlots(policy model.PortalPolicy, files []model.File, user model.Use
 	slots := make([]DocSlot, 0, len(model.DocumentCatalog))
 	present, approved, pending := 0, 0, 0
 	for _, def := range model.DocumentCatalog {
-		if !policy.ShowsDocument(def.Key) || !def.AppliesTo(user) {
+		if !def.AppliesTo(user) {
 			continue
 		}
-		captureAttr := ""
-		if !policy.AllowsUpload(def.Key) && def.Capture != model.CaptureFile {
-			if def.Capture == model.CaptureFace {
-				captureAttr = "user"
-			} else {
-				captureAttr = "environment"
-			}
-		}
 		slot := DocSlot{
-			Key:         def.Key,
-			Label:       def.Label,
-			Hint:        def.Hint,
-			Capture:     string(def.Capture),
-			CaptureAttr: captureAttr,
-			FileOnly:    def.Capture == model.CaptureFile,
-			CameraOnly:  def.Capture == model.CaptureFace,
-			AllowUpload: policy.AllowsUpload(def.Key),
-			Accept:      def.Accept,
-			MaxSizeMB:   int(def.MaxSize / (1 << 20)),
+			Key:        def.Key,
+			Label:      def.Label,
+			Hint:       def.Hint,
+			Capture:    string(def.Capture),
+			FileOnly:   def.Capture == model.CaptureFile,
+			CameraOnly: def.Capture == model.CaptureFace,
+			Accept:     def.Accept,
+			MaxSizeMB:  int(def.MaxSize / (1 << 20)),
 		}
 		set := byCategory[def.Key]
 		if set != nil && set.current != nil {

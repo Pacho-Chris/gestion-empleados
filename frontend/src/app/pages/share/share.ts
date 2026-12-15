@@ -260,34 +260,16 @@ export class Share implements OnInit, OnDestroy {
     return (this.policy()?.EditableFields ?? []).includes(key);
   }
 
-  protected docVisible(key: string): boolean {
-    return (this.policy()?.VisibleDocs ?? []).includes(key);
+  protected documentRequirementLabel(doc: DocumentDef): string {
+    if (!doc.Required) return 'Opcional';
+    return doc.ExemptIfSingle ? 'Obligatorio si no es soltero' : 'Obligatorio';
   }
 
-  protected isFileOnly(doc: DocumentDef): boolean {
-    return doc.Capture === CaptureMode.CaptureFile;
-  }
-
-  protected isCameraOnly(doc: DocumentDef): boolean {
-    return doc.Capture === CaptureMode.CaptureFace;
-  }
-
-  protected uploadEnabled(key: string): boolean {
-    return (this.policy()?.AllowUploadDocs ?? []).includes(key);
-  }
-
-  protected uploadMode(key: string): 'upload' | 'live' {
-    return this.uploadEnabled(key) ? 'upload' : 'live';
-  }
-
-  protected setUploadMode(key: string, event: Event): void {
-    const upload = (event.target as HTMLSelectElement).value === 'upload';
-    this.policy.update((policy) => {
-      if (!policy) return policy;
-      const current = policy.AllowUploadDocs ?? [];
-      const docs = upload ? [...current, key] : current.filter((item) => item !== key);
-      return { ...policy, AllowUploadDocs: docs };
-    });
+  protected documentMethodLabel(doc: DocumentDef): string {
+    if (doc.Capture === CaptureMode.CaptureFile) return 'Solo archivo PDF';
+    if (doc.Capture === CaptureMode.CaptureFace) return 'Solo cámara del dispositivo';
+    if ((doc.Accept ?? '').includes('.pdf')) return 'Cámara o archivo escaneado (PDF o imagen)';
+    return 'Cámara o archivo de imagen';
   }
 
   protected toggleField(key: string, event: Event): void {
@@ -297,17 +279,6 @@ export class Share implements OnInit, OnDestroy {
       const current = policy.EditableFields ?? [];
       const fields = checked ? [...current, key] : current.filter((item) => item !== key);
       return { ...policy, EditableFields: fields };
-    });
-  }
-
-  protected toggleDoc(key: string, required: boolean, event: Event): void {
-    if (required) return;
-    const checked = (event.target as HTMLInputElement).checked;
-    this.policy.update((policy) => {
-      if (!policy) return policy;
-      const current = policy.VisibleDocs ?? [];
-      const docs = checked ? [...current, key] : current.filter((item) => item !== key);
-      return { ...policy, VisibleDocs: docs };
     });
   }
 

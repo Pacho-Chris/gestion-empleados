@@ -167,13 +167,11 @@ const (
 	ReviewRejected = "rejected"
 )
 
-// PortalPolicy is the admin-configured visibility/edition policy for the
-// employee portal. It is stored as JSON in app_meta.
+// PortalPolicy is the admin-configured editability policy for the employee
+// portal. Documents and their upload methods are defined in DocumentCatalog.
 type PortalPolicy struct {
-	EditableFields  []string
-	VisibleDocs     []string
-	AllowUploadDocs []string
-	UpdatedAt       string
+	EditableFields []string
+	UpdatedAt      string
 }
 
 // Catalog exposes both catalogs to the admin UI through a Wails binding.
@@ -202,40 +200,18 @@ func FieldByKey(key string) (FieldDef, bool) {
 	return FieldDef{}, false
 }
 
-// DefaultPortalPolicy enables every editable field and shows every required
-// document (optional documents start hidden until enabled). Every document
-// allows choosing a file by default except camera-only face documents.
+// DefaultPortalPolicy enables every editable field by default. Documents are
+// always governed by DocumentCatalog in code.
 func DefaultPortalPolicy() PortalPolicy {
 	fields := make([]string, 0, len(EditableFieldCatalog))
 	for _, field := range EditableFieldCatalog {
 		fields = append(fields, field.Key)
 	}
-	docs := make([]string, 0, len(DocumentCatalog))
-	uploads := make([]string, 0, len(DocumentCatalog))
-	for _, doc := range DocumentCatalog {
-		if doc.Capture != CaptureFace {
-			uploads = append(uploads, doc.Key)
-		}
-		if doc.Required {
-			docs = append(docs, doc.Key)
-		}
-	}
-	return PortalPolicy{EditableFields: fields, VisibleDocs: docs, AllowUploadDocs: uploads}
+	return PortalPolicy{EditableFields: fields}
 }
 
-// NormalizePortalPolicy drops unknown keys and always keeps required documents
-// visible. It returns the sanitized policy.
+// NormalizePortalPolicy drops unknown or duplicate editable field keys.
 func NormalizePortalPolicy(policy PortalPolicy) PortalPolicy {
-	// Policies saved before AllowUploadDocs existed must keep the previous
-	// behaviour (file upload allowed) instead of silently becoming live-only.
-	if policy.AllowUploadDocs == nil {
-		policy.AllowUploadDocs = make([]string, 0, len(DocumentCatalog))
-		for _, doc := range DocumentCatalog {
-			if doc.Capture != CaptureFace {
-				policy.AllowUploadDocs = append(policy.AllowUploadDocs, doc.Key)
-			}
-		}
-	}
 	fields := make([]string, 0, len(policy.EditableFields))
 	seenFields := map[string]bool{}
 	for _, key := range policy.EditableFields {
@@ -248,76 +224,12 @@ func NormalizePortalPolicy(policy PortalPolicy) PortalPolicy {
 		seenFields[key] = true
 		fields = append(fields, key)
 	}
-	docs := make([]string, 0, len(policy.VisibleDocs))
-	seenDocs := map[string]bool{}
-	for _, key := range policy.VisibleDocs {
-		if _, ok := DocumentByKey(key); !ok || seenDocs[key] {
-			continue
-		}
-		seenDocs[key] = true
-		docs = append(docs, key)
-	}
-	for _, doc := range DocumentCatalog {
-		if doc.Required && !seenDocs[doc.Key] {
-			seenDocs[doc.Key] = true
-			docs = append(docs, doc.Key)
-		}
-	}
-	uploads := make([]string, 0, len(policy.AllowUploadDocs))
-	seenUploads := map[string]bool{}
-	for _, key := range policy.AllowUploadDocs {
-		doc, ok := DocumentByKey(key)
-		if !ok || seenUploads[key] || !seenDocs[key] {
-			continue
-		}
-		if doc.Capture == CaptureFile || doc.Capture == CaptureFace {
-			continue // file-only documents are uploads; face documents are camera-only
-		}
-		seenUploads[key] = true
-		uploads = append(uploads, key)
-	}
-	return PortalPolicy{
-		EditableFields:  fields,
-		VisibleDocs:     docs,
-		AllowUploadDocs: uploads,
-		UpdatedAt:       policy.UpdatedAt,
-	}
+	return PortalPolicy{EditableFields: fields, UpdatedAt: policy.UpdatedAt}
 }
 
 // AllowsField reports whether the policy lets the employee edit a field.
 func (p PortalPolicy) AllowsField(key string) bool {
 	for _, allowed := range p.EditableFields {
-		if allowed == key {
-			return true
-		}
-	}
-	return false
-}
-
-// ShowsDocument reports whether the policy exposes a document in the portal.
-func (p PortalPolicy) ShowsDocument(key string) bool {
-	for _, visible := range p.VisibleDocs {
-		if visible == key {
-			return true
-		}
-	}
-	return false
-}
-
-// AllowsUpload reports whether the employee may choose a file for a document.
-// File-only documents always allow it (they have no camera option).
-func (p PortalPolicy) AllowsUpload(key string) bool {
-	doc, ok := DocumentByKey(key)
-	if !ok {
-		return false
-	}
-	if doc.Capture == CaptureFile {
-		return true
-	}
-	if doc.Capture == CaptureFace {
-		return false
-	}
-	for _, allowed := range p.AllowUploadDocs {
 		if allowed == key {
 			return true
 		}

@@ -1460,7 +1460,7 @@ func (s *SettingsService) SavePortalPolicy(policy model.PortalPolicy) (model.Por
 		return normalized, err
 	}
 	_ = s.store.AddAudit("admin", "settings.portal_policy", "settings",
-		fmt.Sprintf("%d campos, %d documentos", len(normalized.EditableFields), len(normalized.VisibleDocs)))
+		fmt.Sprintf("%d campos editables", len(normalized.EditableFields)))
 	return normalized, nil
 }
 
