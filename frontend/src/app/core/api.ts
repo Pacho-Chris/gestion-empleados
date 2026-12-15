@@ -8,6 +8,7 @@ export {
   SettingsService,
   ShareService,
   TunnelService,
+  UpdaterService,
   UserService,
   type UserInput
 } from '../../../bindings/wailsangular/index';
@@ -35,12 +36,13 @@ export type {
   TunnelBinaryStatus,
   TunnelConfigInput,
   TunnelSettings,
+  UpdateStatus,
   User
 } from '../../../bindings/wailsangular/internal/model/models';
 
 export { CaptureMode } from '../../../bindings/wailsangular/internal/model/models';
 
-export { ShareState as ShareStateEvent } from "../../../bindings/events"
+export { ShareState as ShareStateEvent, UpdateState as UpdateStateEvent } from "../../../bindings/events"
 
 export const RELATIONSHIPS = ['Hijo/a', 'Cónyuge/Pareja', 'Padre/Madre', 'Otro'];
 export const REVIEW_PENDING = 'pending';

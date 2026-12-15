@@ -36,10 +36,39 @@
       </a>
     </nav>
 
-    <p class="rail-note">Los datos y documentos permanecen en este equipo.</p>
+    <div class="rail-foot">
+      <button
+        type="button"
+        class="rail-update"
+        [class.has-update]="updates.hasUpdate()"
+        (click)="openUpdater()"
+        aria-label="Abrir actualizaciones"
+      >
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+          <path d="M20 12a8 8 0 1 1-2.4-5.7"></path>
+          <path d="M20 4v4h-4"></path>
+        </svg>
+        <span class="rail-update-copy">
+          <strong>{{ updates.hasUpdate() ? 'Actualización disponible' : 'Actualizaciones' }}</strong>
+          <span>
+            @if (updates.hasUpdate()) {
+              v{{ updates.status()?.AvailableVersion }} lista para instalar
+            } @else {
+              Versión {{ updates.status()?.CurrentVersion || '…' }}
+            }
+          </span>
+        </span>
+        @if (updates.hasUpdate()) {
+          <span class="rail-update-dot" aria-hidden="true"></span>
+        }
+      </button>
+      <p class="rail-note">Los datos y documentos permanecen en este equipo.</p>
+    </div>
   </aside>
 
   <main class="page">
     <router-outlet />
   </main>
 </div>
+
+<app-updater-modal />
