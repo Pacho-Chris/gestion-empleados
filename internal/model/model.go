@@ -334,3 +334,22 @@ type TunnelStatus struct {
 	Message    string
 	BinaryPath string
 }
+
+// UpdateStatus is the serializable state of the in-app updater for the admin
+// UI. The frontend never hardcodes the application version; it reads it here.
+type UpdateStatus struct {
+	CurrentVersion   string
+	State            string // idle | checking | up-to-date | available | downloading | verifying | installing | ready | error
+	AvailableVersion string
+	ReleaseName      string
+	ReleaseNotes     string
+	PublishedAt      string
+	ArtifactSize     int64
+	ProgressWritten  int64
+	ProgressTotal    int64
+	ProgressRate     float64
+	ErrorStage       string
+	ErrorMessage     string
+	SkippedVersion   string
+	CheckedAt        string
+}
