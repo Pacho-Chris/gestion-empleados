@@ -41,8 +41,8 @@ var imageMimes = []string{"image/jpeg", "image/png", "image/webp"}
 var DocumentCatalog = []DocumentDef{
 	{
 		Key:       "cedula_front",
-		Label:     "Cédula — frontal",
-		Hint:      "Encuadra la parte frontal de la cédula dentro del recuadro.",
+		Label:     "Cédula — anverso",
+		Hint:      "Encuadra el anverso de la cédula dentro del recuadro.",
 		Required:  true,
 		Capture:   CaptureDocument,
 		Accept:    imageAccept,
@@ -51,8 +51,8 @@ var DocumentCatalog = []DocumentDef{
 	},
 	{
 		Key:       "cedula_back",
-		Label:     "Cédula — trasera",
-		Hint:      "Encuadra la parte trasera de la cédula dentro del recuadro.",
+		Label:     "Cédula — reverso",
+		Hint:      "Encuadra el reverso de la cédula dentro del recuadro.",
 		Required:  true,
 		Capture:   CaptureDocument,
 		Accept:    imageAccept,

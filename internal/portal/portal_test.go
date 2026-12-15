@@ -187,7 +187,7 @@ func TestPortalLoginProfileAndDocuments(t *testing.T) {
 	if code != http.StatusOK || !strings.Contains(docsPage, "Mis documentos") {
 		t.Fatalf("documents page: code=%d body=%s", code, docsPage)
 	}
-	if !strings.Contains(docsPage, "Cédula — frontal") || !strings.Contains(docsPage, "Foto de perfil") {
+	if !strings.Contains(docsPage, "Cédula — anverso") || !strings.Contains(docsPage, "Cédula — reverso") || !strings.Contains(docsPage, "Foto de perfil") {
 		t.Fatal("document catalog not rendered")
 	}
 	if !strings.Contains(docsPage, "Curriculum vitae (CV)") || !strings.Contains(docsPage, "Planilla de luz (servicio básico)") {
@@ -317,7 +317,7 @@ func TestPortalPolicyIsEnforced(t *testing.T) {
 		t.Fatal("disabled field should remain visible in read-only mode")
 	}
 	_, docsPage := getBody(t, client, base+"/portal/archivos")
-	if !strings.Contains(docsPage, "Cédula — frontal") {
+	if !strings.Contains(docsPage, "Cédula — anverso") {
 		t.Fatal("required documents must stay visible")
 	}
 	if strings.Contains(docsPage, `data-upload="cedula_front"`) {
@@ -748,7 +748,7 @@ func TestPortalNotificationsPageAndOwnership(t *testing.T) {
 		UserID:   userID,
 		Kind:     model.NotificationDocumentApproved,
 		Title:    "Documento aprobado",
-		Body:     "Tu Cédula — frontal fue aprobada.",
+		Body:     "Tu Cédula — anverso fue aprobada.",
 		Link:     "/portal/archivos",
 	})
 	if err != nil {

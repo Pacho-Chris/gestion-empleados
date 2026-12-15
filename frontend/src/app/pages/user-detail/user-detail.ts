@@ -63,6 +63,7 @@ export class UserDetail implements OnInit {
   protected readonly thumbnails = signal<Record<string, string>>({});
   protected readonly viewer = signal<{ label: string; src: string } | null>(null);
   protected readonly documentsOpen = signal(false);
+  protected readonly rolesOpen = signal(false);
   protected readonly docFilter = signal<DocFilter>('all');
   protected readonly historyOpen = signal<{ label: string; files: UserFile[] } | null>(null);
   protected readonly loading = signal(true);
@@ -414,6 +415,10 @@ export class UserDetail implements OnInit {
       this.closeHistory();
       return;
     }
+    if (this.rolesOpen()) {
+      this.closeRoles();
+      return;
+    }
     if (this.documentsOpen()) this.closeDocuments();
   }
 
@@ -704,6 +709,14 @@ export class UserDetail implements OnInit {
   }
 
   // ---- roles mensuales ----
+
+  protected openRoles(): void {
+    this.rolesOpen.set(true);
+  }
+
+  protected closeRoles(): void {
+    this.rolesOpen.set(false);
+  }
 
   protected rolePeriodLabel(period: string): string {
     const [year, month] = period.split('-').map(Number);

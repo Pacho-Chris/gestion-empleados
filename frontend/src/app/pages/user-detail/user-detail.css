@@ -64,6 +64,27 @@
 .side-stack { display: flex; flex-direction: column; gap: 14px; }
 
 .cred-actions { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 9px; }
+.roles-modal { width: min(820px, 100%); }
+.roles-modal .docs-modal-head { flex: 0 0 auto; }
+.roles-modal-body { flex: 1 1 auto; overflow-y: auto; padding: 0; background: var(--paper-2); }
+.role-admin-list { display: flex; flex-direction: column; }
+.role-admin-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 24px;
+  border-bottom: 1px solid var(--rule-soft);
+  border-left: 3px solid var(--rule);
+  background: var(--paper);
+}
+.role-admin-row:last-child { border-bottom: 0; }
+.role-admin-row.pending { border-left-color: var(--stamp-ochre); background: #fbf8ee; }
+.role-admin-row.approved { border-left-color: var(--stamp-green); }
+.role-admin-row.rejected { border-left-color: var(--stamp-red); background: var(--paper-2); }
+.role-admin-row .dep-mark { flex: 0 0 42px; width: 42px; height: 42px; }
+.role-admin-row .list-main { flex: 1; }
+.roles-modal .empty { background: var(--paper); }
 
 .phone-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .phone-line .btn { flex: 0 0 auto; }

@@ -12,7 +12,7 @@ Panel de administración con **Wails v3 + Angular 22**; portal público con **Go
 - **Cargas familiares** por empleado (hijos, cónyuge, padre/madre u otros) con edad calculada y documento obligatorio: cédula o, si no tiene, acta de nacimiento (PDF o imagen).
 - Los documentos de cargas se pueden subir desde la ficha (el admin los aprueba al instante) o desde el portal (quedan pendientes de revisión del admin).
 - **Roles mensuales**: el empleado sube un rol firmado por mes (PDF o imagen) desde el portal; el admin aprueba o rechaza y los aprobados quedan bloqueados e inmutables, disponibles para consulta y descarga del empleado.
-- **Catálogo de documentos definido en código**: cédula frontal, cédula trasera, pasaporte, foto de perfil y acta de matrimonio (PDF obligatorio si el empleado no es soltero).
+- **Catálogo de documentos definido en código**: cédula anverso, cédula reverso, pasaporte, foto de perfil y acta de matrimonio (PDF obligatorio si el empleado no es soltero).
 - El **empleado los captura desde el portal** con cámara en vivo o subiendo un archivo, según lo permita el admin.
 - En los documentos del empleado el **admin no sube archivos**: solo ve, descarga, abre los PDF con el visor del sistema y aprueba o rechaza cada documento con motivo. Los documentos de cargas familiares sí se pueden adjuntar desde la ficha.
 - **Versionado de documentos**: un reemplazo queda en espera y no invalida el documento vigente; al aprobarlo pasa a ser el vigente y el anterior queda en el historial. La ficha solo cuenta la última versión aprobada.
@@ -58,7 +58,7 @@ wails3 task build    # binario de producción
 4. Completa el **número de pasaporte** de cada ficha si el archivo no lo traía.
 5. **Compartir → Configuración del portal**: marca los datos editables y los documentos visibles.
 6. **Generar enlace** y mándalo a los empleados.
-7. Cada empleado entra, revisa **Datos**, sube sus documentos en **Archivos** y toma foto de su cédula frontal/trasera, pasaporte y perfil.
+7. Cada empleado entra, revisa **Datos**, sube sus documentos en **Archivos** y toma foto de su cédula anverso/reverso, pasaporte y perfil.
 8. El admin revisa cada versión pendiente en la ficha: **Aprobar / Rechazar** con motivo. Aprobar la promueve a vigente; la anterior pasa al historial.
 9. **Dejar de compartir** cierra el túnel y todas las sesiones.
 
@@ -123,8 +123,8 @@ Definido en `internal/model/catalog.go`:
 
 | Documento | Obligatorio | Captura |
 |---|---|---|
-| Cédula — frontal | sí | cámara trasera, guía rectangular |
-| Cédula — trasera | sí | cámara trasera, guía rectangular |
+| Cédula — anverso | sí | cámara trasera, guía rectangular |
+| Cédula — reverso | sí | cámara trasera, guía rectangular |
 | Pasaporte | sí | cámara trasera, guía rectangular |
 | Foto de perfil | sí | cámara frontal, guía rectangular |
 | Acta de matrimonio | si no es soltero | solo archivo PDF (15 MB) |
