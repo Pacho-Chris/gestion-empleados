@@ -192,15 +192,16 @@
     const confirm = box.querySelector('[data-upload-confirm]');
     const clear = box.querySelector('[data-selection-clear]');
     if (!entry) {
-      if (name) name.textContent = 'Sin archivo seleccionado';
+      box.hidden = true;
       if (thumb) {
         thumb.hidden = true;
         thumb.removeAttribute('src');
       }
-      if (confirm) confirm.disabled = true;
-      if (clear) clear.disabled = true;
+      if (confirm) confirm.disabled = false;
+      if (clear) clear.disabled = false;
       return;
     }
+    box.hidden = false;
     if (name) name.textContent = entry.filename || 'Archivo seleccionado';
     if (thumb) {
       if (entry.previewURL) {
@@ -305,11 +306,56 @@
       clearStaged(category);
       return;
     }
+    const depClear = event.target.closest('[data-dep-clear]');
+    if (depClear) {
+      const form = depClear.closest('form');
+      if (!form) return;
+      const input = form.querySelector('[data-dep-file]');
+      if (input) input.value = '';
+      if (form._depPreviewURL) {
+        URL.revokeObjectURL(form._depPreviewURL);
+        form._depPreviewURL = '';
+      }
+      const box = form.querySelector('[data-dep-selection]');
+      if (box) box.hidden = true;
+      return;
+    }
     const button = event.target.closest('[data-doc]');
     if (button) openModal(button.dataset.doc, button.dataset.capture, button.dataset.label);
   });
 
   document.addEventListener('change', async function (event) {
+    const depInput = event.target.closest('[data-dep-file]');
+    if (depInput) {
+      const form = depInput.closest('form');
+      const box = form ? form.querySelector('[data-dep-selection]') : null;
+      if (!form || !box) return;
+      if (form._depPreviewURL) {
+        URL.revokeObjectURL(form._depPreviewURL);
+        form._depPreviewURL = '';
+      }
+      const preview = box.querySelector('[data-dep-preview]');
+      const name = box.querySelector('[data-dep-name]');
+      const file = depInput.files && depInput.files[0];
+      if (!file) {
+        box.hidden = true;
+        return;
+      }
+      box.hidden = false;
+      if (name) name.textContent = file.name || 'Archivo seleccionado';
+      if (preview) {
+        if (file.type && file.type.indexOf('image/') === 0) {
+          const url = URL.createObjectURL(file);
+          form._depPreviewURL = url;
+          preview.src = url;
+          preview.hidden = false;
+        } else {
+          preview.hidden = true;
+          preview.removeAttribute('src');
+        }
+      }
+      return;
+    }
     const input = event.target.closest('[data-upload]');
     if (!input || !input.files || !input.files[0]) return;
     const file = input.files[0];

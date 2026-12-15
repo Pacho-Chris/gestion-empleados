@@ -338,13 +338,12 @@ h2 { font-size: 15px; font-weight: 600; letter-spacing: -0.01em; }
   display: flex;
   flex-direction: column;
   gap: 8px;
-  margin-top: auto;
   padding: 9px 10px;
   border: 1px solid var(--rule);
   border-radius: 2px;
   background: var(--paper-2);
 }
-.doc-selection-hint { color: var(--muted); font-size: 10.5px; line-height: 1.35; }
+.doc-selection[hidden] { display: none; }
 .doc-selection-file { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .doc-selection-preview {
   width: 50px;
@@ -368,7 +367,7 @@ h2 { font-size: 15px; font-weight: 600; letter-spacing: -0.01em; }
 .doc-selection-actions .btn { padding: 6px 10px; font-size: 11px; border-radius: 2px; }
 .doc-selection-actions .btn:first-child { flex: 1; }
 .doc-selection-actions .btn:disabled { opacity: 0.45; cursor: not-allowed; }
-.doc-actions { margin-top: 0; }
+.doc-actions { margin-top: auto; }
 .file-btn {
   display: inline-flex;
   align-items: center;

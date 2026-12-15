@@ -177,22 +177,21 @@
       {{if and (not .FileOnly) (not .AllowUpload)}}
       <p class="doc-meta">Solo se puede capturar en vivo.</p>
       {{end}}
-      <div class="doc-selection" data-selection="{{.Key}}">
-        <span class="doc-selection-hint">Elige o toma una foto y luego pulsa Subir documento.</span>
+      <div class="doc-selection" data-selection="{{.Key}}" hidden>
         <div class="doc-selection-file">
           <img class="doc-selection-preview" data-selection-preview alt="Vista previa" hidden>
-          <span class="doc-selection-name" data-selection-name>Sin archivo seleccionado</span>
+          <span class="doc-selection-name" data-selection-name>Archivo seleccionado</span>
         </div>
         <div class="doc-selection-actions">
-          <button type="button" class="btn sm" data-upload-confirm="{{.Key}}" disabled>
+          <button type="button" class="btn sm" data-upload-confirm="{{.Key}}">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
               <path d="M12 16V4"></path>
               <path d="m7 9 5-5 5 5"></path>
               <path d="M4 17v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2"></path>
             </svg>
-            Subir documento
+            Enviar
           </button>
-          <button type="button" class="btn ghost sm" data-selection-clear="{{.Key}}" disabled>Quitar</button>
+          <button type="button" class="btn ghost sm" data-selection-clear="{{.Key}}">Quitar</button>
         </div>
       </div>
       <div class="doc-actions">
@@ -272,16 +271,18 @@
         </label>
         <label class="field">
           <span>Archivo (PDF, JPG, PNG o WebP · máx. 15 MB)</span>
-          <input class="input dep-file" type="file" name="document" accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp" required>
+          <input class="input dep-file" type="file" name="document" accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp" data-dep-file required>
         </label>
-        <button class="btn dep-submit" type="submit">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-            <path d="M12 16V4"></path>
-            <path d="m7 9 5-5 5 5"></path>
-            <path d="M4 17v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2"></path>
-          </svg>
-          {{if .Document}}Reemplazar documento{{else}}Subir documento{{end}}
-        </button>
+        <div class="doc-selection" data-dep-selection hidden>
+          <div class="doc-selection-file">
+            <img class="doc-selection-preview" data-dep-preview alt="Vista previa" hidden>
+            <span class="doc-selection-name" data-dep-name></span>
+          </div>
+          <div class="doc-selection-actions">
+            <button type="submit" class="btn sm">Enviar</button>
+            <button type="button" class="btn ghost sm" data-dep-clear>Quitar</button>
+          </div>
+        </div>
       </form>
       {{end}}
     </article>
@@ -338,16 +339,18 @@
     <input type="hidden" name="_csrf" value="{{.CSRF}}">
     <label class="field">
       <span>Archivo del rol de {{rolePeriodLabel .CurrentPeriod}} (PDF, JPG, PNG o WebP · máx. 15 MB)</span>
-      <input class="input dep-file" type="file" name="document" accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp" required>
+      <input class="input dep-file" type="file" name="document" accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp" data-dep-file required>
     </label>
-    <button class="btn dep-submit" type="submit">
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-        <path d="M12 16V4"></path>
-        <path d="m7 9 5-5 5 5"></path>
-        <path d="M4 17v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2"></path>
-      </svg>
-      {{if .CurrentRole}}Reemplazar rol{{else}}Subir rol{{end}}
-    </button>
+    <div class="doc-selection" data-dep-selection hidden>
+      <div class="doc-selection-file">
+        <img class="doc-selection-preview" data-dep-preview alt="Vista previa" hidden>
+        <span class="doc-selection-name" data-dep-name></span>
+      </div>
+      <div class="doc-selection-actions">
+        <button type="submit" class="btn sm">Enviar</button>
+        <button type="button" class="btn ghost sm" data-dep-clear>Quitar</button>
+      </div>
+    </div>
   </form>
   {{end}}
 

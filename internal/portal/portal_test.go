@@ -199,8 +199,11 @@ func TestPortalLoginProfileAndDocuments(t *testing.T) {
 	if !strings.Contains(docsPage, `data-upload="cedula_front"`) {
 		t.Fatal("default policy should allow choosing a file")
 	}
-	if !strings.Contains(docsPage, `data-upload-confirm="cedula_front"`) || !strings.Contains(docsPage, "Subir documento") {
+	if !strings.Contains(docsPage, `data-upload-confirm="cedula_front"`) || !strings.Contains(docsPage, "Enviar") {
 		t.Fatal("documents should show an explicit upload confirmation button")
+	}
+	if !strings.Contains(docsPage, `data-selection="cedula_front" hidden`) {
+		t.Fatal("document selection block should start hidden")
 	}
 	if !strings.Contains(docsPage, "/static/docs.js?v=") {
 		t.Fatal("portal assets should be versioned to avoid stale cached scripts")
@@ -482,6 +485,9 @@ func TestPortalDependentDocumentUpload(t *testing.T) {
 	if !strings.Contains(page, ">Cargas</a>") {
 		t.Fatal("portal navigation missing Cargas tab")
 	}
+	if !strings.Contains(page, `data-dep-selection hidden`) || !strings.Contains(page, "Enviar") || !strings.Contains(page, "Quitar") {
+		t.Fatal("dependent upload selection block should start hidden")
+	}
 	if !strings.Contains(page, "Documento pendiente") && !strings.Contains(page, "Pendiente") {
 		t.Fatal("missing dependent document should show pending state")
 	}
@@ -617,6 +623,9 @@ func TestPortalRolesFlow(t *testing.T) {
 	}
 	if !strings.Contains(page, "Aún no has subido el rol de") {
 		t.Fatal("missing current month upload prompt")
+	}
+	if !strings.Contains(page, `data-dep-selection hidden`) || !strings.Contains(page, "Enviar") || !strings.Contains(page, "Quitar") {
+		t.Fatal("role upload selection block should start hidden")
 	}
 
 	pdf := []byte("%PDF-1.4 rol de pagos firmado")
