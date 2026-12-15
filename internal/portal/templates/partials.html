@@ -174,9 +174,6 @@
       <div class="alert info doc-request">El administrador solicita actualizar este documento.{{if .UpdateRequestNote}} {{.UpdateRequestNote}}{{end}}</div>
       {{end}}
       {{if .LastRejectedNote}}<p class="doc-note">Último intento rechazado: {{.LastRejectedNote}}</p>{{end}}
-      {{if .CaptureAttr}}
-      <p class="doc-meta">Se abrirá la cámara directamente en tu móvil.</p>
-      {{end}}
       <div class="doc-selection" data-selection="{{.Key}}" hidden>
         <div class="doc-selection-file">
           <img class="doc-selection-preview" data-selection-preview alt="Vista previa" hidden>
@@ -209,7 +206,7 @@
             {{if or .Present .Pending}}Reemplazar archivo o foto{{else}}Elegir archivo o tomar foto{{end}}
           {{end}}
           (máx. {{.MaxSizeMB}} MB)
-          <input type="file" accept="{{.Accept}}" data-upload="{{.Key}}"{{if .CaptureAttr}} capture="{{.CaptureAttr}}"{{end}}>
+          <input type="file" accept="{{.Accept}}" data-upload="{{.Key}}">
         </label>
         {{end}}
       </div>

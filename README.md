@@ -17,7 +17,7 @@ Panel de administración con **Wails v3 + Angular 22**; portal público con **Go
 - En los documentos del empleado el **admin no sube archivos**: solo ve, descarga, abre los PDF con el visor del sistema y aprueba o rechaza cada documento con motivo. Los documentos de cargas familiares sí se pueden adjuntar desde la ficha.
 - **Versionado de documentos**: un reemplazo queda en espera y no invalida el documento vigente; al aprobarlo pasa a ser el vigente y el anterior queda en el historial. La ficha solo cuenta la última versión aprobada.
 - **Solicitud de actualización**: el admin puede pedir una nueva versión sin invalidar la vigente.
-- **Configuración antes de compartir**: qué datos puede editar el empleado, qué documentos ve y si puede elegir archivo o solo capturar en vivo.
+- **Configuración antes de compartir**: qué datos puede editar el empleado. Los documentos y su método de carga están definidos en código y se muestran como referencia informativa.
 - Edad, antigüedad y estado de completitud calculados.
 - Credenciales del portal consultables y copiables por el administrador.
 - **Portal del empleado con cuatro secciones**: **Datos** (perfil editable), **Archivos** (documentos del empleado), **Cargas** (documentos de cargas familiares) y **Roles** (roles mensuales).
@@ -57,7 +57,7 @@ wails3 task build    # binario de producción
 2. Revisa la vista previa: empleados, cargas, usuarios propuestos, errores y advertencias.
 3. Confirma la importación. Solo se permite **una vez**; después el botón queda bloqueado.
 4. Completa el **número de pasaporte** de cada ficha si el archivo no lo traía.
-5. **Compartir → Configuración del portal**: marca los datos editables y los documentos visibles.
+5. **Compartir → Configuración del portal**: marca los datos editables y revisa la lista informativa de documentos que administra la app.
 6. **Generar enlace** y mándalo a los empleados.
 7. Cada empleado entra, revisa **Datos**, sube sus documentos en **Archivos** y toma foto de su cédula anverso/reverso, pasaporte y perfil.
 8. El admin revisa cada versión pendiente en la ficha: **Aprobar / Rechazar** con motivo. Aprobar la promueve a vigente; la anterior pasa al historial.
@@ -169,7 +169,7 @@ Definido en `internal/model/catalog.go`:
 - Los documentos obligatorios no se pueden ocultar desde la configuración; el acta de matrimonio se exige automáticamente a los empleados que no tienen estado civil de soltero/a y se omite para quienes sí son solteros/as.
 - El empleado ve el estado de sus documentos, pero no puede descargarlos; solo el admin accede a las imágenes y PDFs.
 - Límite: imágenes 6 MB (reducidas a 1600 px JPEG en el navegador); PDF 15 MB. En cédula y pasaporte se acepta tanto foto como archivo escaneado (PDF o imagen) hasta 15 MB.
-- En **Configuración del portal** cada documento tiene un **método de carga**: “Cámara o archivo” o “Solo cámara”. La foto de perfil usa la **cámara nativa del teléfono** (`capture="user"`); el acta de matrimonio, el CV y la planilla de luz usan “Solo archivo (PDF)” fijo. En cédula y pasaporte el selector de archivo permite cámara o archivos.
+- Los documentos y su método de carga están definidos en código; **Configuración del portal** solo los muestra de forma informativa (ya no permite ocultarlos ni cambiar su método). Cédula y pasaporte usan un selector que permite cámara o archivos; la foto de perfil usa la **cámara nativa del teléfono** (`capture="user"`); el acta de matrimonio, el CV y la planilla de luz usan “Solo archivo (PDF)” fijo.
 - Las imágenes se abren en un visor dentro de la ficha; los PDF se abren con el visor predeterminado del sistema.
 - El selector de archivo usa el diálogo nativo del dispositivo, que permite **cámara o archivos**; si el documento está en modo “Solo cámara”, el input abre directamente la cámara en móvil.
 
