@@ -2,6 +2,7 @@ import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { UserForm } from '../../components/user-form/user-form';
 import {
+  ExportService,
   ImportService,
   SettingsService,
   UserService,
@@ -42,6 +43,8 @@ export class Users implements OnInit {
   protected readonly busy = signal(false);
   protected readonly created = signal<CreatedUser | null>(null);
   protected readonly copied = signal(false);
+  protected readonly exportBusy = signal(false);
+  protected readonly exportNotice = signal('');
 
   protected readonly importStatus = signal<ImportStatus | null>(null);
   protected readonly importOpen = signal(false);
@@ -169,6 +172,23 @@ export class Users implements OnInit {
 
   protected closeCreated(): void {
     this.created.set(null);
+  }
+
+  protected async exportExcel(): Promise<void> {
+    if (this.exportBusy() || !this.users().length) return;
+    this.exportBusy.set(true);
+    this.error.set('');
+    this.exportNotice.set('');
+    try {
+      const path = await ExportService.ExportEmployeesXLSX();
+      if (path) {
+        this.exportNotice.set(`Excel guardado en ${path}`);
+      }
+    } catch (err) {
+      this.error.set(describeError(err));
+    } finally {
+      this.exportBusy.set(false);
+    }
   }
 
   // ---- Importación JSON ----

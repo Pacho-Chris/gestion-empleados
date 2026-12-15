@@ -40,6 +40,9 @@
       </div>
     </div>
     <div class="page-actions">
+      <button type="button" class="btn ghost" (click)="generateFichaPDF()" [disabled]="fichaBusy()">
+        {{ fichaBusy() ? 'Generando…' : 'Generar ficha PDF' }}
+      </button>
       <button type="button" class="btn ghost" (click)="openDocuments()">Ver documentos</button>
       <button type="button" class="btn ghost" (click)="openRoles()">Ver roles</button>
       <button type="button" class="btn ghost" (click)="toggleStatus()">

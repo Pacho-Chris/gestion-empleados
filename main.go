@@ -71,6 +71,7 @@ func main() {
 		Description: brand.Description,
 		Services: []application.Service{
 			application.NewService(&UserService{store: st, storage: stg}),
+			application.NewService(&ExportService{store: st, storage: stg}),
 			application.NewService(&FileService{store: st, storage: stg, notifier: notifier}),
 			application.NewService(&ImportService{store: st}),
 			application.NewService(&SettingsService{store: st}),

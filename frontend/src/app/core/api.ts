@@ -2,6 +2,7 @@ import { Browser, Clipboard } from '@wailsio/runtime';
 import type { Catalog, DocumentDef, User } from '../../../bindings/wailsangular/internal/model/models';
 
 export {
+  ExportService,
   FileService,
   ImportService,
   NotificationService,

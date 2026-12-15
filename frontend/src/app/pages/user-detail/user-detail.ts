@@ -3,6 +3,7 @@ import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angula
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { UserForm } from '../../components/user-form/user-form';
 import {
+  ExportService,
   FileService,
   RELATIONSHIPS,
   REVIEW_APPROVED,
@@ -71,6 +72,7 @@ export class UserDetail implements OnInit {
   protected readonly notice = signal('');
   protected readonly editing = signal(false);
   protected readonly busy = signal(false);
+  protected readonly fichaBusy = signal(false);
   protected readonly resetResult = signal<ResetPasswordResult | null>(null);
   protected readonly copied = signal(false);
 
@@ -431,6 +433,23 @@ export class UserDetail implements OnInit {
       await FileService.OpenDocument(file.ID);
     } catch (err) {
       this.error.set(describeError(err));
+    }
+  }
+
+  protected async generateFichaPDF(): Promise<void> {
+    if (this.fichaBusy()) return;
+    this.fichaBusy.set(true);
+    this.error.set('');
+    this.notice.set('');
+    try {
+      const path = await ExportService.ExportFichaPDF(this.userID);
+      if (path) {
+        this.notice.set(`Ficha PDF guardada en ${path}`);
+      }
+    } catch (err) {
+      this.error.set(describeError(err));
+    } finally {
+      this.fichaBusy.set(false);
     }
   }
 
