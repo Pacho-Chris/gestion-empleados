@@ -609,6 +609,37 @@ func (s *Server) renderDocsOrProfile(w http.ResponseWriter, templateName string,
 
 // --- documents ---
 
+func (s *Server) savePortalDependentFile(r *http.Request, userID int64, field string) (store.DependentFileInput, error) {
+	file, header, err := r.FormFile(field)
+	if err != nil {
+		return store.DependentFileInput{}, fmt.Errorf("Selecciona el archivo solicitado.")
+	}
+	defer file.Close()
+	data, err := io.ReadAll(io.LimitReader(file, model.MaxDependentDocumentSize+1))
+	if err != nil || len(data) == 0 {
+		return store.DependentFileInput{}, fmt.Errorf("No se pudo leer el archivo.")
+	}
+	if int64(len(data)) > model.MaxDependentDocumentSize {
+		return store.DependentFileInput{}, fmt.Errorf("El archivo supera el máximo permitido (15 MB).")
+	}
+	mimeType := http.DetectContentType(data)
+	ext, allowed := model.DependentDocumentExtension(mimeType)
+	if !allowed {
+		return store.DependentFileInput{}, fmt.Errorf("Formato no admitido: usa PDF, JPG, PNG o WebP.")
+	}
+	originalName := storage.SanitizeName(header.Filename)
+	if strings.TrimSpace(originalName) == "" || originalName == "archivo" {
+		originalName = "documento" + ext
+	}
+	stored, hash, size, err := s.storage.Save(userID, data)
+	if err != nil {
+		return store.DependentFileInput{}, fmt.Errorf("No se pudo guardar el archivo.")
+	}
+	return store.DependentFileInput{
+		StoredName: stored, OriginalName: originalName, Mime: mimeType, SHA256: hash, Size: size,
+	}, nil
+}
+
 func (s *Server) handleDependentDocumentUpload(w http.ResponseWriter, r *http.Request) {
 	info, ok := s.currentSession(r)
 	if !ok {
@@ -643,40 +674,45 @@ func (s *Server) handleDependentDocumentUpload(w http.ResponseWriter, r *http.Re
 		s.renderDependents(w, info, "Selecciona Cédula o Acta de nacimiento.", "", http.StatusBadRequest)
 		return
 	}
-	file, header, err := r.FormFile("document")
-	if err != nil {
-		s.renderDependents(w, info, "Selecciona un archivo.", "", http.StatusBadRequest)
-		return
+	var front, back store.DependentFileInput
+	var saved []string
+	if docType == model.DependentDocCedula {
+		front, err = s.savePortalDependentFile(r, info.UserID, "document_front")
+		if err != nil {
+			s.renderDependents(w, info, "Anverso: "+err.Error(), "", http.StatusBadRequest)
+			return
+		}
+		saved = append(saved, front.StoredName)
+		back, err = s.savePortalDependentFile(r, info.UserID, "document_back")
+		if err != nil {
+			for _, name := range saved {
+				_ = s.storage.Delete(info.UserID, name)
+			}
+			s.renderDependents(w, info, "Reverso: "+err.Error(), "", http.StatusBadRequest)
+			return
+		}
+		saved = append(saved, back.StoredName)
+	} else {
+		front, err = s.savePortalDependentFile(r, info.UserID, "document")
+		if err != nil {
+			s.renderDependents(w, info, strings.ToUpper(err.Error()[:1])+err.Error()[1:], "", http.StatusBadRequest)
+			return
+		}
+		saved = append(saved, front.StoredName)
 	}
-	defer file.Close()
-	data, err := io.ReadAll(io.LimitReader(file, model.MaxDependentDocumentSize+1))
-	if err != nil || len(data) == 0 {
-		s.renderDependents(w, info, "No se pudo leer el archivo.", "", http.StatusBadRequest)
-		return
+	docInput := store.DependentDocumentInput{
+		Type: docType, Front: front, Back: back, Source: "portal", Status: model.ReviewPending,
 	}
-	if int64(len(data)) > model.MaxDependentDocumentSize {
-		s.renderDependents(w, info, "El archivo supera el máximo permitido (15 MB).", "", http.StatusBadRequest)
-		return
-	}
-	mimeType := http.DetectContentType(data)
-	ext, allowed := model.DependentDocumentExtension(mimeType)
-	if !allowed {
-		s.renderDependents(w, info, "Formato no admitido: usa PDF, JPG, PNG o WebP.", "", http.StatusBadRequest)
-		return
-	}
-	originalName := storage.SanitizeName(header.Filename)
-	if strings.TrimSpace(originalName) == "" || originalName == "archivo" {
-		originalName = "documento" + ext
-	}
-	stored, hash, size, err := s.storage.Save(info.UserID, data)
-	if err != nil {
-		s.renderDependents(w, info, "No se pudo guardar el archivo.", "", http.StatusInternalServerError)
-		return
-	}
-	if _, err := s.store.StageDependentDocument(info.UserID, dependentID, docType, stored, originalName, mimeType, hash, size, "portal", model.ReviewPending); err != nil {
-		_ = s.storage.Delete(info.UserID, stored)
+	if _, oldFiles, err := s.store.StageDependentDocument(info.UserID, dependentID, docInput); err != nil {
+		for _, name := range saved {
+			_ = s.storage.Delete(info.UserID, name)
+		}
 		s.renderDependents(w, info, err.Error(), "", http.StatusBadRequest)
 		return
+	} else {
+		for _, name := range oldFiles {
+			_ = s.storage.Delete(info.UserID, name)
+		}
 	}
 	_ = s.store.AddAudit("user", "dependent_document.upload", "dependent_document", fmt.Sprintf("#%d · %s", dependentID, docType))
 	s.renderDependents(w, info, "", model.DependentDocumentLabel(docType)+" enviada. Queda pendiente de revisión.", http.StatusOK)

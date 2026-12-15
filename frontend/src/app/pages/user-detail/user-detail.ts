@@ -86,6 +86,10 @@ export class UserDetail implements OnInit {
   protected readonly dependentFileMime = signal('');
   protected readonly dependentFileData = signal('');
   protected readonly dependentFilePreview = signal('');
+  protected readonly dependentBackFileName = signal('');
+  protected readonly dependentBackFileMime = signal('');
+  protected readonly dependentBackFileData = signal('');
+  protected readonly dependentBackFilePreview = signal('');
   protected readonly dependentFileError = signal('');
 
   protected readonly relationshipOptions = RELATIONSHIPS;
@@ -542,6 +546,10 @@ export class UserDetail implements OnInit {
     this.dependentFileMime.set('');
     this.dependentFileData.set('');
     this.dependentFilePreview.set('');
+    this.dependentBackFileName.set('');
+    this.dependentBackFileMime.set('');
+    this.dependentBackFileData.set('');
+    this.dependentBackFilePreview.set('');
     this.dependentFileError.set('');
   }
 
@@ -569,35 +577,50 @@ export class UserDetail implements OnInit {
     this.dependentDocType.set((event.target as HTMLSelectElement).value);
   }
 
-  protected async onDependentFileSelected(event: Event): Promise<void> {
+  protected async onDependentFileSelected(event: Event, side: 'front' | 'back' = 'front'): Promise<void> {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
+    const setFile = (
+      name: string,
+      mime: string,
+      data: string,
+      preview: string,
+    ): void => {
+      if (side === 'back') {
+        this.dependentBackFileName.set(name);
+        this.dependentBackFileMime.set(mime);
+        this.dependentBackFileData.set(data);
+        this.dependentBackFilePreview.set(preview);
+      } else {
+        this.dependentFileName.set(name);
+        this.dependentFileMime.set(mime);
+        this.dependentFileData.set(data);
+        this.dependentFilePreview.set(preview);
+      }
+    };
     if (!file) {
-      this.clearDependentFile();
+      setFile('', '', '', '');
       return;
     }
     this.dependentFileError.set('');
     const allowed = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'];
     if (!allowed.includes(file.type)) {
-      this.clearDependentFile();
+      setFile('', '', '', '');
       this.dependentFileError.set('Usa un archivo PDF, JPG, PNG o WebP.');
       input.value = '';
       return;
     }
     if (file.size > 15 * 1024 * 1024) {
-      this.clearDependentFile();
+      setFile('', '', '', '');
       this.dependentFileError.set('El archivo supera el máximo de 15 MB.');
       input.value = '';
       return;
     }
     try {
       const data = bytesToBase64(await file.arrayBuffer());
-      this.dependentFileName.set(file.name);
-      this.dependentFileMime.set(file.type);
-      this.dependentFileData.set(data);
-      this.dependentFilePreview.set(file.type.startsWith('image/') ? `data:${file.type};base64,${data}` : '');
+      setFile(file.name, file.type, data, file.type.startsWith('image/') ? `data:${file.type};base64,${data}` : '');
     } catch {
-      this.clearDependentFile();
+      setFile('', '', '', '');
       this.dependentFileError.set('No se pudo leer el archivo.');
     }
   }
@@ -609,14 +632,25 @@ export class UserDetail implements OnInit {
     }
     const editing = this.dependentEditing();
     const existingDoc = editing ? this.primaryDependentDoc(editing) : null;
-    const hasNewFile = !!this.dependentFileData();
-    if (!editing && !hasNewFile) {
-      this.dependentFileError.set('Adjunta la cédula o el acta de nacimiento de la carga.');
-      return;
-    }
-    if (editing && existingDoc && existingDoc.Type !== this.dependentDocType() && !hasNewFile) {
-      this.dependentFileError.set('Adjunta un archivo nuevo para cambiar el tipo de documento.');
-      return;
+    const docType = this.dependentDocType();
+    const hasFront = !!this.dependentFileData();
+    const hasBack = !!this.dependentBackFileData();
+    const hasAnyFile = hasFront || hasBack;
+    const needsDoc =
+      !editing ||
+      (existingDoc
+        ? existingDoc.Type !== docType || hasAnyFile || (docType === 'cedula' && !existingDoc.HasBack)
+        : hasAnyFile);
+    if (needsDoc) {
+      if (docType === 'cedula') {
+        if (!hasFront || !hasBack) {
+          this.dependentFileError.set('Adjunta el anverso y el reverso de la cédula de la carga.');
+          return;
+        }
+      } else if (!hasFront) {
+        this.dependentFileError.set('Adjunta el acta de nacimiento de la carga.');
+        return;
+      }
     }
     this.dependentBusy.set(true);
     this.error.set('');
@@ -624,10 +658,13 @@ export class UserDetail implements OnInit {
     try {
       const input: DependentInput = {
         ...this.dependentForm.getRawValue(),
-        DocumentType: this.dependentDocType(),
+        DocumentType: docType,
         DocumentName: this.dependentFileName(),
         DocumentMime: this.dependentFileMime(),
         DocumentDataBase64: this.dependentFileData(),
+        DocumentBackName: docType === 'cedula' ? this.dependentBackFileName() : '',
+        DocumentBackMime: docType === 'cedula' ? this.dependentBackFileMime() : '',
+        DocumentBackDataBase64: docType === 'cedula' ? this.dependentBackFileData() : '',
       };
       if (editing) {
         await UserService.UpdateDependent(this.userID, editing.ID, input);
@@ -666,22 +703,25 @@ export class UserDetail implements OnInit {
     }
   }
 
-  protected async viewDependentDocument(doc: DependentDocument): Promise<void> {
+  protected async viewDependentDocument(doc: DependentDocument, side: 'front' | 'back' = 'front'): Promise<void> {
     try {
-      if (doc.Mime.startsWith('image/')) {
-        const src = await UserService.DependentDocDataURL(doc.ID);
-        this.viewer.set({ label: `${this.dependentDocLabel(doc.Type)} · ${doc.OriginalName}`, src });
+      const mime = side === 'back' ? doc.BackMime : doc.Mime;
+      const name = side === 'back' ? doc.BackOriginalName : doc.OriginalName;
+      const suffix = doc.Type === 'cedula' ? (side === 'back' ? ' · reverso' : ' · anverso') : '';
+      if (mime.startsWith('image/')) {
+        const src = await UserService.DependentDocDataURL(doc.ID, side);
+        this.viewer.set({ label: `${this.dependentDocLabel(doc.Type)}${suffix} · ${name}`, src });
         return;
       }
-      await UserService.OpenDependentDocument(doc.ID);
+      await UserService.OpenDependentDocument(doc.ID, side);
     } catch (err) {
       this.error.set(describeError(err));
     }
   }
 
-  protected async downloadDependentDocument(doc: DependentDocument): Promise<void> {
+  protected async downloadDependentDocument(doc: DependentDocument, side: 'front' | 'back' = 'front'): Promise<void> {
     try {
-      const path = await UserService.ExportDependentDocument(doc.ID);
+      const path = await UserService.ExportDependentDocument(doc.ID, side);
       if (path) this.notice.set(`Documento guardado en ${path}`);
     } catch (err) {
       this.error.set(describeError(err));

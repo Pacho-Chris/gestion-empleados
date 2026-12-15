@@ -309,9 +309,15 @@
                 <span class="dep-doc-line">
                   @if (dep.Document; as current) {
                     <span class="badge green">{{ dependentDocLabel(current.Type) }} · Aprobado</span>
+                    @if (current.Type === 'cedula' && !current.HasBack) {
+                      <span class="badge ochre">Falta reverso</span>
+                    }
                   }
                   @if (dep.PendingDocument; as pending) {
                     <span class="badge ochre">{{ dependentDocLabel(pending.Type) }} · Por revisar</span>
+                    @if (pending.Type === 'cedula' && !pending.HasBack) {
+                      <span class="badge ochre">Falta reverso</span>
+                    }
                   }
                   @if (dep.RejectedDocument; as rejected) {
                     @if (!dep.Document && !dep.PendingDocument) {
@@ -326,11 +332,23 @@
               </span>
               <span class="file-actions dep-actions">
                 @if (dep.Document && dep.PendingDocument) {
-                  <button type="button" class="btn ghost sm" (click)="viewDependentDocument(dep.Document)">Ver vigente</button>
+                  @if (dep.Document.Type === 'cedula' && dep.Document.HasBack) {
+                    <button type="button" class="btn ghost sm" (click)="viewDependentDocument(dep.Document, 'front')">Ver anverso vigente</button>
+                    <button type="button" class="btn ghost sm" (click)="viewDependentDocument(dep.Document, 'back')">Ver reverso vigente</button>
+                  } @else {
+                    <button type="button" class="btn ghost sm" (click)="viewDependentDocument(dep.Document, 'front')">Ver vigente</button>
+                  }
                 }
                 @if (primaryDependentDoc(dep); as doc) {
-                  <button type="button" class="btn ghost sm" (click)="viewDependentDocument(doc)">Ver</button>
-                  <button type="button" class="btn ghost sm" (click)="downloadDependentDocument(doc)">Descargar</button>
+                  @if (doc.Type === 'cedula' && doc.HasBack) {
+                    <button type="button" class="btn ghost sm" (click)="viewDependentDocument(doc, 'front')">Ver anverso</button>
+                    <button type="button" class="btn ghost sm" (click)="viewDependentDocument(doc, 'back')">Ver reverso</button>
+                    <button type="button" class="btn ghost sm" (click)="downloadDependentDocument(doc, 'front')">Descargar anverso</button>
+                    <button type="button" class="btn ghost sm" (click)="downloadDependentDocument(doc, 'back')">Descargar reverso</button>
+                  } @else {
+                    <button type="button" class="btn ghost sm" (click)="viewDependentDocument(doc, 'front')">Ver</button>
+                    <button type="button" class="btn ghost sm" (click)="downloadDependentDocument(doc, 'front')">Descargar</button>
+                  }
                 }
                 @if (dep.PendingDocument; as pending) {
                   <button type="button" class="btn approve sm" (click)="reviewDependentDocument(pending, 'approved')">Aprobar</button>
@@ -468,8 +486,14 @@
                   <span class="badge {{ dependentReviewBadge(doc.ReviewStatus) }}">
                     {{ dependentDocLabel(doc.Type) }} · {{ dependentReviewLabel(doc.ReviewStatus) }}
                   </span>
-                  <span class="cell-sub">{{ doc.OriginalName }}</span>
+                  <span class="cell-sub">Anverso: {{ doc.OriginalName }}</span>
+                  @if (doc.HasBack) {
+                    <span class="cell-sub">Reverso: {{ doc.BackOriginalName }}</span>
+                  }
                 </span>
+                @if (doc.Type === 'cedula' && !doc.HasBack) {
+                  <span class="error-text">Falta el reverso de la cédula.</span>
+                }
                 @if (doc.ReviewNote) {
                   <span class="error-text">Motivo: {{ doc.ReviewNote }}</span>
                 }
@@ -485,27 +509,63 @@
               }
             </select>
           </label>
-          <label class="field">
-            <span class="label">{{ dependentEditing() ? 'Adjuntar nuevo archivo' : 'Archivo *' }}</span>
-            <input
-              class="input dep-file-input"
-              type="file"
-              accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp"
-              (change)="onDependentFileSelected($event)"
-            />
-            <span class="hint">Sube la cédula. Si no tiene cédula, selecciona Acta de nacimiento.</span>
-          </label>
+
+          @if (dependentDocType() === 'cedula') {
+            <label class="field">
+              <span class="label">{{ dependentEditing() ? 'Adjuntar cédula — anverso *' : 'Cédula — anverso *' }}</span>
+              <input
+                class="input dep-file-input"
+                type="file"
+                accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp"
+                (change)="onDependentFileSelected($event, 'front')"
+              />
+              <span class="hint">PDF, JPG, PNG o WebP hasta 15 MB.</span>
+            </label>
+            <label class="field">
+              <span class="label">{{ dependentEditing() ? 'Adjuntar cédula — reverso *' : 'Cédula — reverso *' }}</span>
+              <input
+                class="input dep-file-input"
+                type="file"
+                accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp"
+                (change)="onDependentFileSelected($event, 'back')"
+              />
+              <span class="hint">PDF, JPG, PNG o WebP hasta 15 MB.</span>
+            </label>
+          } @else {
+            <label class="field">
+              <span class="label">{{ dependentEditing() ? 'Adjuntar acta de nacimiento *' : 'Acta de nacimiento *' }}</span>
+              <input
+                class="input dep-file-input"
+                type="file"
+                accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp"
+                (change)="onDependentFileSelected($event, 'front')"
+              />
+              <span class="hint">PDF, JPG, PNG o WebP hasta 15 MB.</span>
+            </label>
+          }
+
           @if (dependentFileError()) {
             <span class="error-text full">{{ dependentFileError() }}</span>
           }
           @if (dependentFileName()) {
             <div class="field full dep-file-selected">
-              <span class="label">Archivo seleccionado</span>
+              <span class="label">{{ dependentDocType() === 'cedula' ? 'Anverso seleccionado' : 'Archivo seleccionado' }}</span>
               <span class="dep-existing-line">
                 @if (dependentFilePreview()) {
                   <img class="dep-file-preview" [src]="dependentFilePreview()" alt="Vista previa" />
                 }
                 <span class="cell-sub">{{ dependentFileName() }}</span>
+              </span>
+            </div>
+          }
+          @if (dependentBackFileName()) {
+            <div class="field full dep-file-selected">
+              <span class="label">Reverso seleccionado</span>
+              <span class="dep-existing-line">
+                @if (dependentBackFilePreview()) {
+                  <img class="dep-file-preview" [src]="dependentBackFilePreview()" alt="Vista previa" />
+                }
+                <span class="cell-sub">{{ dependentBackFileName() }}</span>
               </span>
             </div>
           }

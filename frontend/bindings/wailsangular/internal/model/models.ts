@@ -64,6 +64,8 @@ export interface Dependent {
 
 /**
  * DependentDocument is one submitted identity document for a dependent.
+ * For cedula documents, the primary fields are the front side and the Back*
+ * fields hold the reverse side.
  */
 export interface DependentDocument {
     "ID": number;
@@ -73,6 +75,10 @@ export interface DependentDocument {
     "OriginalName": string;
     "Mime": string;
     "Size": number;
+    "BackOriginalName": string;
+    "BackMime": string;
+    "BackSize": number;
+    "HasBack": boolean;
     "Source": string;
     "ReviewStatus": string;
     "ReviewNote": string;
@@ -91,6 +97,9 @@ export interface DependentInput {
     "DocumentName": string;
     "DocumentMime": string;
     "DocumentDataBase64": string;
+    "DocumentBackName": string;
+    "DocumentBackMime": string;
+    "DocumentBackDataBase64": string;
 }
 
 /**

@@ -270,25 +270,58 @@
         <input type="hidden" name="_csrf" value="{{$.CSRF}}">
         <label class="field">
           <span>Tipo de documento</span>
-          <select class="input" name="doc_type">
-            <option value="cedula">Cédula</option>
+          <select class="input" name="doc_type" data-dep-type>
+            <option value="cedula">Cédula (anverso y reverso)</option>
             <option value="birth_certificate">Acta de nacimiento</option>
           </select>
         </label>
-        <label class="field">
-          <span>Archivo (PDF, JPG, PNG o WebP · máx. 15 MB)</span>
-          <input class="input dep-file" type="file" name="document" accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp" data-dep-file required>
-        </label>
-        <div class="doc-selection" data-dep-selection hidden>
-          <div class="doc-selection-file">
-            <img class="doc-selection-preview" data-dep-preview alt="Vista previa" hidden>
-            <span class="doc-selection-name" data-dep-name></span>
+
+        <div data-dep-group="cedula">
+          <label class="field">
+            <span>Cédula — anverso (PDF, JPG, PNG o WebP · máx. 15 MB)</span>
+            <input class="input dep-file" type="file" name="document_front" accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp" data-dep-file="front" required>
+          </label>
+          <div class="doc-selection" data-dep-selection="front" hidden>
+            <div class="doc-selection-file">
+              <img class="doc-selection-preview" data-dep-preview alt="Vista previa" hidden>
+              <span class="doc-selection-name" data-dep-name></span>
+            </div>
+            <div class="doc-selection-actions">
+              <button type="button" class="btn ghost sm" data-dep-clear="front">Quitar</button>
+            </div>
           </div>
-          <div class="doc-selection-actions">
-            <button type="submit" class="btn sm">Enviar</button>
-            <button type="button" class="btn ghost sm" data-dep-clear>Quitar</button>
+          <label class="field">
+            <span>Cédula — reverso (PDF, JPG, PNG o WebP · máx. 15 MB)</span>
+            <input class="input dep-file" type="file" name="document_back" accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp" data-dep-file="back" required>
+          </label>
+          <div class="doc-selection" data-dep-selection="back" hidden>
+            <div class="doc-selection-file">
+              <img class="doc-selection-preview" data-dep-preview alt="Vista previa" hidden>
+              <span class="doc-selection-name" data-dep-name></span>
+            </div>
+            <div class="doc-selection-actions">
+              <button type="button" class="btn ghost sm" data-dep-clear="back">Quitar</button>
+            </div>
           </div>
         </div>
+
+        <div data-dep-group="birth_certificate" hidden>
+          <label class="field">
+            <span>Acta de nacimiento (PDF, JPG, PNG o WebP · máx. 15 MB)</span>
+            <input class="input dep-file" type="file" name="document" accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp" data-dep-file="single" required>
+          </label>
+          <div class="doc-selection" data-dep-selection="single" hidden>
+            <div class="doc-selection-file">
+              <img class="doc-selection-preview" data-dep-preview alt="Vista previa" hidden>
+              <span class="doc-selection-name" data-dep-name></span>
+            </div>
+            <div class="doc-selection-actions">
+              <button type="button" class="btn ghost sm" data-dep-clear="single">Quitar</button>
+            </div>
+          </div>
+        </div>
+
+        <button type="submit" class="btn dep-submit" data-dep-submit hidden>Enviar</button>
       </form>
       {{end}}
     </article>

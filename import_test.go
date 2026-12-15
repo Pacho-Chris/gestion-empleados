@@ -242,13 +242,25 @@ func TestDependentCRUD(t *testing.T) {
 		t.Fatal("dependent without document should fail")
 	}
 
-	dep, err := users.CreateDependent(created.User.ID, model.DependentInput{
-		FullName:           "Lucía Pérez",
+	if _, err := users.CreateDependent(created.User.ID, model.DependentInput{
+		FullName:           "Sin reverso",
 		Relationship:       model.RelationshipChild,
-		BirthDate:          "2015-05-10",
 		DocumentType:       model.DependentDocCedula,
 		DocumentName:       "cedula.pdf",
 		DocumentDataBase64: pdf,
+	}); err == nil {
+		t.Fatal("cedula without reverse side should fail")
+	}
+
+	dep, err := users.CreateDependent(created.User.ID, model.DependentInput{
+		FullName:               "Lucía Pérez",
+		Relationship:           model.RelationshipChild,
+		BirthDate:              "2015-05-10",
+		DocumentType:           model.DependentDocCedula,
+		DocumentName:           "cedula-front.pdf",
+		DocumentDataBase64:     pdf,
+		DocumentBackName:       "cedula-back.pdf",
+		DocumentBackDataBase64: pdf,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -256,16 +268,28 @@ func TestDependentCRUD(t *testing.T) {
 	if dep.DeclaredAge == 0 {
 		t.Fatal("declared age should be derived from the birth date")
 	}
-	if dep.Document == nil || dep.Document.Type != model.DependentDocCedula || dep.Document.ReviewStatus != model.ReviewApproved {
-		t.Fatalf("admin document should be approved: %+v", dep.Document)
+	if dep.Document == nil || dep.Document.Type != model.DependentDocCedula || dep.Document.ReviewStatus != model.ReviewApproved || !dep.Document.HasBack {
+		t.Fatalf("admin document should be approved with both sides: %+v", dep.Document)
+	}
+	birth, err := users.CreateDependent(created.User.ID, model.DependentInput{
+		FullName:           "Hijo con acta",
+		Relationship:       model.RelationshipChild,
+		DocumentType:       model.DependentDocBirthCertificate,
+		DocumentName:       "acta.pdf",
+		DocumentDataBase64: pdf,
+	})
+	if err != nil || birth.Document == nil || birth.Document.HasBack {
+		t.Fatalf("birth certificate should use one file: dependent=%+v err=%v", birth.Document, err)
 	}
 
 	if _, err := users.CreateDependent(created.User.ID, model.DependentInput{
-		FullName:           "Sin relación",
-		Relationship:       "Primo lejano",
-		DocumentType:       model.DependentDocCedula,
-		DocumentName:       "cedula.pdf",
-		DocumentDataBase64: pdf,
+		FullName:               "Sin relación",
+		Relationship:           "Primo lejano",
+		DocumentType:           model.DependentDocCedula,
+		DocumentName:           "cedula-front.pdf",
+		DocumentDataBase64:     pdf,
+		DocumentBackName:       "cedula-back.pdf",
+		DocumentBackDataBase64: pdf,
 	}); err == nil {
 		t.Fatal("invalid relationship should fail")
 	}
@@ -287,6 +311,9 @@ func TestDependentCRUD(t *testing.T) {
 	}
 
 	if err := users.DeleteDependent(created.User.ID, dep.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := users.DeleteDependent(created.User.ID, birth.ID); err != nil {
 		t.Fatal(err)
 	}
 	list, err := users.ListDependents(created.User.ID)

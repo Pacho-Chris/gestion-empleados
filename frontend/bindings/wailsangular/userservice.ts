@@ -29,12 +29,12 @@ export function DeleteDependent(userID: number, dependentID: number): $Cancellab
     return $Call.ByID(531851436, userID, dependentID);
 }
 
-export function DependentDocDataURL(id: number): $CancellablePromise<string> {
-    return $Call.ByID(2612536110, id);
+export function DependentDocDataURL(id: number, side: string): $CancellablePromise<string> {
+    return $Call.ByID(2612536110, id, side);
 }
 
-export function ExportDependentDocument(id: number): $CancellablePromise<string> {
-    return $Call.ByID(1662341914, id);
+export function ExportDependentDocument(id: number, side: string): $CancellablePromise<string> {
+    return $Call.ByID(1662341914, id, side);
 }
 
 export function ExportRoleDocument(id: number): $CancellablePromise<string> {
@@ -61,8 +61,8 @@ export function ListRoles(userID: number): $CancellablePromise<model$0.EmployeeR
     return $Call.ByID(2968195883, userID);
 }
 
-export function OpenDependentDocument(id: number): $CancellablePromise<void> {
-    return $Call.ByID(537359380, id);
+export function OpenDependentDocument(id: number, side: string): $CancellablePromise<void> {
+    return $Call.ByID(537359380, id, side);
 }
 
 export function OpenRoleDocument(id: number): $CancellablePromise<void> {

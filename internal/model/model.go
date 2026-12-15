@@ -96,20 +96,26 @@ type User struct {
 }
 
 // DependentDocument is one submitted identity document for a dependent.
+// For cedula documents, the primary fields are the front side and the Back*
+// fields hold the reverse side.
 type DependentDocument struct {
-	ID           int64
-	DependentID  int64
-	UserID       int64
-	Type         string
-	OriginalName string
-	Mime         string
-	Size         int64
-	Source       string
-	ReviewStatus string
-	ReviewNote   string
-	ReviewedAt   string
-	UploadedAt   string
-	SupersededAt string
+	ID               int64
+	DependentID      int64
+	UserID           int64
+	Type             string
+	OriginalName     string
+	Mime             string
+	Size             int64
+	BackOriginalName string
+	BackMime         string
+	BackSize         int64
+	HasBack          bool
+	Source           string
+	ReviewStatus     string
+	ReviewNote       string
+	ReviewedAt       string
+	UploadedAt       string
+	SupersededAt     string
 }
 
 // Dependent is a family member registered under an employee (the "Cargas"
@@ -130,15 +136,18 @@ type Dependent struct {
 }
 
 type DependentInput struct {
-	FullName           string
-	Relationship       string
-	BirthDate          string
-	DeclaredAge        int
-	Notes              string
-	DocumentType       string
-	DocumentName       string
-	DocumentMime       string
-	DocumentDataBase64 string
+	FullName               string
+	Relationship           string
+	BirthDate              string
+	DeclaredAge            int
+	Notes                  string
+	DocumentType           string
+	DocumentName           string
+	DocumentMime           string
+	DocumentDataBase64     string
+	DocumentBackName       string
+	DocumentBackMime       string
+	DocumentBackDataBase64 string
 }
 
 func IsValidDependentDocumentType(value string) bool {

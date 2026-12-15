@@ -129,6 +129,39 @@
     }
   }
 
+  const depPreviews = new WeakMap();
+
+  function syncDepForm(form) {
+    if (!form) return;
+    const typeSelect = form.querySelector('[data-dep-type]');
+    if (!typeSelect) return;
+    const type = typeSelect.value;
+    form.querySelectorAll('[data-dep-group]').forEach(function (group) {
+      const active = group.dataset.depGroup === type;
+      group.hidden = !active;
+      group.querySelectorAll('[data-dep-file]').forEach(function (input) {
+        input.disabled = !active;
+        if (!active) {
+          input.value = '';
+          const url = depPreviews.get(input);
+          if (url) {
+            URL.revokeObjectURL(url);
+            depPreviews.delete(input);
+          }
+          const box = form.querySelector('[data-dep-selection="' + input.dataset.depFile + '"]');
+          if (box) box.hidden = true;
+        }
+      });
+    });
+    const activeGroup = form.querySelector('[data-dep-group="' + type + '"]');
+    const inputs = activeGroup ? Array.from(activeGroup.querySelectorAll('[data-dep-file]')) : [];
+    const ready = inputs.length > 0 && inputs.every(function (input) {
+      return input.files && input.files[0];
+    });
+    const submit = form.querySelector('[data-dep-submit]');
+    if (submit) submit.hidden = !ready;
+  }
+
   document.addEventListener('click', async function (event) {
     const confirm = event.target.closest('[data-upload-confirm]');
     if (confirm) {
@@ -157,33 +190,47 @@
     if (depClear) {
       const form = depClear.closest('form');
       if (!form) return;
-      const input = form.querySelector('[data-dep-file]');
-      if (input) input.value = '';
-      if (form._depPreviewURL) {
-        URL.revokeObjectURL(form._depPreviewURL);
-        form._depPreviewURL = '';
+      const key = depClear.dataset.depClear;
+      const input = form.querySelector('[data-dep-file="' + key + '"]');
+      if (input) {
+        input.value = '';
+        const url = depPreviews.get(input);
+        if (url) {
+          URL.revokeObjectURL(url);
+          depPreviews.delete(input);
+        }
       }
-      const box = form.querySelector('[data-dep-selection]');
+      const box = form.querySelector('[data-dep-selection="' + key + '"]');
       if (box) box.hidden = true;
+      syncDepForm(form);
       return;
     }
   });
 
   document.addEventListener('change', async function (event) {
+    const depType = event.target.closest('[data-dep-type]');
+    if (depType) {
+      syncDepForm(depType.closest('form'));
+      return;
+    }
     const depInput = event.target.closest('[data-dep-file]');
     if (depInput) {
       const form = depInput.closest('form');
-      const box = form ? form.querySelector('[data-dep-selection]') : null;
-      if (!form || !box) return;
-      if (form._depPreviewURL) {
-        URL.revokeObjectURL(form._depPreviewURL);
-        form._depPreviewURL = '';
+      if (!form) return;
+      const key = depInput.dataset.depFile;
+      const box = form.querySelector('[data-dep-selection="' + key + '"]');
+      const previous = depPreviews.get(depInput);
+      if (previous) {
+        URL.revokeObjectURL(previous);
+        depPreviews.delete(depInput);
       }
+      if (!box) return;
       const preview = box.querySelector('[data-dep-preview]');
       const name = box.querySelector('[data-dep-name]');
       const file = depInput.files && depInput.files[0];
       if (!file) {
         box.hidden = true;
+        syncDepForm(form);
         return;
       }
       box.hidden = false;
@@ -191,7 +238,7 @@
       if (preview) {
         if (file.type && file.type.indexOf('image/') === 0) {
           const url = URL.createObjectURL(file);
-          form._depPreviewURL = url;
+          depPreviews.set(depInput, url);
           preview.src = url;
           preview.hidden = false;
         } else {
@@ -199,6 +246,7 @@
           preview.removeAttribute('src');
         }
       }
+      syncDepForm(form);
       return;
     }
     const input = event.target.closest('[data-upload]');
@@ -219,4 +267,5 @@
       alert('No se pudo procesar el archivo. Revisa que sea del tipo permitido.');
     }
   });
+  document.querySelectorAll('form.dep-upload').forEach(syncDepForm);
 })();

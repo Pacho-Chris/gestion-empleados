@@ -59,6 +59,68 @@ func TestOpenPreservesVersion3Schema(t *testing.T) {
 	}
 }
 
+func TestOpenMigratesVersion5DependentDocumentColumns(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "data.db")
+	legacy, err := sql.Open("sqlite", "file:"+path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := legacy.Exec(`
+		CREATE TABLE dependent_documents (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			dependent_id INTEGER NOT NULL,
+			user_id INTEGER NOT NULL,
+			doc_type TEXT NOT NULL DEFAULT '',
+			stored_name TEXT NOT NULL,
+			original_name TEXT NOT NULL,
+			mime TEXT NOT NULL DEFAULT 'application/octet-stream',
+			size INTEGER NOT NULL,
+			sha256 TEXT NOT NULL,
+			source TEXT NOT NULL DEFAULT 'portal',
+			review_status TEXT NOT NULL DEFAULT 'pending',
+			review_note TEXT NOT NULL DEFAULT '',
+			reviewed_at INTEGER NOT NULL DEFAULT 0,
+			uploaded_at INTEGER NOT NULL,
+			superseded_at INTEGER NOT NULL DEFAULT 0
+		);
+		PRAGMA user_version = 5;
+	`); err != nil {
+		t.Fatal(err)
+	}
+	_ = legacy.Close()
+
+	st, err := Open(path)
+	if err != nil {
+		t.Fatalf("Open should migrate v5 in place: %v", err)
+	}
+	defer st.Close()
+	var version int
+	if err := st.db.QueryRow(`PRAGMA user_version`).Scan(&version); err != nil || version != schemaVersion {
+		t.Fatalf("schema version = %d, err = %v", version, err)
+	}
+	rows, err := st.db.Query(`PRAGMA table_info(dependent_documents)`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	cols := map[string]bool{}
+	for rows.Next() {
+		var cid, notNull, pk int
+		var name, colType string
+		var dflt sql.NullString
+		if err := rows.Scan(&cid, &name, &colType, &notNull, &dflt, &pk); err != nil {
+			t.Fatal(err)
+		}
+		cols[name] = true
+	}
+	for _, col := range []string{"back_stored_name", "back_original_name", "back_mime", "back_size", "back_sha256"} {
+		if !cols[col] {
+			t.Fatalf("missing migrated column %q", col)
+		}
+	}
+}
+
 func TestOpenRecreatesLegacySchema(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "data.db")

@@ -223,16 +223,26 @@ func TestDependentDocumentReviewFlow(t *testing.T) {
 	}
 
 	// Portal uploads become pending until the admin approves them.
-	stored, hash, size, err := stg.Save(created.User.ID, []byte("%PDF-1.4 cedula"))
+	stored, hash, size, err := stg.Save(created.User.ID, []byte("%PDF-1.4 cedula anverso"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	pending, err := st.StageDependentDocument(created.User.ID, dep.ID, model.DependentDocCedula, stored, "cedula.pdf", "application/pdf", hash, size, "portal", model.ReviewPending)
+	storedBack, hashBack, sizeBack, err := stg.Save(created.User.ID, []byte("%PDF-1.4 cedula reverso"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	docInput := store.DependentDocumentInput{
+		Type:   model.DependentDocCedula,
+		Front:  store.DependentFileInput{StoredName: stored, OriginalName: "cedula-front.pdf", Mime: "application/pdf", SHA256: hash, Size: size},
+		Back:   store.DependentFileInput{StoredName: storedBack, OriginalName: "cedula-back.pdf", Mime: "application/pdf", SHA256: hashBack, Size: sizeBack},
+		Source: "portal", Status: model.ReviewPending,
+	}
+	pending, _, err := st.StageDependentDocument(created.User.ID, dep.ID, docInput)
 	if err != nil {
 		t.Fatal(err)
 	}
 	list, _ := users.ListDependents(created.User.ID)
-	if len(list) != 1 || list[0].Document == nil || list[0].PendingDocument == nil {
+	if len(list) != 1 || list[0].Document == nil || list[0].PendingDocument == nil || !list[0].PendingDocument.HasBack {
 		t.Fatalf("dependent with pending replacement = %+v", list)
 	}
 	if _, err := users.ReviewDependentDocument(pending.ID, model.ReviewRejected, ""); err == nil {
@@ -246,11 +256,21 @@ func TestDependentDocumentReviewFlow(t *testing.T) {
 		t.Fatalf("dependent after rejection = %+v", list[0])
 	}
 
-	stored2, hash2, size2, err := stg.Save(created.User.ID, []byte("%PDF-1.4 cedula nueva"))
+	stored2, hash2, size2, err := stg.Save(created.User.ID, []byte("%PDF-1.4 cedula nueva anverso"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	pending2, err := st.StageDependentDocument(created.User.ID, list[0].ID, model.DependentDocCedula, stored2, "cedula2.pdf", "application/pdf", hash2, size2, "portal", model.ReviewPending)
+	storedBack2, hashBack2, sizeBack2, err := stg.Save(created.User.ID, []byte("%PDF-1.4 cedula nueva reverso"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	docInput2 := store.DependentDocumentInput{
+		Type:   model.DependentDocCedula,
+		Front:  store.DependentFileInput{StoredName: stored2, OriginalName: "cedula2-front.pdf", Mime: "application/pdf", SHA256: hash2, Size: size2},
+		Back:   store.DependentFileInput{StoredName: storedBack2, OriginalName: "cedula2-back.pdf", Mime: "application/pdf", SHA256: hashBack2, Size: sizeBack2},
+		Source: "portal", Status: model.ReviewPending,
+	}
+	pending2, _, err := st.StageDependentDocument(created.User.ID, list[0].ID, docInput2)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -258,14 +278,14 @@ func TestDependentDocumentReviewFlow(t *testing.T) {
 		t.Fatal(err)
 	}
 	list, _ = users.ListDependents(created.User.ID)
-	if list[0].Document == nil || list[0].Document.ID != pending2.ID || list[0].Document.Type != model.DependentDocCedula || list[0].PendingDocument != nil {
+	if list[0].Document == nil || list[0].Document.ID != pending2.ID || list[0].Document.Type != model.DependentDocCedula || !list[0].Document.HasBack || list[0].PendingDocument != nil {
 		t.Fatalf("dependent after approval = %+v", list[0])
 	}
 
 	if err := users.DeleteDependent(created.User.ID, list[0].ID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := users.DependentDocDataURL(pending2.ID); err == nil {
+	if _, err := users.DependentDocDataURL(pending2.ID, "front"); err == nil {
 		t.Fatal("deleted dependent document should not be available")
 	}
 }

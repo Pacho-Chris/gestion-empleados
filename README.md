@@ -9,7 +9,7 @@ Panel de administración con **Wails v3 + Angular 22**; portal público con **Go
 - Ficha completa por empleado: identificación, datos personales, contacto, emergencia y datos laborales.
 - **Cédula y pasaporte obligatorios** en el alta/edición manual, con unicidad.
 - **Importación inicial desde JSON** con vista previa y una sola carga permitida.
-- **Cargas familiares** por empleado (hijos, cónyuge, padre/madre u otros) con edad calculada y documento obligatorio: cédula o, si no tiene, acta de nacimiento (PDF o imagen).
+- **Cargas familiares** por empleado (hijos, cónyuge, padre/madre u otros) con edad calculada y documento obligatorio: cédula con anverso y reverso, o acta de nacimiento en un solo archivo (PDF o imagen).
 - Los documentos de cargas se pueden subir desde la ficha (el admin los aprueba al instante) o desde el portal (quedan pendientes de revisión del admin).
 - **Roles mensuales**: el empleado sube un rol firmado por mes (PDF o imagen) desde el portal; el admin aprueba o rechaza y los aprobados quedan bloqueados e inmutables, disponibles para consulta y descarga del empleado.
 - **Catálogo de documentos definido en código**: cédula anverso, cédula reverso, pasaporte, foto de perfil y acta de matrimonio (PDF obligatorio si el empleado no es soltero).

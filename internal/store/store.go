@@ -19,9 +19,9 @@ var (
 	ErrRoleLocked      = errors.New("el rol de este mes ya está aprobado y no se puede modificar")
 )
 
-// schemaVersion identifies the current schema. Versions 3 and 4 are migrated
-// in place; older schemas are recreated as before.
-const schemaVersion = 5
+// schemaVersion identifies the current schema. Versions 3-5 are migrated in
+// place; older schemas are recreated as before.
+const schemaVersion = 6
 
 type Store struct {
 	db *sql.DB
@@ -114,12 +114,29 @@ type FileRecord struct {
 
 type DependentDocumentRecord struct {
 	model.DependentDocument
-	StoredName string
+	StoredName     string
+	BackStoredName string
 }
 
 type RoleRecord struct {
 	model.EmployeeRole
 	StoredName string
+}
+
+type DependentFileInput struct {
+	StoredName   string
+	OriginalName string
+	Mime         string
+	SHA256       string
+	Size         int64
+}
+
+type DependentDocumentInput struct {
+	Type   string
+	Front  DependentFileInput
+	Back   DependentFileInput
+	Source string
+	Status string
 }
 
 func Open(path string) (*Store, error) {
@@ -148,7 +165,7 @@ func (s *Store) Close() error { return s.db.Close() }
 func (s *Store) migrate() error {
 	var version int
 	_ = s.db.QueryRow(`PRAGMA user_version`).Scan(&version)
-	if version != 0 && version != 3 && version != 4 && version != schemaVersion {
+	if version != 0 && version != 3 && version != 4 && version != 5 && version != schemaVersion {
 		log.Printf("store: esquema antiguo (v%d), recreando base de datos", version)
 		if _, err := s.db.Exec(`
 			DROP TABLE IF EXISTS employee_roles;
@@ -232,6 +249,11 @@ CREATE TABLE IF NOT EXISTS dependent_documents (
 	mime          TEXT NOT NULL DEFAULT 'application/octet-stream',
 	size          INTEGER NOT NULL,
 	sha256        TEXT NOT NULL,
+	back_stored_name   TEXT NOT NULL DEFAULT '',
+	back_original_name TEXT NOT NULL DEFAULT '',
+	back_mime          TEXT NOT NULL DEFAULT '',
+	back_size          INTEGER NOT NULL DEFAULT 0,
+	back_sha256        TEXT NOT NULL DEFAULT '',
 	source        TEXT NOT NULL DEFAULT 'portal',
 	review_status TEXT NOT NULL DEFAULT 'pending',
 	review_note   TEXT NOT NULL DEFAULT '',
@@ -340,9 +362,54 @@ CREATE INDEX IF NOT EXISTS idx_notifications_admin ON notifications(audience, re
 CREATE INDEX IF NOT EXISTS idx_notifications_user ON notifications(user_id, read_at, created_at);
 CREATE INDEX IF NOT EXISTS idx_notifications_dedupe ON notifications(audience, user_id, dedupe_key, read_at);
 
-PRAGMA user_version = 5;
+PRAGMA user_version = 6;
 `); err != nil {
 		return err
+	}
+	if err := s.ensureDependentBackColumns(); err != nil {
+		return err
+	}
+	return nil
+}
+
+// ensureDependentBackColumns upgrades version 5 databases in place adding the
+// reverse-side columns to dependent_documents.
+func (s *Store) ensureDependentBackColumns() error {
+	rows, err := s.db.Query(`PRAGMA table_info(dependent_documents)`)
+	if err != nil {
+		return err
+	}
+	existing := map[string]bool{}
+	for rows.Next() {
+		var cid int
+		var name, colType string
+		var notNull, pk int
+		var dflt sql.NullString
+		if err := rows.Scan(&cid, &name, &colType, &notNull, &dflt, &pk); err != nil {
+			rows.Close()
+			return err
+		}
+		existing[name] = true
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return err
+	}
+	rows.Close()
+	columns := []struct{ name, ddl string }{
+		{"back_stored_name", "TEXT NOT NULL DEFAULT ''"},
+		{"back_original_name", "TEXT NOT NULL DEFAULT ''"},
+		{"back_mime", "TEXT NOT NULL DEFAULT ''"},
+		{"back_size", "INTEGER NOT NULL DEFAULT 0"},
+		{"back_sha256", "TEXT NOT NULL DEFAULT ''"},
+	}
+	for _, col := range columns {
+		if existing[col.name] {
+			continue
+		}
+		if _, err := s.db.Exec(`ALTER TABLE dependent_documents ADD COLUMN ` + col.name + ` ` + col.ddl); err != nil {
+			return err
+		}
 	}
 	return nil
 }
@@ -755,47 +822,54 @@ func scanDependent(row scanner) (model.Dependent, error) {
 	return d, nil
 }
 
+const dependentDocumentColumns = `id, dependent_id, user_id, doc_type,
+	original_name, mime, size, back_original_name, back_mime, back_size,
+	source, review_status, review_note, reviewed_at, uploaded_at, superseded_at,
+	stored_name, back_stored_name`
+
+func scanDependentDocumentRecord(row scanner) (DependentDocumentRecord, error) {
+	var rec DependentDocumentRecord
+	var reviewed, uploaded, superseded int64
+	err := row.Scan(&rec.ID, &rec.DependentID, &rec.UserID, &rec.Type,
+		&rec.OriginalName, &rec.Mime, &rec.Size, &rec.BackOriginalName, &rec.BackMime, &rec.BackSize,
+		&rec.Source, &rec.ReviewStatus, &rec.ReviewNote, &reviewed, &uploaded, &superseded,
+		&rec.StoredName, &rec.BackStoredName)
+	if errors.Is(err, sql.ErrNoRows) {
+		return rec, ErrNotFound
+	}
+	if err != nil {
+		return rec, err
+	}
+	rec.HasBack = rec.BackStoredName != ""
+	rec.ReviewedAt = formatTime(reviewed)
+	rec.UploadedAt = formatTime(uploaded)
+	rec.SupersededAt = formatTime(superseded)
+	return rec, nil
+}
+
 func (s *Store) attachDependentDocuments(d *model.Dependent) error {
-	rows, err := s.db.Query(`SELECT id, dependent_id, user_id, doc_type, original_name, mime, size,
-		source, review_status, review_note, reviewed_at, uploaded_at, superseded_at
+	rows, err := s.db.Query(`SELECT `+dependentDocumentColumns+`
 		FROM dependent_documents WHERE dependent_id = ? ORDER BY uploaded_at DESC, id DESC`, d.ID)
 	if err != nil {
 		return err
 	}
 	defer rows.Close()
 	for rows.Next() {
-		doc, err := scanDependentDocument(rows)
+		rec, err := scanDependentDocumentRecord(rows)
 		if err != nil {
 			return err
 		}
-		copyDoc := doc
+		doc := rec.DependentDocument
 		switch {
 		case doc.ReviewStatus == model.ReviewApproved && doc.SupersededAt == "" && d.Document == nil:
-			d.Document = &copyDoc
+			d.Document = &doc
 		case doc.ReviewStatus == model.ReviewPending && d.PendingDocument == nil:
-			d.PendingDocument = &copyDoc
+			d.PendingDocument = &doc
 		case doc.ReviewStatus == model.ReviewRejected && d.RejectedDocument == nil:
-			d.RejectedDocument = &copyDoc
+			d.RejectedDocument = &doc
 		}
 	}
 	return rows.Err()
-}
-
-func scanDependentDocument(row scanner) (model.DependentDocument, error) {
-	var d model.DependentDocument
-	var reviewed, uploaded, superseded int64
-	err := row.Scan(&d.ID, &d.DependentID, &d.UserID, &d.Type, &d.OriginalName, &d.Mime, &d.Size,
-		&d.Source, &d.ReviewStatus, &d.ReviewNote, &reviewed, &uploaded, &superseded)
-	if errors.Is(err, sql.ErrNoRows) {
-		return d, ErrNotFound
-	}
-	if err != nil {
-		return d, err
-	}
-	d.ReviewedAt = formatTime(reviewed)
-	d.UploadedAt = formatTime(uploaded)
-	d.SupersededAt = formatTime(superseded)
-	return d, nil
 }
 
 func (s *Store) GetDependentDocument(id int64) (model.DependentDocument, error) {
@@ -807,29 +881,13 @@ func (s *Store) GetDependentDocument(id int64) (model.DependentDocument, error) 
 }
 
 func (s *Store) GetDependentDocumentRecord(id int64) (DependentDocumentRecord, error) {
-	row := s.db.QueryRow(`SELECT id, dependent_id, user_id, doc_type, original_name, mime, size,
-		source, review_status, review_note, reviewed_at, uploaded_at, superseded_at, stored_name
+	row := s.db.QueryRow(`SELECT `+dependentDocumentColumns+`
 		FROM dependent_documents WHERE id = ?`, id)
-	var rec DependentDocumentRecord
-	var reviewed, uploaded, superseded int64
-	err := row.Scan(&rec.ID, &rec.DependentID, &rec.UserID, &rec.Type, &rec.OriginalName, &rec.Mime,
-		&rec.Size, &rec.Source, &rec.ReviewStatus, &rec.ReviewNote, &reviewed, &uploaded, &superseded,
-		&rec.StoredName)
-	if errors.Is(err, sql.ErrNoRows) {
-		return rec, ErrNotFound
-	}
-	if err != nil {
-		return rec, err
-	}
-	rec.ReviewedAt = formatTime(reviewed)
-	rec.UploadedAt = formatTime(uploaded)
-	rec.SupersededAt = formatTime(superseded)
-	return rec, nil
+	return scanDependentDocumentRecord(row)
 }
 
 func (s *Store) ListDependentDocumentRecords(dependentID int64) ([]DependentDocumentRecord, error) {
-	rows, err := s.db.Query(`SELECT id, dependent_id, user_id, doc_type, original_name, mime, size,
-		source, review_status, review_note, reviewed_at, uploaded_at, superseded_at, stored_name
+	rows, err := s.db.Query(`SELECT `+dependentDocumentColumns+`
 		FROM dependent_documents WHERE dependent_id = ? ORDER BY id ASC`, dependentID)
 	if err != nil {
 		return nil, err
@@ -837,115 +895,141 @@ func (s *Store) ListDependentDocumentRecords(dependentID int64) ([]DependentDocu
 	defer rows.Close()
 	out := make([]DependentDocumentRecord, 0)
 	for rows.Next() {
-		var rec DependentDocumentRecord
-		var reviewed, uploaded, superseded int64
-		if err := rows.Scan(&rec.ID, &rec.DependentID, &rec.UserID, &rec.Type, &rec.OriginalName,
-			&rec.Mime, &rec.Size, &rec.Source, &rec.ReviewStatus, &rec.ReviewNote, &reviewed,
-			&uploaded, &superseded, &rec.StoredName); err != nil {
+		rec, err := scanDependentDocumentRecord(rows)
+		if err != nil {
 			return nil, err
 		}
-		rec.ReviewedAt = formatTime(reviewed)
-		rec.UploadedAt = formatTime(uploaded)
-		rec.SupersededAt = formatTime(superseded)
 		out = append(out, rec)
 	}
 	return out, rows.Err()
 }
 
-func (s *Store) StageDependentDocument(userID, dependentID int64, docType, storedName, originalName, mime, sha string, size int64, source, status string) (model.DependentDocument, error) {
+type txQueryer interface {
+	Query(query string, args ...any) (*sql.Rows, error)
+}
+
+func collectStoredFiles(tx *sql.Tx, query string, args ...any) ([]string, error) {
+	rows, err := tx.Query(query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var front, back string
+		if err := rows.Scan(&front, &back); err != nil {
+			return nil, err
+		}
+		if front != "" {
+			out = append(out, front)
+		}
+		if back != "" {
+			out = append(out, back)
+		}
+	}
+	return out, rows.Err()
+}
+
+func (s *Store) StageDependentDocument(userID, dependentID int64, in DependentDocumentInput) (model.DependentDocument, []string, error) {
 	var owner int64
 	if err := s.db.QueryRow(`SELECT user_id FROM dependents WHERE id = ?`, dependentID).Scan(&owner); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			return model.DependentDocument{}, ErrNotFound
+			return model.DependentDocument{}, nil, ErrNotFound
 		}
-		return model.DependentDocument{}, err
+		return model.DependentDocument{}, nil, err
 	}
 	if owner != userID {
-		return model.DependentDocument{}, ErrNotFound
+		return model.DependentDocument{}, nil, ErrNotFound
 	}
+
+	tx, err := s.db.Begin()
+	if err != nil {
+		return model.DependentDocument{}, nil, err
+	}
+	defer tx.Rollback()
 
 	now := time.Now().Unix()
-	if status == model.ReviewApproved {
-		tx, err := s.db.Begin()
+	var oldFiles []string
+	if in.Status == model.ReviewApproved {
+		oldFiles, err = collectStoredFiles(tx, `SELECT stored_name, back_stored_name FROM dependent_documents WHERE dependent_id = ?`, dependentID)
 		if err != nil {
-			return model.DependentDocument{}, err
+			return model.DependentDocument{}, nil, err
 		}
-		defer tx.Rollback()
-		if _, err := tx.Exec(`UPDATE dependent_documents
-			SET review_status = ?, review_note = ?, reviewed_at = ?
-			WHERE dependent_id = ? AND review_status = ?`,
-			model.ReviewRejected, "Reemplazado por un documento cargado por el administrador.", now, dependentID, model.ReviewPending); err != nil {
-			return model.DependentDocument{}, err
+		if _, err := tx.Exec(`DELETE FROM dependent_documents WHERE dependent_id = ?`, dependentID); err != nil {
+			return model.DependentDocument{}, nil, err
 		}
-		if _, err := tx.Exec(`UPDATE dependent_documents SET superseded_at = ?
-			WHERE dependent_id = ? AND review_status = ? AND superseded_at = 0`,
-			now, dependentID, model.ReviewApproved); err != nil {
-			return model.DependentDocument{}, err
+	} else {
+		var pending int
+		if err := tx.QueryRow(`SELECT COUNT(*) FROM dependent_documents WHERE dependent_id = ? AND review_status = ?`,
+			dependentID, model.ReviewPending).Scan(&pending); err != nil {
+			return model.DependentDocument{}, nil, err
 		}
-		res, err := tx.Exec(`INSERT INTO dependent_documents
-			(dependent_id, user_id, doc_type, stored_name, original_name, mime, size, sha256, source,
-			 review_status, review_note, reviewed_at, uploaded_at, superseded_at)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?, 0)`,
-			dependentID, userID, docType, storedName, originalName, mime, size, sha, source,
-			model.ReviewApproved, now, now)
+		if pending > 0 {
+			return model.DependentDocument{}, nil, fmt.Errorf("ya hay un documento en revisión para esta carga")
+		}
+		oldFiles, err = collectStoredFiles(tx, `SELECT stored_name, back_stored_name FROM dependent_documents WHERE dependent_id = ? AND review_status = ?`, dependentID, model.ReviewRejected)
 		if err != nil {
-			return model.DependentDocument{}, err
+			return model.DependentDocument{}, nil, err
 		}
-		id, _ := res.LastInsertId()
-		if err := tx.Commit(); err != nil {
-			return model.DependentDocument{}, err
+		if _, err := tx.Exec(`DELETE FROM dependent_documents WHERE dependent_id = ? AND review_status = ?`, dependentID, model.ReviewRejected); err != nil {
+			return model.DependentDocument{}, nil, err
 		}
-		return s.GetDependentDocument(id)
 	}
 
-	var pending int
-	if err := s.db.QueryRow(`SELECT COUNT(*) FROM dependent_documents WHERE dependent_id = ? AND review_status = ?`,
-		dependentID, model.ReviewPending).Scan(&pending); err != nil {
-		return model.DependentDocument{}, err
+	reviewedAt := int64(0)
+	if in.Status == model.ReviewApproved {
+		reviewedAt = now
 	}
-	if pending > 0 {
-		return model.DependentDocument{}, fmt.Errorf("ya hay un documento en revisión para esta carga")
-	}
-	res, err := s.db.Exec(`INSERT INTO dependent_documents
-		(dependent_id, user_id, doc_type, stored_name, original_name, mime, size, sha256, source,
-		 review_status, review_note, reviewed_at, uploaded_at, superseded_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', 0, ?, 0)`,
-		dependentID, userID, docType, storedName, originalName, mime, size, sha, source, status, now)
+	res, err := tx.Exec(`INSERT INTO dependent_documents
+		(dependent_id, user_id, doc_type, stored_name, original_name, mime, size, sha256,
+		 back_stored_name, back_original_name, back_mime, back_size, back_sha256,
+		 source, review_status, review_note, reviewed_at, uploaded_at, superseded_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?, 0)`,
+		dependentID, userID, in.Type,
+		in.Front.StoredName, in.Front.OriginalName, in.Front.Mime, in.Front.Size, in.Front.SHA256,
+		in.Back.StoredName, in.Back.OriginalName, in.Back.Mime, in.Back.Size, in.Back.SHA256,
+		in.Source, in.Status, reviewedAt, now)
 	if err != nil {
-		return model.DependentDocument{}, err
+		return model.DependentDocument{}, nil, err
 	}
 	id, _ := res.LastInsertId()
-	return s.GetDependentDocument(id)
+	if err := tx.Commit(); err != nil {
+		return model.DependentDocument{}, nil, err
+	}
+	doc, err := s.GetDependentDocument(id)
+	return doc, oldFiles, err
 }
 
-func (s *Store) ApproveDependentDocument(id int64) (model.DependentDocument, error) {
+func (s *Store) ApproveDependentDocument(id int64) (model.DependentDocument, []string, error) {
 	rec, err := s.GetDependentDocumentRecord(id)
 	if err != nil {
-		return model.DependentDocument{}, err
+		return model.DependentDocument{}, nil, err
 	}
 	if rec.ReviewStatus != model.ReviewPending {
-		return model.DependentDocument{}, fmt.Errorf("el documento no está pendiente de revisión")
+		return model.DependentDocument{}, nil, fmt.Errorf("el documento no está pendiente de revisión")
 	}
 	tx, err := s.db.Begin()
 	if err != nil {
-		return model.DependentDocument{}, err
+		return model.DependentDocument{}, nil, err
 	}
 	defer tx.Rollback()
-	now := time.Now().Unix()
-	if _, err := tx.Exec(`UPDATE dependent_documents SET superseded_at = ?
-		WHERE dependent_id = ? AND review_status = ? AND superseded_at = 0 AND id <> ?`,
-		now, rec.DependentID, model.ReviewApproved, id); err != nil {
-		return model.DependentDocument{}, err
+	oldFiles, err := collectStoredFiles(tx, `SELECT stored_name, back_stored_name FROM dependent_documents WHERE dependent_id = ? AND id <> ?`, rec.DependentID, id)
+	if err != nil {
+		return model.DependentDocument{}, nil, err
+	}
+	if _, err := tx.Exec(`DELETE FROM dependent_documents WHERE dependent_id = ? AND id <> ?`, rec.DependentID, id); err != nil {
+		return model.DependentDocument{}, nil, err
 	}
 	if _, err := tx.Exec(`UPDATE dependent_documents
 		SET review_status = ?, review_note = '', reviewed_at = ?, superseded_at = 0 WHERE id = ?`,
-		model.ReviewApproved, now, id); err != nil {
-		return model.DependentDocument{}, err
+		model.ReviewApproved, time.Now().Unix(), id); err != nil {
+		return model.DependentDocument{}, nil, err
 	}
 	if err := tx.Commit(); err != nil {
-		return model.DependentDocument{}, err
+		return model.DependentDocument{}, nil, err
 	}
-	return s.GetDependentDocument(id)
+	doc, err := s.GetDependentDocument(id)
+	return doc, oldFiles, err
 }
 
 func (s *Store) RejectDependentDocument(id int64, note string) (model.DependentDocument, error) {

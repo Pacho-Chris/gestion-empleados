@@ -447,12 +447,18 @@ func postDependentDoc(t *testing.T, client *http.Client, base string, dependentI
 			t.Fatal(err)
 		}
 	}
-	part, err := writer.CreateFormFile("document", filename)
-	if err != nil {
-		t.Fatal(err)
+	fields := []string{"document"}
+	if docType == model.DependentDocCedula {
+		fields = []string{"document_front", "document_back"}
 	}
-	if _, err := part.Write(data); err != nil {
-		t.Fatal(err)
+	for _, field := range fields {
+		part, err := writer.CreateFormFile(field, filename)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := part.Write(data); err != nil {
+			t.Fatal(err)
+		}
 	}
 	writer.Close()
 
@@ -491,7 +497,7 @@ func TestPortalDependentDocumentUpload(t *testing.T) {
 	if !strings.Contains(page, ">Cargas</a>") {
 		t.Fatal("portal navigation missing Cargas tab")
 	}
-	if !strings.Contains(page, `data-dep-selection hidden`) || !strings.Contains(page, "Enviar") || !strings.Contains(page, "Quitar") {
+	if !strings.Contains(page, `data-dep-selection="front" hidden`) || !strings.Contains(page, "Enviar") || !strings.Contains(page, "Quitar") {
 		t.Fatal("dependent upload selection block should start hidden")
 	}
 	if !strings.Contains(page, "Documento pendiente") && !strings.Contains(page, "Pendiente") {
@@ -507,7 +513,7 @@ func TestPortalDependentDocumentUpload(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if updated.PendingDocument == nil || updated.PendingDocument.Type != model.DependentDocCedula {
+	if updated.PendingDocument == nil || updated.PendingDocument.Type != model.DependentDocCedula || !updated.PendingDocument.HasBack {
 		t.Fatalf("pending document = %+v", updated.PendingDocument)
 	}
 	if updated.Document != nil {
@@ -541,7 +547,7 @@ func TestPortalDependentDocumentUpload(t *testing.T) {
 	}
 
 	// After approval the portal shows the approved state.
-	if _, err := st.ApproveDependentDocument(updated.PendingDocument.ID); err != nil {
+	if _, _, err := st.ApproveDependentDocument(updated.PendingDocument.ID); err != nil {
 		t.Fatal(err)
 	}
 	_, page = getBody(t, client, base+"/portal/cargas")
@@ -573,6 +579,30 @@ func TestPortalDependentDocumentValidation(t *testing.T) {
 	if status != http.StatusBadRequest || !strings.Contains(body, "Formato no admitido") {
 		t.Fatalf("invalid mime: code=%d body=%s", status, body)
 	}
+
+	// Cedula requires both sides.
+	var buf bytes.Buffer
+	writer := multipart.NewWriter(&buf)
+	_ = writer.WriteField("_csrf", csrf)
+	_ = writer.WriteField("doc_type", model.DependentDocCedula)
+	part, _ := writer.CreateFormFile("document_front", "cedula-front.png")
+	_, _ = part.Write(pngBytes)
+	writer.Close()
+	req, err := http.NewRequest(http.MethodPost, base+"/portal/cargas/"+strconv.FormatInt(dep.ID, 10)+"/documento", &buf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Content-Type", writer.FormDataContentType())
+	resp, err := client.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	missingBack, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusBadRequest || !strings.Contains(string(missingBack), "Reverso:") {
+		t.Fatalf("missing back side: code=%d body=%s", resp.StatusCode, string(missingBack))
+	}
+
 	user, err := st.GetDependent(dep.ID)
 	if err != nil {
 		t.Fatal(err)
