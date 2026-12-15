@@ -37,7 +37,6 @@ import {
   type EmployeeRole,
   type File as UserFile,
   type PortalCredentials,
-  type PortalPolicy,
   type ResetPasswordResult,
   type User,
   type UserInput,
@@ -60,7 +59,6 @@ export class UserDetail implements OnInit {
   protected readonly roles = signal<EmployeeRole[]>([]);
   protected readonly documents = signal<UserFile[]>([]);
   protected readonly catalog = signal<Catalog | null>(null);
-  protected readonly policy = signal<PortalPolicy | null>(null);
   protected readonly thumbnails = signal<Record<string, string>>({});
   protected readonly viewer = signal<{ label: string; src: string } | null>(null);
   protected readonly documentsOpen = signal(false);
@@ -222,20 +220,18 @@ export class UserDetail implements OnInit {
     this.loading.set(true);
     this.error.set('');
     try {
-      const [user, dependents, roles, documents, catalog, policy] = await Promise.all([
+      const [user, dependents, roles, documents, catalog] = await Promise.all([
         UserService.Get(this.userID),
         UserService.ListDependents(this.userID),
         UserService.ListRoles(this.userID),
         FileService.List(this.userID),
         SettingsService.Catalog(),
-        SettingsService.GetPortalPolicy(),
       ]);
       this.user.set(user);
       this.dependents.set(dependents ?? []);
       this.roles.set(roles ?? []);
       this.documents.set(documents ?? []);
       this.catalog.set(catalog);
-      this.policy.set(policy);
       await this.loadThumbnails();
     } catch (err) {
       this.error.set(describeError(err));
@@ -289,10 +285,6 @@ export class UserDetail implements OnInit {
 
   protected isCurrent(file: UserFile): boolean {
     return file.ReviewStatus === REVIEW_APPROVED && !file.SupersededAt;
-  }
-
-  protected docVisible(key: string): boolean {
-    return (this.policy()?.VisibleDocs ?? []).includes(key);
   }
 
   protected docThumb(file: UserFile | undefined): string {

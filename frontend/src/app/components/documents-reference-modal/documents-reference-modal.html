@@ -1,0 +1,56 @@
+@if (reference.modalOpen()) {
+  <div class="modal-backdrop" (click)="close()">
+    <div
+      #dialog
+      class="modal docs-ref-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="docs-ref-title"
+      (click)="$event.stopPropagation()"
+    >
+      <div class="modal-head">
+        <div>
+          <h2 class="modal-title" id="docs-ref-title">Documentos que administra la app</h2>
+          <p class="modal-sub">
+            La obligatoriedad y el método de carga los define la aplicación; no se configuran aquí.
+          </p>
+        </div>
+        <button #closeButton type="button" class="icon-btn" (click)="close()" aria-label="Cerrar">✕</button>
+      </div>
+
+      <div class="modal-body">
+        @if (reference.error()) {
+          <div class="alert error">
+            <strong>No se pudo cargar la lista de documentos</strong>
+            <p>{{ reference.error() }}</p>
+          </div>
+          <div class="docs-ref-retry">
+            <button type="button" class="btn ghost sm" (click)="retry()">Reintentar</button>
+          </div>
+        } @else if (reference.loading()) {
+          <p class="loading">Cargando documentos…</p>
+        } @else {
+          <div class="docs-ref-list">
+            @for (doc of reference.documents(); track doc.Key) {
+              <div class="docs-ref-row">
+                <div class="docs-ref-main">
+                  <strong>{{ doc.Label }}</strong>
+                  <span
+                    class="badge"
+                    [class.gray]="!doc.Required"
+                    [class.ochre]="doc.Required && doc.ExemptIfSingle"
+                  >{{ requirementLabel(doc) }}</span>
+                </div>
+                <span class="docs-ref-method">{{ methodLabel(doc) }}</span>
+              </div>
+            }
+          </div>
+        }
+      </div>
+
+      <div class="modal-foot">
+        <button type="button" class="btn ghost" (click)="close()">Cerrar</button>
+      </div>
+    </div>
+  </div>
+}

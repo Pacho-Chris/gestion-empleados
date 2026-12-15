@@ -1,7 +1,6 @@
 import { Component, OnDestroy, OnInit, computed, signal } from '@angular/core';
 import { Events } from "@wailsio/runtime";
 import {
-  CaptureMode,
   SettingsService,
   ShareService,
   ShareStateEvent,
@@ -10,7 +9,6 @@ import {
   describeError,
   formatDate,
   type Catalog,
-  type DocumentDef,
   type FieldDef,
   type PortalPolicy,
   type ShareState,
@@ -53,7 +51,6 @@ export class Share implements OnInit, OnDestroy {
   protected readonly testLink = signal('');
 
   protected readonly editableFields = computed<FieldDef[]>(() => this.catalog()?.Fields ?? []);
-  protected readonly documents = computed<DocumentDef[]>(() => this.catalog()?.Documents ?? []);
   protected readonly binaryInstalled = computed(() => this.tunnel()?.Binary.Installed === true);
   protected readonly shareBusyState = computed(() => !!this.share()?.Active || !!this.share()?.Connecting);
   protected readonly selectedNamed = computed(() => this.tunnelMode() === 'named');
@@ -260,36 +257,6 @@ export class Share implements OnInit, OnDestroy {
     return (this.policy()?.EditableFields ?? []).includes(key);
   }
 
-  protected docVisible(key: string): boolean {
-    return (this.policy()?.VisibleDocs ?? []).includes(key);
-  }
-
-  protected isFileOnly(doc: DocumentDef): boolean {
-    return doc.Capture === CaptureMode.CaptureFile;
-  }
-
-  protected isCameraOnly(doc: DocumentDef): boolean {
-    return doc.Capture === CaptureMode.CaptureFace;
-  }
-
-  protected uploadEnabled(key: string): boolean {
-    return (this.policy()?.AllowUploadDocs ?? []).includes(key);
-  }
-
-  protected uploadMode(key: string): 'upload' | 'live' {
-    return this.uploadEnabled(key) ? 'upload' : 'live';
-  }
-
-  protected setUploadMode(key: string, event: Event): void {
-    const upload = (event.target as HTMLSelectElement).value === 'upload';
-    this.policy.update((policy) => {
-      if (!policy) return policy;
-      const current = policy.AllowUploadDocs ?? [];
-      const docs = upload ? [...current, key] : current.filter((item) => item !== key);
-      return { ...policy, AllowUploadDocs: docs };
-    });
-  }
-
   protected toggleField(key: string, event: Event): void {
     const checked = (event.target as HTMLInputElement).checked;
     this.policy.update((policy) => {
@@ -297,17 +264,6 @@ export class Share implements OnInit, OnDestroy {
       const current = policy.EditableFields ?? [];
       const fields = checked ? [...current, key] : current.filter((item) => item !== key);
       return { ...policy, EditableFields: fields };
-    });
-  }
-
-  protected toggleDoc(key: string, required: boolean, event: Event): void {
-    if (required) return;
-    const checked = (event.target as HTMLInputElement).checked;
-    this.policy.update((policy) => {
-      if (!policy) return policy;
-      const current = policy.VisibleDocs ?? [];
-      const docs = checked ? [...current, key] : current.filter((item) => item !== key);
-      return { ...policy, VisibleDocs: docs };
     });
   }
 

@@ -330,10 +330,13 @@ func TestPortalPolicyIsEnforced(t *testing.T) {
 		t.Fatal("required documents must stay visible")
 	}
 	if !strings.Contains(docsPage, `data-upload="cedula_front"`) {
-		t.Fatal("live-only policy should keep the single file input")
+		t.Fatal("documents must keep their code-defined file input")
 	}
-	if !strings.Contains(docsPage, `capture="environment"`) {
-		t.Fatal("live-only policy should request camera capture")
+	if strings.Contains(docsPage, `capture="environment"`) {
+		t.Fatal("document upload method must be defined in code, not by policy")
+	}
+	if !strings.Contains(docsPage, `data-upload="profile_photo" capture="user"`) {
+		t.Fatal("profile photo must always use direct camera capture")
 	}
 }
 

@@ -279,13 +279,11 @@ export interface PortalCredentials {
 }
 
 /**
- * PortalPolicy is the admin-configured visibility/edition policy for the
- * employee portal. It is stored as JSON in app_meta.
+ * PortalPolicy is the admin-configured editability policy for the employee
+ * portal. Documents and their upload methods are defined in DocumentCatalog.
  */
 export interface PortalPolicy {
     "EditableFields": string[] | null;
-    "VisibleDocs": string[] | null;
-    "AllowUploadDocs": string[] | null;
     "UpdatedAt": string;
 }
 
