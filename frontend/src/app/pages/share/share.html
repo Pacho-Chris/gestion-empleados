@@ -11,7 +11,7 @@
     <div class="card-head">
       <div>
         <h2 class="section-title">Configuración del portal</h2>
-        <p class="section-sub">Elige qué datos puede editar el empleado. Los documentos que administra la app se muestran como referencia.</p>
+        <p class="section-sub">Elige qué datos puede editar el empleado.</p>
       </div>
     </div>
     <div class="card-body">
@@ -23,36 +23,17 @@
       }
 
       @if (catalog()) {
-        <div class="config-grid">
-          <section>
-            <h3 class="config-title">Datos editables</h3>
-            <div class="check-list">
-              @for (field of editableFields(); track field.Key) {
-                <label class="check-row">
-                  <input type="checkbox" [checked]="fieldEnabled(field.Key)" (change)="toggleField(field.Key, $event)" />
-                  <span>{{ field.Label }}</span>
-                </label>
-              }
-            </div>
-          </section>
-          <section>
-            <h3 class="config-title">Documentos que administra la app</h3>
-            <p class="config-hint">La obligatoriedad y el método de carga están definidos en la aplicación; no se configuran aquí.</p>
-            <div class="check-list">
-              @for (doc of documents(); track doc.Key) {
-                <div class="check-row doc-policy-row">
-                  <div class="doc-policy-info">
-                    <strong>{{ doc.Label }}</strong>
-                    <span class="badge gray">{{ documentRequirementLabel(doc) }}</span>
-                  </div>
-                  <div class="doc-method">
-                    <span class="method-file-only">{{ documentMethodLabel(doc) }}</span>
-                  </div>
-                </div>
-              }
-            </div>
-          </section>
-        </div>
+        <section>
+          <h3 class="config-title">Datos editables</h3>
+          <div class="check-list fields-list">
+            @for (field of editableFields(); track field.Key) {
+              <label class="check-row">
+                <input type="checkbox" [checked]="fieldEnabled(field.Key)" (change)="toggleField(field.Key, $event)" />
+                <span>{{ field.Label }}</span>
+              </label>
+            }
+          </div>
+        </section>
         <div class="config-actions">
           <button type="button" class="btn ghost" (click)="savePolicy()" [disabled]="policyBusy()">
             {{ policyBusy() ? 'Guardando…' : 'Guardar configuración' }}

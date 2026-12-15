@@ -1,7 +1,6 @@
 import { Component, OnDestroy, OnInit, computed, signal } from '@angular/core';
 import { Events } from "@wailsio/runtime";
 import {
-  CaptureMode,
   SettingsService,
   ShareService,
   ShareStateEvent,
@@ -10,7 +9,6 @@ import {
   describeError,
   formatDate,
   type Catalog,
-  type DocumentDef,
   type FieldDef,
   type PortalPolicy,
   type ShareState,
@@ -53,7 +51,6 @@ export class Share implements OnInit, OnDestroy {
   protected readonly testLink = signal('');
 
   protected readonly editableFields = computed<FieldDef[]>(() => this.catalog()?.Fields ?? []);
-  protected readonly documents = computed<DocumentDef[]>(() => this.catalog()?.Documents ?? []);
   protected readonly binaryInstalled = computed(() => this.tunnel()?.Binary.Installed === true);
   protected readonly shareBusyState = computed(() => !!this.share()?.Active || !!this.share()?.Connecting);
   protected readonly selectedNamed = computed(() => this.tunnelMode() === 'named');
@@ -258,18 +255,6 @@ export class Share implements OnInit, OnDestroy {
 
   protected fieldEnabled(key: string): boolean {
     return (this.policy()?.EditableFields ?? []).includes(key);
-  }
-
-  protected documentRequirementLabel(doc: DocumentDef): string {
-    if (!doc.Required) return 'Opcional';
-    return doc.ExemptIfSingle ? 'Obligatorio si no es soltero' : 'Obligatorio';
-  }
-
-  protected documentMethodLabel(doc: DocumentDef): string {
-    if (doc.Capture === CaptureMode.CaptureFile) return 'Solo archivo PDF';
-    if (doc.Capture === CaptureMode.CaptureFace) return 'Solo cámara del dispositivo';
-    if ((doc.Accept ?? '').includes('.pdf')) return 'Cámara o archivo escaneado (PDF o imagen)';
-    return 'Cámara o archivo de imagen';
   }
 
   protected toggleField(key: string, event: Event): void {

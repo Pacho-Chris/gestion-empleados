@@ -179,12 +179,18 @@ button:focus-visible {
   border-top: 1px solid rgba(217, 224, 217, 0.14);
 }
 
+.rail-utilities {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
 .rail-update {
   position: relative;
   display: flex;
   align-items: center;
   gap: 9px;
-  width: 100%;
+  flex: 1 1 auto;
+  min-width: 0;
   padding: 8px 9px;
   border: 1px solid rgba(217, 224, 217, 0.16);
   border-radius: 3px;
@@ -246,6 +252,28 @@ button:focus-visible {
   background: #d9a441;
   box-shadow: 0 0 0 2px rgba(217, 164, 65, 0.2);
 }
+
+.rail-info {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  padding: 0;
+  border: 1px solid rgba(217, 224, 217, 0.16);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--rail-muted);
+  cursor: pointer;
+  transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+.rail-info svg { width: 16px; height: 16px; }
+.rail-info:hover {
+  border-color: rgba(217, 224, 217, 0.34);
+  background: rgba(255, 255, 255, 0.045);
+  color: #fff;
+}
+.rail-info:focus-visible { outline-color: #cfe0ec; }
 
 .rail-note {
   margin: 0;
@@ -999,7 +1027,8 @@ app-root, app-users, app-share, app-user-detail, app-user-form { display: block;
   .rail-nav a { padding: 7px 10px; border-left: 0; border-radius: 2px; font-size: 12.5px; }
   .rail-nav a.active { background: var(--rail-soft); color: #fff; border-left: 0; }
   .rail-foot { margin: 0 0 0 auto; padding: 0; border-top: 0; }
-  .rail-update { width: 34px; height: 34px; padding: 0; justify-content: center; border-color: transparent; }
+  .rail-utilities { gap: 4px; }
+  .rail-update { flex: 0 0 34px; width: 34px; height: 34px; padding: 0; justify-content: center; border-color: transparent; }
   .rail-update-copy { display: none; }
   .rail-update-dot { position: absolute; margin: -16px -16px 0 0; }
   .rail-note { display: none; }

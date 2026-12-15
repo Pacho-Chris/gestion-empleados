@@ -165,12 +165,6 @@
 
 /* ---------- configuración ---------- */
 
-.config-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-  gap: 24px;
-}
-.config-grid > section { min-width: 0; }
 .config-title {
   margin: 0 0 7px;
   padding-bottom: 6px;
@@ -180,8 +174,12 @@
   color: var(--ink);
   letter-spacing: 0.01em;
 }
-.config-hint { margin: -1px 0 7px; font-size: 10.5px; color: var(--muted); line-height: 1.4; }
 .check-list { display: flex; flex-direction: column; }
+.fields-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 24px;
+}
 .check-row {
   display: flex;
   align-items: center;
@@ -191,37 +189,8 @@
   color: var(--ink);
 }
 .check-row + .check-row { border-top: 1px solid var(--rule-soft); }
+.fields-list .check-row:nth-child(2) { border-top: 0; }
 .check-row.disabled { opacity: 0.6; }
-
-.doc-policy-row {
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 6px 10px;
-  flex-wrap: wrap;
-}
-.doc-policy-info {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 3px;
-  min-width: 0;
-}
-.doc-policy-info strong { font-size: 12px; font-weight: 500; }
-.check-inline { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
-.check-inline.disabled { opacity: 0.5; }
-.doc-visibility { flex: 1 1 220px; min-width: 0; }
-.doc-method { flex: 0 0 auto; }
-.method-select {
-  padding: 3px 6px;
-  border: 1px solid var(--rule);
-  border-radius: 3px;
-  background: var(--paper);
-  color: var(--ink);
-  font-size: 10.5px;
-  cursor: pointer;
-}
-.method-select:disabled { opacity: 0.5; cursor: not-allowed; }
-.method-file-only { font-size: 10.5px; color: var(--muted); }
 
 .config-actions { display: flex; justify-content: flex-end; margin-top: 16px; }
 
@@ -281,10 +250,9 @@
 }
 
 @media (max-width: 700px) {
-  .config-grid { grid-template-columns: 1fr; gap: 18px; }
+  .fields-list { grid-template-columns: 1fr; }
+  .fields-list .check-row:nth-child(2) { border-top: 1px solid var(--rule-soft); }
   .share-form { flex-direction: column; align-items: stretch; }
-  .doc-policy-row { padding: 7px 0; }
-  .doc-method { flex-basis: calc(100% - 20px); margin-left: 20px; }
   .mode-panel { flex-direction: column; align-items: flex-start; }
   .tunnel-modal-foot { flex-wrap: wrap; }
   .tunnel-modal-foot .test-btn { margin-right: 0; }

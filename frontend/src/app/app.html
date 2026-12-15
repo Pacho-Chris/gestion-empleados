@@ -37,31 +37,55 @@
     </nav>
 
     <div class="rail-foot">
-      <button
-        type="button"
-        class="rail-update"
-        [class.has-update]="updates.hasUpdate()"
-        (click)="openUpdater()"
-        aria-label="Abrir actualizaciones"
-      >
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-          <path d="M20 12a8 8 0 1 1-2.4-5.7"></path>
-          <path d="M20 4v4h-4"></path>
-        </svg>
-        <span class="rail-update-copy">
-          <strong>{{ updates.hasUpdate() ? 'Actualización disponible' : 'Actualizaciones' }}</strong>
-          <span>
-            @if (updates.hasUpdate()) {
-              v{{ updates.status()?.AvailableVersion }} lista para instalar
-            } @else {
-              Versión {{ updates.status()?.CurrentVersion || '…' }}
-            }
+      <div class="rail-utilities">
+        <button
+          type="button"
+          class="rail-update"
+          [class.has-update]="updates.hasUpdate()"
+          (click)="openUpdater()"
+          aria-label="Abrir actualizaciones"
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <path d="M20 12a8 8 0 1 1-2.4-5.7"></path>
+            <path d="M20 4v4h-4"></path>
+          </svg>
+          <span class="rail-update-copy">
+            <strong>{{ updates.hasUpdate() ? 'Actualización disponible' : 'Actualizaciones' }}</strong>
+            <span>
+              @if (updates.hasUpdate()) {
+                v{{ updates.status()?.AvailableVersion }} lista para instalar
+              } @else {
+                Versión {{ updates.status()?.CurrentVersion || '…' }}
+              }
+            </span>
           </span>
-        </span>
-        @if (updates.hasUpdate()) {
-          <span class="rail-update-dot" aria-hidden="true"></span>
-        }
-      </button>
+          @if (updates.hasUpdate()) {
+            <span class="rail-update-dot" aria-hidden="true"></span>
+          }
+        </button>
+        <button
+          type="button"
+          class="rail-info"
+          (click)="openDocumentsReference()"
+          aria-label="Documentos que administra la app"
+          aria-haspopup="dialog"
+          title="Documentos que administra la app"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <circle cx="12" cy="12" r="9"></circle>
+            <path d="M9.6 9.1a2.5 2.5 0 0 1 4.8 1c0 1.7-2.4 2-2.4 3.5"></path>
+            <path d="M12 16.8h.01"></path>
+          </svg>
+        </button>
+      </div>
       <p class="rail-note">Los datos y documentos permanecen en este equipo.</p>
     </div>
   </aside>
@@ -72,3 +96,4 @@
 </div>
 
 <app-updater-modal />
+<app-documents-reference-modal />
