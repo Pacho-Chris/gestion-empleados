@@ -13,6 +13,14 @@
     <button
       type="button"
       class="btn ghost"
+      (click)="exportExcel()"
+      [disabled]="exportBusy() || !users().length"
+    >
+      {{ exportBusy() ? 'Exportando…' : 'Exportar Excel' }}
+    </button>
+    <button
+      type="button"
+      class="btn ghost"
       (click)="openImport()"
       [disabled]="importStatus()?.Imported"
     >
@@ -34,6 +42,10 @@
 
 @if (importNotice()) {
   <div class="alert success mb">{{ importNotice() }}</div>
+}
+
+@if (exportNotice()) {
+  <div class="alert success mb">{{ exportNotice() }}</div>
 }
 
 @if (error()) {
