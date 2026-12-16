@@ -12,7 +12,7 @@ export {
   UpdaterService,
   UserService,
   type UserInput
-} from '../../../bindings/wailsangular/index';
+} from '../../../bindings/wailsangular/internal/service/index';
 
 export type {
   Catalog,

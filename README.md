@@ -237,18 +237,18 @@ Todavía no hay historial de migraciones: el esquema es único (`PRAGMA user_ver
 
 ```
 gestion-empleados/
-├── main.go                     # arranque, servicios Wails y portal
-├── services.go                 # UserService, FileService, ImportService, SettingsService, NotificationService, ShareService, TunnelService
-├── updater_service.go          # UpdaterService: configuración de GitHub Releases y apertura de la ventana integrada
+├── main.go                     # arranque y wiring de servicios Wails y portal
 ├── version.go                  # lee la versión única desde build/config.yml
 ├── internal/
+│   ├── app/                    # resolución del directorio de datos y migración inicial
 │   ├── auth/                   # Argon2id, tokens, generador, rate limit
 │   ├── importer/               # parseo y validación del JSON (sin DB)
 │   ├── model/                  # tipos compartidos + catálogo de documentos y campos
 │   ├── notify/                 # textos y creación de notificaciones
-│   ├── portal/                 # servidor HTTP, plantillas, HTMX, captura de cámara
+│   ├── portal/                 # servidor HTTP, handlers por área, vistas, plantillas y HTMX
+│   ├── service/                # servicios Wails por dominio (user, file, import, export, settings, share, tunnel, updater)
 │   ├── storage/                # guardado de documentos
-│   ├── store/                  # SQLite, fichas, cargas, documentos, política y notificaciones
+│   ├── store/                  # SQLite, migraciones y consultas por dominio (usuarios, cargas, roles, archivos, notificaciones, sesiones)
 │   └── tunnel/                 # cloudflared, detección, túneles y verificación
 ├── frontend/src/app/
 │   ├── pages/users/            # listado e importador JSON
