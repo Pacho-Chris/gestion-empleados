@@ -4,9 +4,9 @@ import (
 	"errors"
 	"testing"
 
-	"wailsangular/internal/auth"
-	"wailsangular/internal/model"
-	"wailsangular/internal/store"
+	"github.com/Pacho-Chris/gestion-empleados/internal/auth"
+	"github.com/Pacho-Chris/gestion-empleados/internal/model"
+	"github.com/Pacho-Chris/gestion-empleados/internal/store"
 )
 
 func TestImportJSONOnce(t *testing.T) {

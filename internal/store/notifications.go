@@ -5,7 +5,7 @@ import (
 	"errors"
 	"time"
 
-	"wailsangular/internal/model"
+	"github.com/Pacho-Chris/gestion-empleados/internal/model"
 )
 
 // --- notifications ---

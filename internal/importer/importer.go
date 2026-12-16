@@ -10,7 +10,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"wailsangular/internal/model"
+	"github.com/Pacho-Chris/gestion-empleados/internal/model"
 )
 
 // Issue is a problem found while parsing the import document. Row is the

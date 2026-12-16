@@ -8,9 +8,9 @@ import (
 	"strings"
 	"time"
 
-	"wailsangular/internal/auth"
-	"wailsangular/internal/model"
-	"wailsangular/internal/store"
+	"github.com/Pacho-Chris/gestion-empleados/internal/auth"
+	"github.com/Pacho-Chris/gestion-empleados/internal/model"
+	"github.com/Pacho-Chris/gestion-empleados/internal/store"
 )
 
 func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {

@@ -1,5 +1,5 @@
 import { Browser, Clipboard } from '@wailsio/runtime';
-import type { Catalog, DocumentDef, User } from '../../../bindings/wailsangular/internal/model/models';
+import type { Catalog, DocumentDef, User } from '../../../bindings/github.com/Pacho-Chris/gestion-empleados/internal/model/models';
 
 export {
   ExportService,
@@ -12,7 +12,7 @@ export {
   UpdaterService,
   UserService,
   type UserInput
-} from '../../../bindings/wailsangular/internal/service/index';
+} from '../../../bindings/github.com/Pacho-Chris/gestion-empleados/internal/service/index';
 
 export type {
   Catalog,
@@ -38,9 +38,9 @@ export type {
   TunnelConfigInput,
   TunnelSettings,
   User
-} from '../../../bindings/wailsangular/internal/model/models';
+} from '../../../bindings/github.com/Pacho-Chris/gestion-empleados/internal/model/models';
 
-export { CaptureMode } from '../../../bindings/wailsangular/internal/model/models';
+export { CaptureMode } from '../../../bindings/github.com/Pacho-Chris/gestion-empleados/internal/model/models';
 
 export { ShareState as ShareStateEvent } from "../../../bindings/events"
 

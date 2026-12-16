@@ -13,19 +13,19 @@ import * as model$0 from "../model/models.js";
  * Catalog returns the document and editable-field catalogs for the admin UI.
  */
 export function Catalog(): $CancellablePromise<model$0.Catalog> {
-    return $Call.ByID(529208076);
+    return $Call.ByID(1218704577);
 }
 
 /**
  * GetPortalPolicy loads the saved policy, falling back to catalog defaults.
  */
 export function GetPortalPolicy(): $CancellablePromise<model$0.PortalPolicy> {
-    return $Call.ByID(3366000539);
+    return $Call.ByID(1836482246);
 }
 
 /**
  * SavePortalPolicy normalizes and persists the portal policy.
  */
 export function SavePortalPolicy(policy: model$0.PortalPolicy): $CancellablePromise<model$0.PortalPolicy> {
-    return $Call.ByID(3224829188, policy);
+    return $Call.ByID(523909663, policy);
 }

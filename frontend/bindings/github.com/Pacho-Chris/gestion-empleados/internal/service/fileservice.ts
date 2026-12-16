@@ -13,14 +13,14 @@ import * as model$0 from "../model/models.js";
  * CancelUpdate removes a pending update request from the current document.
  */
 export function CancelUpdate(userID: number, category: string): $CancellablePromise<model$0.File> {
-    return $Call.ByID(2283542877, userID, category);
+    return $Call.ByID(1954944122, userID, category);
 }
 
 /**
  * DocDataURL returns a data URL for an admin thumbnail of a document category.
  */
 export function DocDataURL(userID: number, category: string): $CancellablePromise<string> {
-    return $Call.ByID(2823819121, userID, category);
+    return $Call.ByID(1397448686, userID, category);
 }
 
 /**
@@ -28,15 +28,15 @@ export function DocDataURL(userID: number, category: string): $CancellablePromis
  * ficha uses it for current, pending and historical thumbnails.
  */
 export function DocDataURLByID(id: number): $CancellablePromise<string> {
-    return $Call.ByID(1677746189, id);
+    return $Call.ByID(3699203082, id);
 }
 
 export function Export(id: number): $CancellablePromise<string> {
-    return $Call.ByID(2263649420, id);
+    return $Call.ByID(2460272339, id);
 }
 
 export function List(userID: number): $CancellablePromise<model$0.File[] | null> {
-    return $Call.ByID(663421970, userID);
+    return $Call.ByID(1309486241, userID);
 }
 
 /**
@@ -45,7 +45,7 @@ export function List(userID: number): $CancellablePromise<model$0.File[] | null>
  * cannot be rendered as an <img> in the admin ficha.
  */
 export function OpenDocument(id: number): $CancellablePromise<void> {
-    return $Call.ByID(1172279419, id);
+    return $Call.ByID(1596009616, id);
 }
 
 /**
@@ -53,7 +53,7 @@ export function OpenDocument(id: number): $CancellablePromise<void> {
  * current approved document.
  */
 export function RequestUpdate(userID: number, category: string, note: string): $CancellablePromise<model$0.File> {
-    return $Call.ByID(1998860490, userID, category, note);
+    return $Call.ByID(2495907691, userID, category, note);
 }
 
 /**
@@ -62,5 +62,5 @@ export function RequestUpdate(userID: number, category: string, note: string): $
  * reason so the employee knows what to fix.
  */
 export function Review(id: number, status: string, note: string): $CancellablePromise<model$0.File> {
-    return $Call.ByID(237507854, id, status, note);
+    return $Call.ByID(354865921, id, status, note);
 }

@@ -4,8 +4,8 @@ import (
 	"encoding/base64"
 	"testing"
 
-	"wailsangular/internal/model"
-	"wailsangular/internal/store"
+	"github.com/Pacho-Chris/gestion-empleados/internal/model"
+	"github.com/Pacho-Chris/gestion-empleados/internal/store"
 )
 
 func TestDependentDocumentReviewFlow(t *testing.T) {

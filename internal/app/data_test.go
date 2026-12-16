@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"wailsangular/internal/brand"
+	"github.com/Pacho-Chris/gestion-empleados/internal/brand"
 )
 
 func TestResolveDataDirMigratesLegacy(t *testing.T) {

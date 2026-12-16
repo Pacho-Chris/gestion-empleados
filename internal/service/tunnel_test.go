@@ -6,9 +6,9 @@ import (
 	"runtime"
 	"testing"
 
-	"wailsangular/internal/model"
-	"wailsangular/internal/store"
-	"wailsangular/internal/tunnel"
+	"github.com/Pacho-Chris/gestion-empleados/internal/model"
+	"github.com/Pacho-Chris/gestion-empleados/internal/store"
+	"github.com/Pacho-Chris/gestion-empleados/internal/tunnel"
 )
 
 func newTunnelService(t *testing.T) (*TunnelService, *store.Store) {

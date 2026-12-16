@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"strings"
 
-	"wailsangular/internal/model"
-	"wailsangular/internal/store"
+	"github.com/Pacho-Chris/gestion-empleados/internal/model"
+	"github.com/Pacho-Chris/gestion-empleados/internal/store"
 )
 
 type Service struct {

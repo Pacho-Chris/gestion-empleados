@@ -5,10 +5,10 @@ import (
 	"strings"
 	"unicode"
 
-	"wailsangular/internal/auth"
-	"wailsangular/internal/importer"
-	"wailsangular/internal/model"
-	"wailsangular/internal/store"
+	"github.com/Pacho-Chris/gestion-empleados/internal/auth"
+	"github.com/Pacho-Chris/gestion-empleados/internal/importer"
+	"github.com/Pacho-Chris/gestion-empleados/internal/model"
+	"github.com/Pacho-Chris/gestion-empleados/internal/store"
 )
 
 // --- one-time import ---

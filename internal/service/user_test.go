@@ -4,9 +4,9 @@ import (
 	"strings"
 	"testing"
 
-	"wailsangular/internal/auth"
-	"wailsangular/internal/importer"
-	"wailsangular/internal/model"
+	"github.com/Pacho-Chris/gestion-empleados/internal/auth"
+	"github.com/Pacho-Chris/gestion-empleados/internal/importer"
+	"github.com/Pacho-Chris/gestion-empleados/internal/model"
 )
 
 func TestUserLifecycle(t *testing.T) {

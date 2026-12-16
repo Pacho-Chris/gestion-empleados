@@ -5,7 +5,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"wailsangular/internal/brand"
+	"github.com/Pacho-Chris/gestion-empleados/internal/brand"
 )
 
 // ResolveDataDir returns the generic data directory, migrating the legacy

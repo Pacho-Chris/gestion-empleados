@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"wailsangular/internal/model"
-	"wailsangular/internal/notify"
+	"github.com/Pacho-Chris/gestion-empleados/internal/model"
+	"github.com/Pacho-Chris/gestion-empleados/internal/notify"
 )
 
 func TestNotifierAdminEvents(t *testing.T) {

@@ -3,8 +3,8 @@ package service
 import (
 	"testing"
 
-	"wailsangular/internal/storage"
-	"wailsangular/internal/store"
+	"github.com/Pacho-Chris/gestion-empleados/internal/storage"
+	"github.com/Pacho-Chris/gestion-empleados/internal/store"
 )
 
 func newServices(t *testing.T) (*UserService, *FileService, *store.Store, *storage.Storage) {

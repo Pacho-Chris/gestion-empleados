@@ -9,10 +9,10 @@ import (
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
-	"wailsangular/internal/export"
-	"wailsangular/internal/model"
-	"wailsangular/internal/storage"
-	"wailsangular/internal/store"
+	"github.com/Pacho-Chris/gestion-empleados/internal/export"
+	"github.com/Pacho-Chris/gestion-empleados/internal/model"
+	"github.com/Pacho-Chris/gestion-empleados/internal/storage"
+	"github.com/Pacho-Chris/gestion-empleados/internal/store"
 )
 
 type ExportService struct {

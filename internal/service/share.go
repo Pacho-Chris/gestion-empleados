@@ -7,10 +7,10 @@ import (
 	"sync"
 	"time"
 
-	"wailsangular/internal/model"
-	"wailsangular/internal/portal"
-	"wailsangular/internal/store"
-	"wailsangular/internal/tunnel"
+	"github.com/Pacho-Chris/gestion-empleados/internal/model"
+	"github.com/Pacho-Chris/gestion-empleados/internal/portal"
+	"github.com/Pacho-Chris/gestion-empleados/internal/store"
+	"github.com/Pacho-Chris/gestion-empleados/internal/tunnel"
 )
 
 type ShareService struct {

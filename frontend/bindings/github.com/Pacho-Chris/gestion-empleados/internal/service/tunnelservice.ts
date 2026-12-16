@@ -14,14 +14,14 @@ import * as model$0 from "../model/models.js";
  * keeps the token that was already stored.
  */
 export function SaveConfig(input: model$0.TunnelConfigInput): $CancellablePromise<model$0.TunnelSettings> {
-    return $Call.ByID(3220973465, input);
+    return $Call.ByID(4170827378, input);
 }
 
 /**
  * Settings returns the saved tunnel mode plus the cloudflared binary status.
  */
 export function Settings(): $CancellablePromise<model$0.TunnelSettings> {
-    return $Call.ByID(1960428283);
+    return $Call.ByID(354932620);
 }
 
 /**
@@ -29,5 +29,5 @@ export function Settings(): $CancellablePromise<model$0.TunnelSettings> {
  * reaches the portal. It refuses to run while a share is active.
  */
 export function TestConfig(): $CancellablePromise<string> {
-    return $Call.ByID(468069808);
+    return $Call.ByID(1964955659);
 }

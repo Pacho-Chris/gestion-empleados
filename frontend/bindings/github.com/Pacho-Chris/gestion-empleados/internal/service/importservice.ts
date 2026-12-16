@@ -19,7 +19,7 @@ import * as model$0 from "../model/models.js";
  * ImportJSON performs the one-time load from the import document.
  */
 export function ImportJSON(data: string | null): $CancellablePromise<model$0.ImportResult> {
-    return $Call.ByID(3058723406, data);
+    return $Call.ByID(264258829, data);
 }
 
 /**
@@ -27,12 +27,12 @@ export function ImportJSON(data: string | null): $CancellablePromise<model$0.Imp
  * without writing anything.
  */
 export function PreviewJSON(data: string | null): $CancellablePromise<model$0.ImportPreview> {
-    return $Call.ByID(3128438589, data);
+    return $Call.ByID(1891098424, data);
 }
 
 /**
  * Status reports whether the initial load already happened.
  */
 export function Status(): $CancellablePromise<model$0.ImportStatus> {
-    return $Call.ByID(3682842263);
+    return $Call.ByID(1167915868);
 }

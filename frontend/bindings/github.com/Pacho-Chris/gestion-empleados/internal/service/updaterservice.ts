@@ -16,5 +16,5 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
  * window, which handles download, verification, install, skip and restart.
  */
 export function CheckForUpdates(): $CancellablePromise<void> {
-    return $Call.ByID(4210721754);
+    return $Call.ByID(1279498469);
 }

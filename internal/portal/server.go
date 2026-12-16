@@ -15,12 +15,12 @@ import (
 	"sync/atomic"
 	"time"
 
-	"wailsangular/internal/auth"
-	"wailsangular/internal/brand"
-	"wailsangular/internal/model"
-	"wailsangular/internal/notify"
-	"wailsangular/internal/storage"
-	"wailsangular/internal/store"
+	"github.com/Pacho-Chris/gestion-empleados/internal/auth"
+	"github.com/Pacho-Chris/gestion-empleados/internal/brand"
+	"github.com/Pacho-Chris/gestion-empleados/internal/model"
+	"github.com/Pacho-Chris/gestion-empleados/internal/notify"
+	"github.com/Pacho-Chris/gestion-empleados/internal/storage"
+	"github.com/Pacho-Chris/gestion-empleados/internal/store"
 )
 
 //go:embed templates/*.html
@@ -30,8 +30,8 @@ var templateFS embed.FS
 var staticFS embed.FS
 
 const (
-	cookieSession = "hip_session"
-	cookieCSRF    = "hip_csrf"
+	cookieSession = "gestion_session"
+	cookieCSRF    = "gestion_csrf"
 )
 
 type Server struct {

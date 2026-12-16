@@ -8,10 +8,10 @@ import (
 	"testing"
 	"time"
 
-	"wailsangular/internal/portal"
-	"wailsangular/internal/storage"
-	"wailsangular/internal/store"
-	"wailsangular/internal/tunnel"
+	"github.com/Pacho-Chris/gestion-empleados/internal/portal"
+	"github.com/Pacho-Chris/gestion-empleados/internal/storage"
+	"github.com/Pacho-Chris/gestion-empleados/internal/store"
+	"github.com/Pacho-Chris/gestion-empleados/internal/tunnel"
 )
 
 // TestShareLifecycleManual runs a real cloudflared quick tunnel. It is opt-in

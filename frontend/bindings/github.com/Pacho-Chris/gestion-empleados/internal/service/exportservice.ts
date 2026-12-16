@@ -10,7 +10,7 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
  * dependents (sheet "Cargas", referenced by EmpleadoID) to an Excel file.
  */
 export function ExportEmployeesXLSX(): $CancellablePromise<string> {
-    return $Call.ByID(2749619286);
+    return $Call.ByID(1076527567);
 }
 
 /**
@@ -19,5 +19,5 @@ export function ExportEmployeesXLSX(): $CancellablePromise<string> {
  * portal credentials are not included.
  */
 export function ExportFichaPDF(userID: number): $CancellablePromise<string> {
-    return $Call.ByID(3467513225, userID);
+    return $Call.ByID(1250609918, userID);
 }

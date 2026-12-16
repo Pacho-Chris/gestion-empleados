@@ -14,63 +14,63 @@ import * as model$0 from "../model/models.js";
 import * as $models from "./models.js";
 
 export function Create($in: $models.UserInput): $CancellablePromise<model$0.CreatedUser> {
-    return $Call.ByID(1394961983, $in);
+    return $Call.ByID(997430120, $in);
 }
 
 export function CreateDependent(userID: number, $in: model$0.DependentInput): $CancellablePromise<model$0.Dependent> {
-    return $Call.ByID(2176847902, userID, $in);
+    return $Call.ByID(177770891, userID, $in);
 }
 
 export function Delete(id: number): $CancellablePromise<void> {
-    return $Call.ByID(226503076, id);
+    return $Call.ByID(3515836663, id);
 }
 
 export function DeleteDependent(userID: number, dependentID: number): $CancellablePromise<void> {
-    return $Call.ByID(627145279, userID, dependentID);
+    return $Call.ByID(3060142022, userID, dependentID);
 }
 
 export function DependentDocDataURL(id: number, side: string): $CancellablePromise<string> {
-    return $Call.ByID(2756557905, id, side);
+    return $Call.ByID(305857484, id, side);
 }
 
 export function ExportDependentDocument(id: number, side: string): $CancellablePromise<string> {
-    return $Call.ByID(917333529, id, side);
+    return $Call.ByID(4033458864, id, side);
 }
 
 export function ExportRoleDocument(id: number): $CancellablePromise<string> {
-    return $Call.ByID(2670977152, id);
+    return $Call.ByID(3722329239, id);
 }
 
 export function GeneratePassword(): $CancellablePromise<string> {
-    return $Call.ByID(3286552153);
+    return $Call.ByID(4073629610);
 }
 
 export function Get(id: number): $CancellablePromise<model$0.User> {
-    return $Call.ByID(2804395073, id);
+    return $Call.ByID(1786983560, id);
 }
 
 export function List(): $CancellablePromise<model$0.User[] | null> {
-    return $Call.ByID(2239875679);
+    return $Call.ByID(4218701412);
 }
 
 export function ListDependents(userID: number): $CancellablePromise<model$0.Dependent[] | null> {
-    return $Call.ByID(304062711, userID);
+    return $Call.ByID(2602915684, userID);
 }
 
 export function ListRoles(userID: number): $CancellablePromise<model$0.EmployeeRole[] | null> {
-    return $Call.ByID(1875656776, userID);
+    return $Call.ByID(339233773, userID);
 }
 
 export function OpenDependentDocument(id: number, side: string): $CancellablePromise<void> {
-    return $Call.ByID(1920070479, id, side);
+    return $Call.ByID(1141033762, id, side);
 }
 
 export function OpenRoleDocument(id: number): $CancellablePromise<void> {
-    return $Call.ByID(3383610218, id);
+    return $Call.ByID(3371847173, id);
 }
 
 export function ResetPassword(id: number): $CancellablePromise<model$0.ResetPasswordResult> {
-    return $Call.ByID(1807607851, id);
+    return $Call.ByID(4131722538, id);
 }
 
 /**
@@ -78,29 +78,29 @@ export function ResetPassword(id: number): $CancellablePromise<model$0.ResetPass
  * them at any time, so there is no need to reset the password.
  */
 export function RevealPassword(id: number): $CancellablePromise<model$0.PortalCredentials> {
-    return $Call.ByID(2259309639, id);
+    return $Call.ByID(349233580, id);
 }
 
 export function ReviewDependentDocument(id: number, status: string, note: string): $CancellablePromise<model$0.DependentDocument> {
-    return $Call.ByID(1576810419, id, status, note);
+    return $Call.ByID(674729350, id, status, note);
 }
 
 export function ReviewRole(id: number, status: string, note: string): $CancellablePromise<model$0.EmployeeRole> {
-    return $Call.ByID(4037242491, id, status, note);
+    return $Call.ByID(3681085488, id, status, note);
 }
 
 export function RoleDocDataURL(id: number): $CancellablePromise<string> {
-    return $Call.ByID(544865736, id);
+    return $Call.ByID(3459957907, id);
 }
 
 export function SetStatus(id: number, status: string): $CancellablePromise<void> {
-    return $Call.ByID(121365207, id, status);
+    return $Call.ByID(1107580702, id, status);
 }
 
 export function Update(id: number, $in: $models.UserInput): $CancellablePromise<model$0.User> {
-    return $Call.ByID(3681865542, id, $in);
+    return $Call.ByID(3564241533, id, $in);
 }
 
 export function UpdateDependent(userID: number, dependentID: number, $in: model$0.DependentInput): $CancellablePromise<model$0.Dependent> {
-    return $Call.ByID(3133283885, userID, dependentID, $in);
+    return $Call.ByID(3612395960, userID, dependentID, $in);
 }

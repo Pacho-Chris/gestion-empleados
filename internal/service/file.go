@@ -9,11 +9,11 @@ import (
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
-	"wailsangular/internal/brand"
-	"wailsangular/internal/model"
-	"wailsangular/internal/notify"
-	"wailsangular/internal/storage"
-	"wailsangular/internal/store"
+	"github.com/Pacho-Chris/gestion-empleados/internal/brand"
+	"github.com/Pacho-Chris/gestion-empleados/internal/model"
+	"github.com/Pacho-Chris/gestion-empleados/internal/notify"
+	"github.com/Pacho-Chris/gestion-empleados/internal/storage"
+	"github.com/Pacho-Chris/gestion-empleados/internal/store"
 )
 
 type FileService struct {

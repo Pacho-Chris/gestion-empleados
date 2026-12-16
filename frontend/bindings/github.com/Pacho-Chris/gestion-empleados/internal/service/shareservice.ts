@@ -9,18 +9,14 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 // @ts-ignore: Unused imports
 import * as model$0 from "../model/models.js";
 
-export function List(limit: number): $CancellablePromise<model$0.Notification[] | null> {
-    return $Call.ByID(4004667659, limit);
+export function Create(ttlHours: number): $CancellablePromise<model$0.ShareState> {
+    return $Call.ByID(52126848, ttlHours);
 }
 
-export function MarkAllRead(): $CancellablePromise<void> {
-    return $Call.ByID(3437487733);
+export function State(): $CancellablePromise<model$0.ShareState> {
+    return $Call.ByID(2536349769);
 }
 
-export function MarkRead(id: number): $CancellablePromise<void> {
-    return $Call.ByID(2252425454, id);
-}
-
-export function UnreadCount(): $CancellablePromise<number> {
-    return $Call.ByID(2605553527);
+export function StopSharing(): $CancellablePromise<void> {
+    return $Call.ByID(3394677824);
 }

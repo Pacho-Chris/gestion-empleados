@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"wailsangular/internal/model"
+	"github.com/Pacho-Chris/gestion-empleados/internal/model"
 )
 
 var roleMonthNames = []string{

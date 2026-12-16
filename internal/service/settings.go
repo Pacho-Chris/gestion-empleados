@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"time"
 
-	"wailsangular/internal/model"
-	"wailsangular/internal/store"
+	"github.com/Pacho-Chris/gestion-empleados/internal/model"
+	"github.com/Pacho-Chris/gestion-empleados/internal/store"
 )
 
 type SettingsService struct {

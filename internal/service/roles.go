@@ -9,8 +9,8 @@ import (
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
-	"wailsangular/internal/brand"
-	"wailsangular/internal/model"
+	"github.com/Pacho-Chris/gestion-empleados/internal/brand"
+	"github.com/Pacho-Chris/gestion-empleados/internal/model"
 )
 
 // --- roles mensuales ---

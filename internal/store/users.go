@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"wailsangular/internal/model"
+	"github.com/Pacho-Chris/gestion-empleados/internal/model"
 )
 
 const userColumns = `u.id, u.username, u.full_name, u.cedula_number, u.passport_number,

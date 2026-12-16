@@ -3,7 +3,7 @@ package service
 import (
 	"testing"
 
-	"wailsangular/internal/model"
+	"github.com/Pacho-Chris/gestion-empleados/internal/model"
 )
 
 func TestDocumentVersioningKeepsCurrentUntilApproval(t *testing.T) {
