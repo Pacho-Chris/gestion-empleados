@@ -9,13 +9,15 @@ import (
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
-	"wailsangular/internal/brand"
-	"wailsangular/internal/model"
-	"wailsangular/internal/notify"
-	"wailsangular/internal/portal"
-	"wailsangular/internal/storage"
-	"wailsangular/internal/store"
-	"wailsangular/internal/tunnel"
+	"github.com/Pacho-Chris/gestion-empleados/internal/app"
+	"github.com/Pacho-Chris/gestion-empleados/internal/brand"
+	"github.com/Pacho-Chris/gestion-empleados/internal/model"
+	"github.com/Pacho-Chris/gestion-empleados/internal/notify"
+	"github.com/Pacho-Chris/gestion-empleados/internal/portal"
+	"github.com/Pacho-Chris/gestion-empleados/internal/service"
+	"github.com/Pacho-Chris/gestion-empleados/internal/storage"
+	"github.com/Pacho-Chris/gestion-empleados/internal/store"
+	"github.com/Pacho-Chris/gestion-empleados/internal/tunnel"
 )
 
 //go:embed frontend/dist
@@ -28,7 +30,7 @@ func main() {
 	if err != nil {
 		log.Fatalf("no se pudo obtener el directorio de configuración: %v", err)
 	}
-	dataDir := resolveDataDir(configDir)
+	dataDir := app.ResolveDataDir(configDir)
 	if err := os.MkdirAll(dataDir, 0o700); err != nil {
 		log.Fatalf("no se pudo crear el directorio de datos: %v", err)
 	}
@@ -58,23 +60,29 @@ func main() {
 		_ = os.WriteFile(quickConfig, []byte("# Configuración aislada para el quick tunnel\n"), 0o600)
 	}
 	tunnelMgr := tunnel.New(quickConfig)
-	shareSvc := &ShareService{store: st, tunnel: tunnelMgr, portal: portalSrv}
-	tunnelSvc := &TunnelService{store: st, tunnel: tunnelMgr, portal: portalSrv, share: shareSvc}
+	var wailsApp *application.App
+	shareSvc := service.NewShareService(st, tunnelMgr, portalSrv, func(state model.ShareState) {
+		if wailsApp != nil {
+			wailsApp.Event.Emit("share-state", state)
+		}
+	})
+	tunnelSvc := service.NewTunnelService(st, tunnelMgr, portalSrv, shareSvc)
 
 	application.RegisterEvent[model.ShareState]("share-state")
 	application.RegisterEvent[model.Notification]("notification")
 
-	updaterSvc := &UpdaterService{}
+	currentVersion := appVersion()
+	updaterSvc := service.NewUpdaterService()
 	app := application.New(application.Options{
 		Name:        brand.Name,
 		Description: brand.Description,
 		Services: []application.Service{
-			application.NewService(&UserService{store: st, storage: stg}),
-			application.NewService(&ExportService{store: st, storage: stg}),
-			application.NewService(&FileService{store: st, storage: stg, notifier: notifier}),
-			application.NewService(&ImportService{store: st}),
-			application.NewService(&SettingsService{store: st}),
-			application.NewService(&NotificationService{store: st}),
+			application.NewService(service.NewUserService(st, stg)),
+			application.NewService(service.NewExportService(st, stg)),
+			application.NewService(service.NewFileService(st, stg, notifier)),
+			application.NewService(service.NewImportService(st)),
+			application.NewService(service.NewSettingsService(st)),
+			application.NewService(service.NewNotificationService(st)),
 			application.NewService(shareSvc),
 			application.NewService(tunnelSvc),
 			application.NewService(updaterSvc),
@@ -87,12 +95,9 @@ func main() {
 		},
 	})
 
-	if err := updaterSvc.attach(app); err != nil {
+	wailsApp = app
+	if err := service.AttachUpdater(wailsApp, currentVersion); err != nil {
 		log.Printf("actualizador no disponible: %v", err)
-	}
-
-	shareSvc.notify = func(state model.ShareState) {
-		app.Event.Emit("share-state", state)
 	}
 
 	notifier.SetAdminHook(func(item model.Notification) {
@@ -127,22 +132,4 @@ func main() {
 	if err := app.Run(); err != nil {
 		log.Fatal(err)
 	}
-}
-
-// resolveDataDir returns the generic data directory, migrating the legacy
-// Hipertronics folder on first launch. If the rename fails it keeps using the
-// legacy path so no data is lost.
-func resolveDataDir(configDir string) string {
-	target := filepath.Join(configDir, brand.DataDir)
-	legacy := filepath.Join(configDir, "hipertronics-usuarios")
-	if _, err := os.Stat(target); os.IsNotExist(err) {
-		if _, legacyErr := os.Stat(legacy); legacyErr == nil {
-			if renameErr := os.Rename(legacy, target); renameErr != nil {
-				log.Printf("no se pudo migrar %s a %s: %v", legacy, target, renameErr)
-				return legacy
-			}
-			log.Printf("datos migrados de %s a %s", legacy, target)
-		}
-	}
-	return target
 }

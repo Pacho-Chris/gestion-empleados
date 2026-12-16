@@ -14,12 +14,12 @@ import (
 	"testing"
 	"time"
 
-	"wailsangular/internal/auth"
-	"wailsangular/internal/model"
-	"wailsangular/internal/notify"
-	"wailsangular/internal/portal"
-	"wailsangular/internal/storage"
-	"wailsangular/internal/store"
+	"github.com/Pacho-Chris/gestion-empleados/internal/auth"
+	"github.com/Pacho-Chris/gestion-empleados/internal/model"
+	"github.com/Pacho-Chris/gestion-empleados/internal/notify"
+	"github.com/Pacho-Chris/gestion-empleados/internal/portal"
+	"github.com/Pacho-Chris/gestion-empleados/internal/storage"
+	"github.com/Pacho-Chris/gestion-empleados/internal/store"
 )
 
 var csrfPattern = regexp.MustCompile(`name="_csrf" value="([^"]+)"`)

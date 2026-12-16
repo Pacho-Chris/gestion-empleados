@@ -74,7 +74,7 @@ El botón **Generar enlace** se deshabilita hasta que `cloudflared` esté dispon
 
 ## Actualizaciones
 
-La versión de la aplicación se define una sola vez en `build/config.yml` (`info.version`). La app Go la embebe en tiempo de compilación y la interfaz la muestra desde el backend; el frontend no define versiones.
+La versión de la aplicación se define una sola vez en `build/config.yml` (`info.version`). `appVersion()` la lee en tiempo de compilación mediante `go:embed` y es la única fuente de verdad; `UpdaterService` no guarda ni duplica la versión y el frontend no la define.
 
 El updater usa el provider `github` de Wails contra los releases de `Pacho-Chris/gestion-empleados` y la ventana integrada de Wails:
 
@@ -237,18 +237,18 @@ Todavía no hay historial de migraciones: el esquema es único (`PRAGMA user_ver
 
 ```
 gestion-empleados/
-├── main.go                     # arranque, servicios Wails y portal
-├── services.go                 # UserService, FileService, ImportService, SettingsService, NotificationService, ShareService, TunnelService
-├── updater_service.go          # UpdaterService: configuración de GitHub Releases y apertura de la ventana integrada
+├── main.go                     # arranque y wiring de servicios Wails y portal
 ├── version.go                  # lee la versión única desde build/config.yml
 ├── internal/
+│   ├── app/                    # resolución del directorio de datos y migración inicial
 │   ├── auth/                   # Argon2id, tokens, generador, rate limit
 │   ├── importer/               # parseo y validación del JSON (sin DB)
 │   ├── model/                  # tipos compartidos + catálogo de documentos y campos
 │   ├── notify/                 # textos y creación de notificaciones
-│   ├── portal/                 # servidor HTTP, plantillas, HTMX, captura de cámara
+│   ├── portal/                 # servidor HTTP, handlers por área, vistas, plantillas y HTMX
+│   ├── service/                # servicios Wails por dominio (user, file, import, export, settings, share, tunnel, updater)
 │   ├── storage/                # guardado de documentos
-│   ├── store/                  # SQLite, fichas, cargas, documentos, política y notificaciones
+│   ├── store/                  # SQLite, migraciones y consultas por dominio (usuarios, cargas, roles, archivos, notificaciones, sesiones)
 │   └── tunnel/                 # cloudflared, detección, túneles y verificación
 ├── frontend/src/app/
 │   ├── pages/users/            # listado e importador JSON
@@ -278,5 +278,5 @@ Prueba manual recomendada: abrir el enlace compartido desde el móvil, capturar 
 - La importación inicial es global y única; para rehacerla hay que borrar la base de datos.
 - Sin recuperación de contraseña por email: el admin la consulta o la resetea.
 - Sin cifrado de la base de datos local ni de las imágenes de identidad.
-- Sin named tunnel ni modo headless 24/7.
+- Sin modo headless 24/7.
 - El portal requiere HTMX y JavaScript local para la cámara.
