@@ -10,12 +10,10 @@ import (
 
 // UpdaterService configures the Wails updater against GitHub Releases and
 // opens the built-in updater window when the user asks for updates.
-type UpdaterService struct {
-	version string
-}
+type UpdaterService struct{}
 
-func NewUpdaterService(version string) *UpdaterService {
-	return &UpdaterService{version: version}
+func NewUpdaterService() *UpdaterService {
+	return &UpdaterService{}
 }
 
 // AttachUpdater configures the Wails updater during app startup. It is a

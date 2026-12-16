@@ -71,7 +71,8 @@ func main() {
 	application.RegisterEvent[model.ShareState]("share-state")
 	application.RegisterEvent[model.Notification]("notification")
 
-	updaterSvc := service.NewUpdaterService(appVersion())
+	currentVersion := appVersion()
+	updaterSvc := service.NewUpdaterService()
 	app := application.New(application.Options{
 		Name:        brand.Name,
 		Description: brand.Description,
@@ -95,7 +96,7 @@ func main() {
 	})
 
 	wailsApp = app
-	if err := service.AttachUpdater(wailsApp, appVersion()); err != nil {
+	if err := service.AttachUpdater(wailsApp, currentVersion); err != nil {
 		log.Printf("actualizador no disponible: %v", err)
 	}
 
