@@ -385,12 +385,46 @@
           <h2 class="modal-title" id="roles-modal-title">Roles mensuales</h2>
           <p class="modal-sub">
             {{ user()?.FullName || user()?.Username }} · {{ roles().length }}
-            {{ roles().length === 1 ? 'rol registrado' : 'roles registrados' }} · los aprobados quedan bloqueados
+            {{ roles().length === 1 ? 'rol registrado' : 'roles registrados' }} · los aprobados quedan bloqueados y no se pueden modificar
           </p>
         </div>
         <button type="button" class="icon-btn" (click)="closeRoles()" aria-label="Cerrar">✕</button>
       </div>
       <div class="modal-body roles-modal-body">
+        <section class="role-upload-panel" aria-label="Subir rol mensual">
+          <div class="role-upload-head">
+            <h3>Subir rol</h3>
+            <p>Queda aprobado al instante y ese mes se bloquea: no se podrá modificar después.</p>
+          </div>
+          @if (roleUploadError()) {
+            <div class="alert error">{{ roleUploadError() }}</div>
+          }
+          @if (roleUploadNotice()) {
+            <div class="alert success">{{ roleUploadNotice() }}</div>
+          }
+          <div class="role-upload-controls">
+            <label class="field">
+              <span class="label">Mes</span>
+              <input
+                class="input"
+                type="month"
+                [value]="roleUploadPeriod()"
+                [disabled]="roleUploadBusy()"
+                (input)="onRolePeriodInput($event)"
+              />
+            </label>
+            <label class="btn role-upload-btn" [class.busy]="roleUploadBusy()">
+              {{ roleUploadBusy() ? 'Subiendo…' : 'Subir rol' }}
+              <input
+                type="file"
+                class="doc-upload-input"
+                accept=".pdf,application/pdf,image/jpeg,image/png,image/webp"
+                [disabled]="roleUploadBusy()"
+                (change)="onRoleFileSelected($event)"
+              />
+            </label>
+          </div>
+        </section>
         @if (roles().length) {
           <div class="role-admin-list">
             @for (role of roles(); track role.ID) {
@@ -419,7 +453,7 @@
             }
           </div>
         } @else {
-          <p class="empty">Aún no hay roles cargados por el empleado.</p>
+          <p class="empty">Aún no hay roles cargados; puedes subir uno arriba o esperar al empleado.</p>
         }
       </div>
       <div class="modal-foot">

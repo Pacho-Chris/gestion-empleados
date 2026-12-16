@@ -71,6 +71,10 @@ export class UserDetail implements OnInit {
   protected readonly docUploadBusy = signal('');
   protected readonly docUploadError = signal('');
   protected readonly docUploadNotice = signal('');
+  protected readonly roleUploadPeriod = signal(this.currentRolePeriod());
+  protected readonly roleUploadBusy = signal(false);
+  protected readonly roleUploadError = signal('');
+  protected readonly roleUploadNotice = signal('');
   protected readonly editing = signal(false);
   protected readonly busy = signal(false);
   protected readonly fichaBusy = signal(false);
@@ -798,11 +802,60 @@ export class UserDetail implements OnInit {
   // ---- roles mensuales ----
 
   protected openRoles(): void {
+    this.roleUploadError.set('');
+    this.roleUploadNotice.set('');
     this.rolesOpen.set(true);
   }
 
   protected closeRoles(): void {
     this.rolesOpen.set(false);
+    this.roleUploadError.set('');
+    this.roleUploadNotice.set('');
+  }
+
+  private currentRolePeriod(): string {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  }
+
+  protected onRolePeriodInput(event: Event): void {
+    this.roleUploadPeriod.set((event.target as HTMLInputElement).value);
+  }
+
+  protected async onRoleFileSelected(event: Event): Promise<void> {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    this.roleUploadError.set('');
+    this.roleUploadNotice.set('');
+    const period = this.roleUploadPeriod();
+    if (!/^\d{4}-\d{2}$/.test(period)) {
+      this.roleUploadError.set('Selecciona un mes válido.');
+      return;
+    }
+    const allowed = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'];
+    if (file.type && !allowed.includes(file.type)) {
+      this.roleUploadError.set('Formato no admitido: usa PDF, JPG, PNG o WebP.');
+      return;
+    }
+    if (file.size > 15 * 1024 * 1024) {
+      this.roleUploadError.set('El archivo supera el máximo de 15 MB.');
+      return;
+    }
+    this.roleUploadBusy.set(true);
+    try {
+      const data = bytesToBase64(await file.arrayBuffer());
+      const role = await UserService.UploadRole(this.userID, period, file.name, data);
+      await this.loadRoles();
+      this.roleUploadNotice.set(
+        `Rol de ${this.rolePeriodLabel(role.Period)} cargado, aprobado y bloqueado.`,
+      );
+    } catch (err) {
+      this.roleUploadError.set(describeError(err));
+    } finally {
+      this.roleUploadBusy.set(false);
+    }
   }
 
   protected rolePeriodLabel(period: string): string {

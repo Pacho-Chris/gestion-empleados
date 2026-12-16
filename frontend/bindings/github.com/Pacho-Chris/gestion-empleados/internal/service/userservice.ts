@@ -104,3 +104,12 @@ export function Update(id: number, $in: $models.UserInput): $CancellablePromise<
 export function UpdateDependent(userID: number, dependentID: number, $in: model$0.DependentInput): $CancellablePromise<model$0.Dependent> {
     return $Call.ByID(3612395960, userID, dependentID, $in);
 }
+
+/**
+ * UploadRole lets the admin upload a monthly role directly from the ficha.
+ * The file is validated and saved as approved, locking that month forever:
+ * neither the employee nor the admin can replace an approved role.
+ */
+export function UploadRole(userID: number, period: string, name: string, dataBase64: string): $CancellablePromise<model$0.EmployeeRole> {
+    return $Call.ByID(2905364433, userID, period, name, dataBase64);
+}

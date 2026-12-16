@@ -85,6 +85,25 @@
 .role-admin-row .dep-mark { flex: 0 0 42px; width: 42px; height: 42px; }
 .role-admin-row .list-main { flex: 1; }
 .roles-modal .empty { background: var(--paper); }
+.role-upload-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 24px;
+  border-bottom: 1px solid var(--rule);
+  background: var(--paper);
+}
+.role-upload-head h3 { margin: 0; font-size: 13px; font-weight: 600; }
+.role-upload-head p { margin: 3px 0 0; color: var(--muted); font-size: 11px; line-height: 1.45; }
+.role-upload-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+}
+.role-upload-controls .field { width: 180px; }
+.role-upload-btn { position: relative; cursor: pointer; }
+.role-upload-btn.busy { opacity: 0.5; pointer-events: none; }
 
 .phone-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .phone-line .btn { flex: 0 0 auto; }
