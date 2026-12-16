@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"wailsangular/internal/model"
+	"github.com/Pacho-Chris/gestion-empleados/internal/model"
 )
 
 // CheckBinary inspects the cloudflared binary available in the PATH.

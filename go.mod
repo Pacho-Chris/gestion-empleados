@@ -1,4 +1,4 @@
-module wailsangular
+module github.com/Pacho-Chris/gestion-empleados
 
 go 1.26.1
 

@@ -10,10 +10,10 @@ import (
 
 	"github.com/xuri/excelize/v2"
 
-	"wailsangular/internal/model"
+	"github.com/Pacho-Chris/gestion-empleados/internal/model"
 )
 
-func TestBuildEmployeesXLSXSheetsAndReference(t *testing.T) {
+func TestBuildExportXLSXSheetsAndReferences(t *testing.T) {
 	users := []model.User{
 		{
 			ID: 7, Username: "ana.perez", FullName: "Ana Pérez", CedulaNumber: "0102030405",
@@ -25,13 +25,25 @@ func TestBuildEmployeesXLSXSheetsAndReference(t *testing.T) {
 			Status: model.StatusDisabled, DependentCount: 0,
 		},
 	}
-	dependents := map[int64][]model.Dependent{
-		7: {{ID: 31, UserID: 7, FullName: "Sofía Pérez", Relationship: model.RelationshipChild, BirthDate: "2018-05-10", Notes: "Sin novedades"}},
+	workbook := ExportWorkbook{
+		Users: users,
+		Dependents: map[int64][]model.Dependent{
+			7: {{ID: 31, UserID: 7, FullName: "Sofía Pérez", Relationship: model.RelationshipChild, BirthDate: "2018-05-10", Notes: "Sin novedades"}},
+		},
+		DocumentLinks: []ExportDocumentLinksRow{
+			{
+				EmployeeID: 7, Employee: "Ana Pérez",
+				DocumentsPath:          "empleados/0007 - Ana Pérez/documentos",
+				DependentDocumentsPath: "empleados/0007 - Ana Pérez/cargas",
+				RolesPath:              "empleados/0007 - Ana Pérez/roles",
+			},
+			{EmployeeID: 9, Employee: "Luis Gómez"},
+		},
 	}
 
-	data, err := BuildEmployeesXLSX(users, dependents)
+	data, err := BuildExportXLSX(workbook)
 	if err != nil {
-		t.Fatalf("BuildEmployeesXLSX: %v", err)
+		t.Fatalf("BuildExportXLSX: %v", err)
 	}
 	f, err := excelize.OpenReader(bytes.NewReader(data))
 	if err != nil {
@@ -40,8 +52,14 @@ func TestBuildEmployeesXLSXSheetsAndReference(t *testing.T) {
 	defer f.Close()
 
 	sheets := f.GetSheetList()
-	if len(sheets) != 2 || sheets[0] != sheetEmployees || sheets[1] != sheetDependents {
+	wantSheets := []string{sheetEmployees, sheetDependents}
+	if len(sheets) != len(wantSheets) {
 		t.Fatalf("unexpected sheets: %v", sheets)
+	}
+	for i, want := range wantSheets {
+		if sheets[i] != want {
+			t.Fatalf("sheet[%d] = %q, want %q", i, sheets[i], want)
+		}
 	}
 
 	empRows, err := f.GetRows(sheetEmployees)
@@ -61,26 +79,47 @@ func TestBuildEmployeesXLSXSheetsAndReference(t *testing.T) {
 			}
 		}
 	}
+	headerLen := len(empRows[0])
+	if empRows[0][headerLen-3] != "Documentos del empleado" || empRows[0][headerLen-2] != "Documentos de cargas" || empRows[0][headerLen-1] != "Roles" {
+		t.Fatalf("unexpected document link headers: %v", empRows[0])
+	}
+	if empRows[1][headerLen-3] != "Abrir carpeta" || empRows[1][headerLen-2] != "Abrir carpeta" || empRows[1][headerLen-1] != "Abrir carpeta" {
+		t.Fatalf("unexpected employee link labels: %v", empRows[1])
+	}
 
 	depRows, err := f.GetRows(sheetDependents)
 	if err != nil {
 		t.Fatalf("GetRows dependents: %v", err)
 	}
-	if len(depRows) != 2 {
-		t.Fatalf("expected header + 1 dependent row, got %d", len(depRows))
+	if len(depRows) != 2 || depRows[1][0] != "7" || depRows[1][4] != "Sofía Pérez" {
+		t.Fatalf("unexpected dependent rows: %v", depRows)
 	}
-	if depRows[1][0] != "7" {
-		t.Fatalf("expected EmpleadoID 7, got %q", depRows[1][0])
+
+	for col, want := range map[string]string{
+		"AH": "empleados/0007 - Ana Pérez/documentos",
+		"AI": "empleados/0007 - Ana Pérez/cargas",
+		"AJ": "empleados/0007 - Ana Pérez/roles",
+	} {
+		ok, link, err := f.GetCellHyperLink(sheetEmployees, col+"2")
+		if err != nil || !ok || link != want {
+			t.Fatalf("hyperlink %s2 = %q, ok=%v, err=%v; want %q", col, link, ok, err, want)
+		}
 	}
-	if depRows[1][1] != "0102030405" || depRows[1][4] != "Sofía Pérez" {
-		t.Fatalf("unexpected dependent row: %v", depRows[1])
+	if empRows[2][headerLen-3] != "—" || empRows[2][headerLen-2] != "—" || empRows[2][headerLen-1] != "—" {
+		t.Fatalf("expected empty placeholders for employee without files: %v", empRows[2])
+	}
+	if ok, _, _ := f.GetCellHyperLink(sheetEmployees, "AH3"); ok {
+		t.Fatal("employee without files should not have a hyperlink")
 	}
 }
 
-func TestBuildEmployeesXLSXWithoutDependents(t *testing.T) {
-	data, err := BuildEmployeesXLSX([]model.User{{ID: 1, FullName: "Sin Cargas"}}, map[int64][]model.Dependent{})
+func TestBuildExportXLSXWithoutOptionalSheets(t *testing.T) {
+	data, err := BuildExportXLSX(ExportWorkbook{
+		Users:      []model.User{{ID: 1, FullName: "Sin Cargas"}},
+		Dependents: map[int64][]model.Dependent{},
+	})
 	if err != nil {
-		t.Fatalf("BuildEmployeesXLSX: %v", err)
+		t.Fatalf("BuildExportXLSX: %v", err)
 	}
 	f, err := excelize.OpenReader(bytes.NewReader(data))
 	if err != nil {
@@ -92,7 +131,11 @@ func TestBuildEmployeesXLSXWithoutDependents(t *testing.T) {
 		t.Fatalf("GetRows: %v", err)
 	}
 	if len(rows) != 1 {
-		t.Fatalf("expected only header row, got %d rows", len(rows))
+		t.Fatalf("expected only header row in %s, got %d rows", sheetDependents, len(rows))
+	}
+	empRows, err := f.GetRows(sheetEmployees)
+	if err != nil || len(empRows) != 2 {
+		t.Fatalf("unexpected employee rows: %v, err = %v", empRows, err)
 	}
 }
 

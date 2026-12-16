@@ -180,9 +180,9 @@ export class Users implements OnInit {
     this.error.set('');
     this.exportNotice.set('');
     try {
-      const path = await ExportService.ExportEmployeesXLSX();
+      const path = await ExportService.ExportAll();
       if (path) {
-        this.exportNotice.set(`Excel guardado en ${path}`);
+        this.exportNotice.set(`Carpeta exportada en ${path}`);
       }
     } catch (err) {
       this.error.set(describeError(err));

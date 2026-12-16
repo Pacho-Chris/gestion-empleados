@@ -15,7 +15,7 @@ import (
 	"sync"
 	"time"
 
-	"wailsangular/internal/model"
+	"github.com/Pacho-Chris/gestion-empleados/internal/model"
 )
 
 var urlPattern = regexp.MustCompile(`https://[a-z0-9-]+\.trycloudflare\.com`)

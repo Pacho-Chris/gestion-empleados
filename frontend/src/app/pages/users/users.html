@@ -16,7 +16,7 @@
       (click)="exportExcel()"
       [disabled]="exportBusy() || !users().length"
     >
-      {{ exportBusy() ? 'Exportando…' : 'Exportar Excel' }}
+      {{ exportBusy() ? 'Exportando…' : 'Exportar' }}
     </button>
     <button
       type="button"

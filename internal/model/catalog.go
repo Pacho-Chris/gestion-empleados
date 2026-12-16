@@ -167,6 +167,23 @@ const (
 	ReviewRejected = "rejected"
 )
 
+// PortalPolicyMetaKey is the app_meta key where the portal policy is stored.
+const PortalPolicyMetaKey = "portal_policy"
+
+// DocumentExtensions maps accepted MIME types to the stored file extension.
+var DocumentExtensions = map[string]string{
+	"image/jpeg":      ".jpg",
+	"image/png":       ".png",
+	"image/webp":      ".webp",
+	"application/pdf": ".pdf",
+}
+
+// DocumentExtension returns the stored extension for an accepted MIME type.
+func DocumentExtension(mimeType string) (string, bool) {
+	ext, ok := DocumentExtensions[mimeType]
+	return ext, ok
+}
+
 // PortalPolicy is the admin-configured editability policy for the employee
 // portal. Documents and their upload methods are defined in DocumentCatalog.
 type PortalPolicy struct {

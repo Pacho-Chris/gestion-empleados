@@ -26,8 +26,8 @@ import (
 
 	"golang.org/x/image/webp"
 
-	"wailsangular/internal/brand"
-	"wailsangular/internal/model"
+	"github.com/Pacho-Chris/gestion-empleados/internal/brand"
+	"github.com/Pacho-Chris/gestion-empleados/internal/model"
 )
 
 //go:embed fonts/DejaVuSans.ttf

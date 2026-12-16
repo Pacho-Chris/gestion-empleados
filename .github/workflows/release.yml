@@ -82,12 +82,23 @@ jobs:
       - name: Sincronizar assets de build
         run: wails3 task common:update:build-assets
 
-      - name: Compilar Windows amd64
+      - name: Instalar NSIS (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          if ! command -v makensis >/dev/null 2>&1; then
+            choco install nsis -y --no-progress
+            echo 'C:\Program Files (x86)\NSIS' >> "$GITHUB_PATH"
+          fi
+
+      - name: Compilar Windows amd64 e instalador
         if: runner.os == 'Windows'
         run: |
-          wails3 task build
+          wails3 task windows:create:nsis:installer ARCH=amd64 INSTALL_SCOPE=user
           mkdir -p dist-artifacts
           cp bin/gestion-empleados.exe "dist-artifacts/${{ matrix.file }}"
+          cp bin/gestion-empleados-amd64-installer.exe \
+            "dist-artifacts/gestion-empleados-windows-amd64-installer.exe"
 
       - name: Compilar Linux AppImage amd64
         if: runner.os == 'Linux'
@@ -102,6 +113,14 @@ jobs:
         with:
           name: ${{ matrix.key }}
           path: dist-artifacts/${{ matrix.file }}
+          if-no-files-found: error
+
+      - name: Publicar instalador Windows
+        if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-amd64-installer
+          path: dist-artifacts/gestion-empleados-windows-amd64-installer.exe
           if-no-files-found: error
 
   publish:

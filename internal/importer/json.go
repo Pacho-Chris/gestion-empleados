@@ -6,7 +6,7 @@ import (
 	"io"
 	"strings"
 
-	"wailsangular/internal/model"
+	"github.com/Pacho-Chris/gestion-empleados/internal/model"
 )
 
 // jsonSchemaVersion is the only document version this importer understands.

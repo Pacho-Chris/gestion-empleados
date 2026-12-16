@@ -9,7 +9,7 @@ import (
 
 	_ "modernc.org/sqlite"
 
-	"wailsangular/internal/model"
+	"github.com/Pacho-Chris/gestion-empleados/internal/model"
 )
 
 func openRaw(t *testing.T, path string) *sql.DB {

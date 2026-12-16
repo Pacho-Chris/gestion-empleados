@@ -14,12 +14,12 @@ import (
 	"testing"
 	"time"
 
-	"wailsangular/internal/auth"
-	"wailsangular/internal/model"
-	"wailsangular/internal/notify"
-	"wailsangular/internal/portal"
-	"wailsangular/internal/storage"
-	"wailsangular/internal/store"
+	"github.com/Pacho-Chris/gestion-empleados/internal/auth"
+	"github.com/Pacho-Chris/gestion-empleados/internal/model"
+	"github.com/Pacho-Chris/gestion-empleados/internal/notify"
+	"github.com/Pacho-Chris/gestion-empleados/internal/portal"
+	"github.com/Pacho-Chris/gestion-empleados/internal/storage"
+	"github.com/Pacho-Chris/gestion-empleados/internal/store"
 )
 
 var csrfPattern = regexp.MustCompile(`name="_csrf" value="([^"]+)"`)
@@ -691,7 +691,7 @@ func TestPortalRolesFlow(t *testing.T) {
 		t.Fatalf("role replacement: code=%d body=%s", status, body)
 	}
 	roles, _ = st.ListRoles(userID)
-	if len(roles) != 1 || roles[0].ID != roleID || roles[0].OriginalName != "rol2.pdf" {
+	if len(roles) != 1 || roles[0].ID != roleID || roles[0].OriginalName != model.RoleDocumentFileName(period, ".pdf") {
 		t.Fatalf("roles after replacement = %+v", roles)
 	}
 

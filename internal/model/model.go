@@ -165,6 +165,33 @@ func DependentDocumentLabel(value string) string {
 	}
 }
 
+// DependentDocumentBaseName returns the canonical base file name for a
+// dependent document side.
+func DependentDocumentBaseName(docType, side string) string {
+	switch docType {
+	case DependentDocCedula:
+		if side == "back" {
+			return "cedula_reverso"
+		}
+		return "cedula_anverso"
+	case DependentDocBirthCertificate:
+		return "acta_nacimiento"
+	default:
+		return "documento"
+	}
+}
+
+// DependentDocumentFileName returns the canonical stored name for a dependent
+// document, including its extension.
+func DependentDocumentFileName(docType, side, ext string) string {
+	return DependentDocumentBaseName(docType, side) + ext
+}
+
+// RoleDocumentFileName returns the canonical stored name for a monthly role.
+func RoleDocumentFileName(period, ext string) string {
+	return "rol_" + period + ext
+}
+
 var DependentDocumentExtensions = map[string]string{
 	"application/pdf": ".pdf",
 	"image/jpeg":      ".jpg",
