@@ -6,11 +6,13 @@
 import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wailsio/runtime";
 
 /**
- * ExportEmployeesXLSX writes all employees (sheet "Empleados") and their
- * dependents (sheet "Cargas", referenced by EmpleadoID) to an Excel file.
+ * ExportAll asks for a destination folder and writes a complete export
+ * bundle inside a timestamped folder: datos.xlsx plus one folder per employee
+ * with their current and historical approved documents, dependent documents
+ * and approved monthly roles.
  */
-export function ExportEmployeesXLSX(): $CancellablePromise<string> {
-    return $Call.ByID(1076527567);
+export function ExportAll(): $CancellablePromise<string> {
+    return $Call.ByID(2759005382);
 }
 
 /**

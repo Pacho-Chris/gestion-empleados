@@ -22,6 +22,7 @@ Panel de administración con **Wails v3 + Angular 22**; portal público con **Go
 - Credenciales del portal consultables y copiables por el administrador.
 - **Portal del empleado con cuatro secciones**: **Datos** (perfil editable), **Archivos** (documentos del empleado), **Cargas** (documentos de cargas familiares) y **Roles** (roles mensuales).
 - **Notificaciones persistentes** para admin y empleado: campana, badge y bandeja, con actualización en vivo en el admin y polling en el portal.
+- **Exportar**: genera una carpeta con fecha dentro del destino elegido, con `datos.xlsx` (hojas Empleados y Cargas; Empleados incluye enlaces a las carpetas de documentos, cargas y roles de cada empleado) y una carpeta por empleado con sus documentos vigentes e historial, documentos de cargas y roles aprobados. No incluye credenciales, notificaciones ni auditoría.
 - Login público por **usuario + contraseña**.
 - Un enlace temporal para todos los empleados.
 - El túnel de Cloudflare se crea solo al pulsar **Generar enlace** y se destruye al **Dejar de compartir**.
