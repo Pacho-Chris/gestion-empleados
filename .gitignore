@@ -19,10 +19,6 @@ DETALLE PARA FICHAS LIDENAR.csv
 *.db-wal
 *.db-shm
 
-# Update signing keys (private keys never belong in the repo)
-updater.key
-*.key
-
 # Editors, Office locks and logs
 .~lock.*
 ~$*

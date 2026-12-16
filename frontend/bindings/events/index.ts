@@ -18,8 +18,3 @@ export const Notification = "notification";
  */
 export const ShareState = "share-state";
 
-/**
- * Name of the custom event "update-state".
- */
-export const UpdateState = "update-state";
-

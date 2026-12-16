@@ -211,14 +211,8 @@ button:focus-visible {
   flex: 0 0 16px;
   color: var(--rail-muted);
 }
-.rail-update:hover svg,
-.rail-update.has-update svg {
+.rail-update:hover svg {
   color: #cfe0ec;
-}
-.rail-update.has-update {
-  border-color: rgba(207, 224, 236, 0.34);
-  background: rgba(255, 255, 255, 0.055);
-  color: var(--rail-text);
 }
 .rail-update-copy {
   display: flex;
@@ -231,26 +225,6 @@ button:focus-visible {
   font-weight: 600;
   line-height: 1.3;
   color: #fff;
-}
-.rail-update.has-update .rail-update-copy strong {
-  color: #e6f0f7;
-}
-.rail-update-copy span {
-  font-size: 10px;
-  line-height: 1.3;
-  color: var(--rail-muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.rail-update-dot {
-  width: 7px;
-  height: 7px;
-  flex: 0 0 7px;
-  margin-left: auto;
-  border-radius: 50%;
-  background: #d9a441;
-  box-shadow: 0 0 0 2px rgba(217, 164, 65, 0.2);
 }
 
 .rail-info {
@@ -1030,7 +1004,6 @@ app-root, app-users, app-share, app-user-detail, app-user-form { display: block;
   .rail-utilities { gap: 4px; }
   .rail-update { flex: 0 0 34px; width: 34px; height: 34px; padding: 0; justify-content: center; border-color: transparent; }
   .rail-update-copy { display: none; }
-  .rail-update-dot { position: absolute; margin: -16px -16px 0 0; }
   .rail-note { display: none; }
 
   .page { padding: 20px 14px 48px; }

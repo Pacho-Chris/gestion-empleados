@@ -26,7 +26,7 @@ Panel de administración con **Wails v3 + Angular 22**; portal público con **Go
 - Un enlace temporal para todos los empleados.
 - El túnel de Cloudflare se crea solo al pulsar **Generar enlace** y se destruye al **Dejar de compartir**.
 - Al cerrar la aplicación se deja de compartir automáticamente.
-- **Actualizaciones integradas**: la app comprueba en silencio si hay una versión nueva en GitHub Releases al iniciar, muestra el aviso en la barra lateral y permite descargar, verificar e instalar desde la propia interfaz.
+- **Actualizaciones con Wails**: el botón **Actualizaciones** de la barra lateral abre la ventana integrada, que comprueba GitHub Releases, verifica el SHA-256, descarga e instala.
 
 ## Requisitos
 
@@ -76,23 +76,19 @@ El botón **Generar enlace** se deshabilita hasta que `cloudflared` esté dispon
 
 La versión de la aplicación se define una sola vez en `build/config.yml` (`info.version`). La app Go la embebe en tiempo de compilación y la interfaz la muestra desde el backend; el frontend no define versiones.
 
-El updater usa el provider `endpoint` de Wails contra el manifiesto firmado del último release:
+El updater usa el provider `github` de Wails contra los releases de `Pacho-Chris/gestion-empleados` y la ventana integrada de Wails:
 
-```text
-https://github.com/Pacho-Chris/gestion-empleados/releases/latest/download/manifest.json
-```
-
-- Al arrancar se hace una comprobación silenciosa; si no hay conexión o no hay novedades, no se muestra nada.
-- Si hay una actualización aparece un aviso en la barra lateral. La descarga e instalación solo ocurren cuando el usuario lo confirma.
-- La descarga se verifica con la clave pública Ed25519 embebida (`updater_public_key.pem`) y el digest del manifiesto. La clave privada vive únicamente en el secreto `UPDATER_SIGNING_KEY` de GitHub Actions.
+- El botón **Actualizaciones** de la barra lateral abre la ventana integrada, que gestiona comprobación, descarga, verificación, instalación, omitir versión y reinicio.
+- La descarga se verifica con SHA-256 contra el asset `SHA256SUMS` publicado en el release (`ChecksumAsset: "SHA256SUMS"`).
 - Artefactos publicados: `gestion-empleados-windows-amd64.exe` y `gestion-empleados-linux-amd64.AppImage`.
+- El frontend no define ni muestra versiones; la versión actual se toma de `build/config.yml` y se pasa a Wails.
 
 ### Publicar una versión
 
 1. Actualizar `version` en `build/config.yml`.
 2. Integrar los cambios en `develop` y pasar el PR a `main`.
 3. Crear y subir el tag sobre `main`: `v0.1.0`.
-4. El workflow `Release` sincroniza los assets de build, compila Windows/Linux, firma `manifest.json` y publica el GitHub Release.
+4. El workflow `Release` sincroniza los assets de build, compila Windows/Linux, genera `SHA256SUMS` y publica el GitHub Release.
 
 Los tags se crean siempre sobre `main`. Las ramas `main` y `develop` están protegidas: se trabaja en ramas hijas de `develop` y se integra con pull requests.
 
@@ -243,7 +239,7 @@ Todavía no hay historial de migraciones: el esquema es único (`PRAGMA user_ver
 gestion-empleados/
 ├── main.go                     # arranque, servicios Wails y portal
 ├── services.go                 # UserService, FileService, ImportService, SettingsService, NotificationService, ShareService, TunnelService
-├── updater_service.go          # UpdaterService: comprobación, descarga y firma de actualizaciones
+├── updater_service.go          # UpdaterService: configuración de GitHub Releases y apertura de la ventana integrada
 ├── version.go                  # lee la versión única desde build/config.yml
 ├── internal/
 │   ├── auth/                   # Argon2id, tokens, generador, rate limit
@@ -260,8 +256,7 @@ gestion-empleados/
 │   ├── pages/share/            # configuración del portal y enlace
 │   ├── pages/notifications/    # bandeja del admin
 │   └── components/
-│       ├── user-form/          # alta y edición de fichas
-│       └── updater-modal/      # interfaz integrada de actualizaciones
+│       └── user-form/          # alta y edición de fichas
 ├── .github/workflows/          # CI y publicación de releases
 └── build/                      # iconos y empaquetado
 ```
