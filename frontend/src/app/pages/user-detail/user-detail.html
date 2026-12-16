@@ -403,16 +403,36 @@
             <div class="alert success">{{ roleUploadNotice() }}</div>
           }
           <div class="role-upload-controls">
-            <label class="field">
-              <span class="label">Mes</span>
-              <input
-                class="input"
-                type="month"
-                [value]="roleUploadPeriod()"
-                [disabled]="roleUploadBusy()"
-                (input)="onRolePeriodInput($event)"
-              />
-            </label>
+            <div class="role-upload-period">
+              <label class="field">
+                <span class="label">Mes</span>
+                <select
+                  class="select"
+                  [value]="roleUploadMonth()"
+                  [disabled]="roleUploadBusy()"
+                  (change)="onRoleMonthChange($event)"
+                >
+                  @for (month of roleUploadMonths; track month.value) {
+                    <option [value]="month.value" [selected]="month.value === roleUploadMonth()">
+                      {{ month.label }}
+                    </option>
+                  }
+                </select>
+              </label>
+              <label class="field">
+                <span class="label">Año</span>
+                <select
+                  class="select"
+                  [value]="roleUploadYear()"
+                  [disabled]="roleUploadBusy()"
+                  (change)="onRoleYearChange($event)"
+                >
+                  @for (year of roleUploadYears; track year) {
+                    <option [value]="year" [selected]="year === roleUploadYear()">{{ year }}</option>
+                  }
+                </select>
+              </label>
+            </div>
             <label class="btn role-upload-btn" [class.busy]="roleUploadBusy()">
               {{ roleUploadBusy() ? 'Subiendo…' : 'Subir rol' }}
               <input

@@ -101,7 +101,9 @@
   align-items: flex-end;
   gap: 10px;
 }
-.role-upload-controls .field { width: 180px; }
+.role-upload-period { display: flex; gap: 8px; }
+.role-upload-period .field { width: 128px; }
+.role-upload-period .field:last-child { width: 96px; }
 .role-upload-btn { position: relative; cursor: pointer; }
 .role-upload-btn.busy { opacity: 0.5; pointer-events: none; }
 

@@ -71,7 +71,16 @@ export class UserDetail implements OnInit {
   protected readonly docUploadBusy = signal('');
   protected readonly docUploadError = signal('');
   protected readonly docUploadNotice = signal('');
-  protected readonly roleUploadPeriod = signal(this.currentRolePeriod());
+  protected readonly roleUploadMonth = signal(new Date().getMonth() + 1);
+  protected readonly roleUploadYear = signal(new Date().getFullYear());
+  protected readonly roleUploadMonths = [
+    'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
+    'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre',
+  ].map((label, index) => ({ value: index + 1, label }));
+  protected readonly roleUploadYears = (() => {
+    const current = new Date().getFullYear();
+    return Array.from({ length: 6 }, (_, index) => current - index);
+  })();
   protected readonly roleUploadBusy = signal(false);
   protected readonly roleUploadError = signal('');
   protected readonly roleUploadNotice = signal('');
@@ -813,13 +822,12 @@ export class UserDetail implements OnInit {
     this.roleUploadNotice.set('');
   }
 
-  private currentRolePeriod(): string {
-    const now = new Date();
-    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  protected onRoleMonthChange(event: Event): void {
+    this.roleUploadMonth.set(Number((event.target as HTMLSelectElement).value));
   }
 
-  protected onRolePeriodInput(event: Event): void {
-    this.roleUploadPeriod.set((event.target as HTMLInputElement).value);
+  protected onRoleYearChange(event: Event): void {
+    this.roleUploadYear.set(Number((event.target as HTMLSelectElement).value));
   }
 
   protected async onRoleFileSelected(event: Event): Promise<void> {
@@ -829,11 +837,13 @@ export class UserDetail implements OnInit {
     if (!file) return;
     this.roleUploadError.set('');
     this.roleUploadNotice.set('');
-    const period = this.roleUploadPeriod();
-    if (!/^\d{4}-\d{2}$/.test(period)) {
+    const month = this.roleUploadMonth();
+    const year = this.roleUploadYear();
+    if (!month || !year) {
       this.roleUploadError.set('Selecciona un mes válido.');
       return;
     }
+    const period = `${year}-${String(month).padStart(2, '0')}`;
     const allowed = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'];
     if (file.type && !allowed.includes(file.type)) {
       this.roleUploadError.set('Formato no admitido: usa PDF, JPG, PNG o WebP.');
