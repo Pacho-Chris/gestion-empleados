@@ -152,6 +152,9 @@ func TestDependentCRUD(t *testing.T) {
 	if dep.Document == nil || dep.Document.Type != model.DependentDocCedula || dep.Document.ReviewStatus != model.ReviewApproved || !dep.Document.HasBack {
 		t.Fatalf("admin document should be approved with both sides: %+v", dep.Document)
 	}
+	if dep.Document.OriginalName != "cedula_anverso.pdf" || dep.Document.BackOriginalName != "cedula_reverso.pdf" {
+		t.Fatalf("unexpected canonical dependent names: %+v", dep.Document)
+	}
 	birth, err := users.CreateDependent(created.User.ID, model.DependentInput{
 		FullName:           "Hijo con acta",
 		Relationship:       model.RelationshipChild,
@@ -161,6 +164,9 @@ func TestDependentCRUD(t *testing.T) {
 	})
 	if err != nil || birth.Document == nil || birth.Document.HasBack {
 		t.Fatalf("birth certificate should use one file: dependent=%+v err=%v", birth.Document, err)
+	}
+	if birth.Document.OriginalName != "acta_nacimiento.pdf" {
+		t.Fatalf("unexpected canonical birth certificate name: %+v", birth.Document)
 	}
 
 	if _, err := users.CreateDependent(created.User.ID, model.DependentInput{

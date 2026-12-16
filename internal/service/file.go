@@ -170,15 +170,11 @@ func (s *FileService) UploadDocument(userID int64, category, name, dataBase64 st
 	if !allowed || !mimeAllowed(def.MimeTypes, mimeType) {
 		return model.File{}, fmt.Errorf("formato no admitido: revisa el tipo de archivo indicado")
 	}
-	cleanName := storage.SanitizeName(name)
-	if strings.TrimSpace(cleanName) == "" || cleanName == "archivo" {
-		cleanName = category + ext
-	}
 	stored, hash, size, err := s.storage.Save(userID, data)
 	if err != nil {
 		return model.File{}, err
 	}
-	file, oldStored, err := s.store.SaveAdminDocument(userID, category, stored, cleanName, mimeType, hash, size)
+	file, oldStored, err := s.store.SaveAdminDocument(userID, category, stored, category+ext, mimeType, hash, size)
 	if err != nil {
 		_ = s.storage.Delete(userID, stored)
 		return model.File{}, err

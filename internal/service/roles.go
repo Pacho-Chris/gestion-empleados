@@ -13,7 +13,6 @@ import (
 
 	"github.com/Pacho-Chris/gestion-empleados/internal/brand"
 	"github.com/Pacho-Chris/gestion-empleados/internal/model"
-	"github.com/Pacho-Chris/gestion-empleados/internal/storage"
 )
 
 // --- roles mensuales ---
@@ -57,10 +56,7 @@ func (s *UserService) UploadRole(userID int64, period, name, dataBase64 string) 
 	if !allowed {
 		return model.EmployeeRole{}, fmt.Errorf("formato no admitido: usa PDF, JPG, PNG o WebP")
 	}
-	originalName := storage.SanitizeName(name)
-	if strings.TrimSpace(originalName) == "" || originalName == "archivo" {
-		originalName = "rol-" + period + ext
-	}
+	originalName := model.RoleDocumentFileName(period, ext)
 	stored, hash, size, err := s.storage.Save(userID, data)
 	if err != nil {
 		return model.EmployeeRole{}, err

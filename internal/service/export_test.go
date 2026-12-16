@@ -134,27 +134,25 @@ func TestWriteExportToCreatesBundleWithApprovedFilesOnly(t *testing.T) {
 		}
 	}
 
-	checkFiles := func(dir string, want int) {
+	checkFiles := func(dir string, want ...string) {
 		t.Helper()
 		entries, err := os.ReadDir(dir)
 		if err != nil {
 			t.Fatalf("read %s: %v", dir, err)
 		}
-		count := 0
 		var names []string
 		for _, entry := range entries {
 			if !entry.IsDir() {
-				count++
 				names = append(names, entry.Name())
 			}
 		}
-		if count != want {
-			t.Fatalf("files in %s = %v, want %d", dir, names, want)
+		if strings.Join(names, ",") != strings.Join(want, ",") {
+			t.Fatalf("files in %s = %v, want %v", dir, names, want)
 		}
 	}
-	checkFiles(filepath.Join(empFolder, "documentos", "cedula_front"), 2)
-	checkFiles(filepath.Join(empFolder, "cargas", "0001 - Hija Única", "cedula"), 2)
-	checkFiles(filepath.Join(empFolder, "roles"), 1)
+	checkFiles(filepath.Join(empFolder, "documentos", "cedula_front"), "cedula_front_historial_1.jpg", "cedula_front_vigente.jpg")
+	checkFiles(filepath.Join(empFolder, "cargas", "0001 - Hija Única", "cedula"), "cedula_anverso_vigente.jpg", "cedula_reverso_vigente.jpg")
+	checkFiles(filepath.Join(empFolder, "roles"), "rol_2026-03.pdf")
 
 	// Pending employee, role and discarded uploads must not create files.
 	err = filepath.WalkDir(root, func(path string, entry os.DirEntry, walkErr error) error {

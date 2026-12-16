@@ -5,6 +5,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"sort"
 	"strings"
 	"time"
 	"unicode"
@@ -91,20 +92,30 @@ func (s *ExportService) writeExportTo(baseDir string) (string, error) {
 		if err != nil {
 			return "", err
 		}
+		approvedFiles := make([]model.File, 0, len(files))
 		for _, file := range files {
-			if file.ReviewStatus != model.ReviewApproved {
-				continue
+			if file.ReviewStatus == model.ReviewApproved {
+				approvedFiles = append(approvedFiles, file)
 			}
+		}
+		sort.Slice(approvedFiles, func(i, j int) bool {
+			if approvedFiles[i].Category != approvedFiles[j].Category {
+				return approvedFiles[i].Category < approvedFiles[j].Category
+			}
+			return approvedFiles[i].ID < approvedFiles[j].ID
+		})
+		historyDocs := map[string]int{}
+		for _, file := range approvedFiles {
 			rec, err := s.store.GetFileRecord(file.ID)
 			if err != nil {
 				return "", err
 			}
-			prefix := "vigente"
-			if file.SupersededAt != "" {
-				prefix = "historial"
-			}
 			ext := exportFileExtension(file.Mime, file.OriginalName)
-			name := fmt.Sprintf("%s-%d-%s", prefix, file.ID, exportFileName(file.OriginalName, file.Category+ext, ext))
+			name := file.Category + "_vigente" + ext
+			if file.SupersededAt != "" {
+				historyDocs[file.Category]++
+				name = fmt.Sprintf("%s_historial_%d%s", file.Category, historyDocs[file.Category], ext)
+			}
 			rel := path.Join(documentsPath, file.Category, name)
 			if err := s.copyStoredFile(user.ID, rec.StoredName, root, rel); err != nil {
 				return "", err
@@ -119,22 +130,23 @@ func (s *ExportService) writeExportTo(baseDir string) (string, error) {
 			if err != nil {
 				return "", err
 			}
+			historyDependentDocs := map[string]int{}
+			docName := func(base, ext string, superseded bool) string {
+				if !superseded {
+					return base + "_vigente" + ext
+				}
+				historyDependentDocs[base]++
+				return fmt.Sprintf("%s_historial_%d%s", base, historyDependentDocs[base], ext)
+			}
 			for _, rec := range records {
 				if rec.ReviewStatus != model.ReviewApproved {
 					continue
 				}
-				prefix := "vigente"
-				if rec.SupersededAt != "" {
-					prefix = "historial"
-				}
-				frontPrefix := "archivo"
-				if rec.Type == model.DependentDocCedula {
-					frontPrefix = "anverso"
-				}
-				ext := exportFileExtension(rec.Mime, rec.OriginalName)
-				rel := path.Join(dependentDocumentsPath, dependentFolder, rec.Type,
-					fmt.Sprintf("%s-%d-%s-%s", prefix, rec.ID, frontPrefix, exportFileName(rec.OriginalName, rec.Type+ext, ext)))
-				if err := s.copyStoredFile(user.ID, rec.StoredName, root, rel); err != nil {
+				superseded := rec.SupersededAt != ""
+				frontExt := exportFileExtension(rec.Mime, rec.OriginalName)
+				frontRel := path.Join(dependentDocumentsPath, dependentFolder, rec.Type,
+					docName(model.DependentDocumentBaseName(rec.Type, "front"), frontExt, superseded))
+				if err := s.copyStoredFile(user.ID, rec.StoredName, root, frontRel); err != nil {
 					return "", err
 				}
 				hasDependentDocs = true
@@ -144,7 +156,7 @@ func (s *ExportService) writeExportTo(baseDir string) (string, error) {
 				}
 				backExt := exportFileExtension(rec.BackMime, rec.BackOriginalName)
 				backRel := path.Join(dependentDocumentsPath, dependentFolder, rec.Type,
-					fmt.Sprintf("%s-%d-reverso-%s", prefix, rec.ID, exportFileName(rec.BackOriginalName, rec.Type+"-reverso"+backExt, backExt)))
+					docName(model.DependentDocumentBaseName(rec.Type, "back"), backExt, superseded))
 				if err := s.copyStoredFile(user.ID, rec.BackStoredName, root, backRel); err != nil {
 					return "", err
 				}
@@ -166,7 +178,7 @@ func (s *ExportService) writeExportTo(baseDir string) (string, error) {
 				return "", err
 			}
 			ext := exportFileExtension(role.Mime, role.OriginalName)
-			rel := path.Join(rolesPath, fmt.Sprintf("%s-%s", role.Period, exportFileName(role.OriginalName, "rol"+ext, ext)))
+			rel := path.Join(rolesPath, model.RoleDocumentFileName(role.Period, ext))
 			if err := s.copyStoredFile(user.ID, rec.StoredName, root, rel); err != nil {
 				return "", err
 			}
@@ -222,17 +234,6 @@ func exportFileExtension(mime, originalName string) string {
 		return ext
 	}
 	return ""
-}
-
-func exportFileName(originalName, fallback, ext string) string {
-	name := exportSafeSegment(originalName, "")
-	if name == "" {
-		name = exportSafeSegment(fallback, "archivo")
-	}
-	if ext != "" && !strings.HasSuffix(strings.ToLower(name), strings.ToLower(ext)) {
-		name += ext
-	}
-	return name
 }
 
 func exportSafeSegment(value, fallback string) string {

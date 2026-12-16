@@ -28,7 +28,7 @@ func TestAdminUploadRoleLocksMonth(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if role.ReviewStatus != model.ReviewApproved || role.ReviewedAt == "" || role.Period != "2026-03" || role.OriginalName != "rol-marzo.pdf" {
+	if role.ReviewStatus != model.ReviewApproved || role.ReviewedAt == "" || role.Period != "2026-03" || role.OriginalName != "rol_2026-03.pdf" {
 		t.Fatalf("admin role upload = %+v", role)
 	}
 
@@ -45,7 +45,7 @@ func TestAdminUploadRoleLocksMonth(t *testing.T) {
 	}
 	_ = stg.Delete(userID, stored)
 	roles, err := users.ListRoles(userID)
-	if err != nil || len(roles) != 1 || roles[0].ID != role.ID || roles[0].OriginalName != "rol-marzo.pdf" {
+	if err != nil || len(roles) != 1 || roles[0].ID != role.ID || roles[0].OriginalName != "rol_2026-03.pdf" {
 		t.Fatalf("roles after blocked attempts = %+v, err = %v", roles, err)
 	}
 

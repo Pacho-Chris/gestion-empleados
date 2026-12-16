@@ -25,7 +25,7 @@ func TestAdminUploadDocumentIsApprovedDirectly(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if first.ReviewStatus != model.ReviewApproved || first.Source != "admin" || first.OriginalName != "cedula.jpg" || first.ReviewedAt == "" {
+	if first.ReviewStatus != model.ReviewApproved || first.Source != "admin" || first.OriginalName != "cedula_front.jpg" || first.ReviewedAt == "" {
 		t.Fatalf("admin upload = %+v", first)
 	}
 	u, _ := st.GetUser(userID)

@@ -7,11 +7,9 @@ import (
 	"mime"
 	"net/http"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/Pacho-Chris/gestion-empleados/internal/model"
-	"github.com/Pacho-Chris/gestion-empleados/internal/storage"
 	"github.com/Pacho-Chris/gestion-empleados/internal/store"
 )
 
@@ -41,7 +39,7 @@ func (s *Server) handleRoleUpload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	replacing := err == nil && existing.ID != 0
-	file, header, err := r.FormFile("document")
+	file, _, err := r.FormFile("document")
 	if err != nil {
 		s.renderRoles(w, info, "Selecciona un archivo.", "", http.StatusBadRequest)
 		return
@@ -62,10 +60,7 @@ func (s *Server) handleRoleUpload(w http.ResponseWriter, r *http.Request) {
 		s.renderRoles(w, info, "Formato no admitido: usa PDF, JPG, PNG o WebP.", "", http.StatusBadRequest)
 		return
 	}
-	originalName := storage.SanitizeName(header.Filename)
-	if strings.TrimSpace(originalName) == "" || originalName == "archivo" {
-		originalName = "rol-" + period + ext
-	}
+	originalName := model.RoleDocumentFileName(period, ext)
 	stored, hash, size, err := s.storage.Save(info.UserID, data)
 	if err != nil {
 		s.renderRoles(w, info, "No se pudo guardar el archivo.", "", http.StatusInternalServerError)
