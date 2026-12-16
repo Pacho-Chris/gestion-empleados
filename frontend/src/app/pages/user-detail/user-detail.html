@@ -63,7 +63,7 @@
       <strong>Ficha incompleta.</strong>
       @if (!user.PassportNumber) { Falta el número de pasaporte. }
       @if (user.DocsApproved < requiredDocs()) {
-        Faltan documentos aprobados ({{ user.DocsApproved }}/{{ requiredDocs() }}). El empleado los carga desde el portal.
+        Faltan documentos aprobados ({{ user.DocsApproved }}/{{ requiredDocs() }}). Puedes subirlos desde Documentos o el empleado desde el portal.
       }
     </div>
   }
@@ -603,6 +603,12 @@
       </div>
 
       <div class="modal-body docs-modal-body">
+        @if (docUploadError()) {
+          <div class="alert error docs-upload-msg">{{ docUploadError() }}</div>
+        }
+        @if (docUploadNotice()) {
+          <div class="alert success docs-upload-msg">{{ docUploadNotice() }}</div>
+        }
         <section class="docs-overview" aria-label="Resumen de documentos">
           <div class="docs-progress">
             <div class="docs-progress-head">
@@ -780,6 +786,16 @@
                           <button type="button" class="btn ghost sm" (click)="openViewer(rejected, doc.Label)">Ver</button>
                         }
                         <button type="button" class="btn ghost sm" (click)="downloadDoc(rejected)">Descargar</button>
+                        <label class="btn ghost sm doc-upload-btn" [class.busy]="docUploadBusy() === doc.Key">
+                          {{ docUploadBusy() === doc.Key ? 'Subiendo…' : 'Subir archivo' }}
+                          <input
+                            type="file"
+                            class="doc-upload-input"
+                            [accept]="doc.Accept"
+                            [disabled]="!!docUploadBusy()"
+                            (change)="onDocFileSelected($event, doc)"
+                          />
+                        </label>
                       </div>
                     </div>
                   }
@@ -809,8 +825,20 @@
                         <span class="badge red">Faltante</span>
                       </div>
                       <span class="doc-meta-line">
-                        <span class="cell-sub">Pendiente: el empleado lo carga desde el portal</span>
+                        <span class="cell-sub">Sin cargar: puedes subirlo tú o el empleado desde el portal</span>
                       </span>
+                    </div>
+                    <div class="doc-admin-actions">
+                      <label class="btn ghost sm doc-upload-btn" [class.busy]="docUploadBusy() === doc.Key">
+                        {{ docUploadBusy() === doc.Key ? 'Subiendo…' : 'Subir archivo' }}
+                        <input
+                          type="file"
+                          class="doc-upload-input"
+                          [accept]="doc.Accept"
+                          [disabled]="!!docUploadBusy()"
+                          (change)="onDocFileSelected($event, doc)"
+                        />
+                      </label>
                     </div>
                   </div>
                 }
@@ -839,8 +867,20 @@
                         <span class="badge gray">Opcional</span>
                       </div>
                       <span class="doc-meta-line">
-                        <span class="cell-sub">Pendiente: el empleado lo carga desde el portal</span>
+                        <span class="cell-sub">Sin cargar: puedes subirlo tú o el empleado desde el portal</span>
                       </span>
+                    </div>
+                    <div class="doc-admin-actions">
+                      <label class="btn ghost sm doc-upload-btn" [class.busy]="docUploadBusy() === doc.Key">
+                        {{ docUploadBusy() === doc.Key ? 'Subiendo…' : 'Subir archivo' }}
+                        <input
+                          type="file"
+                          class="doc-upload-input"
+                          [accept]="doc.Accept"
+                          [disabled]="!!docUploadBusy()"
+                          (change)="onDocFileSelected($event, doc)"
+                        />
+                      </label>
                     </div>
                   </div>
                 }
@@ -899,6 +939,16 @@
                           <button type="button" class="btn ghost sm" (click)="openViewer(current, doc.Label)">Ver</button>
                         }
                         <button type="button" class="btn ghost sm" (click)="downloadDoc(current)">Descargar</button>
+                        <label class="btn ghost sm doc-upload-btn" [class.busy]="docUploadBusy() === doc.Key">
+                          {{ docUploadBusy() === doc.Key ? 'Subiendo…' : 'Reemplazar' }}
+                          <input
+                            type="file"
+                            class="doc-upload-input"
+                            [accept]="doc.Accept"
+                            [disabled]="!!docUploadBusy()"
+                            (change)="onDocFileSelected($event, doc)"
+                          />
+                        </label>
                         @if (historyFiles(doc.Key).length > 1) {
                           <button type="button" class="btn ghost sm" (click)="openHistory(doc)">
                             Historial ({{ historyFiles(doc.Key).length }})

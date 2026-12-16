@@ -68,6 +68,9 @@ export class UserDetail implements OnInit {
   protected readonly loading = signal(true);
   protected readonly error = signal('');
   protected readonly notice = signal('');
+  protected readonly docUploadBusy = signal('');
+  protected readonly docUploadError = signal('');
+  protected readonly docUploadNotice = signal('');
   protected readonly editing = signal(false);
   protected readonly busy = signal(false);
   protected readonly fichaBusy = signal(false);
@@ -354,11 +357,44 @@ export class UserDetail implements OnInit {
 
   protected openDocuments(): void {
     this.docFilter.set('all');
+    this.docUploadError.set('');
+    this.docUploadNotice.set('');
     this.documentsOpen.set(true);
   }
 
   protected closeDocuments(): void {
     this.documentsOpen.set(false);
+    this.docUploadError.set('');
+    this.docUploadNotice.set('');
+  }
+
+  protected async onDocFileSelected(event: Event, doc: DocumentDef): Promise<void> {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    this.docUploadError.set('');
+    this.docUploadNotice.set('');
+    const allowed = doc.MimeTypes ?? [];
+    if (file.type && allowed.length && !allowed.includes(file.type)) {
+      this.docUploadError.set(`Formato no admitido para ${doc.Label}.`);
+      return;
+    }
+    if (doc.MaxSize && file.size > doc.MaxSize) {
+      this.docUploadError.set(`El archivo supera el máximo de ${Math.round(doc.MaxSize / (1024 * 1024))} MB.`);
+      return;
+    }
+    this.docUploadBusy.set(doc.Key);
+    try {
+      const data = bytesToBase64(await file.arrayBuffer());
+      await FileService.UploadDocument(this.userID, doc.Key, file.name, data);
+      await this.reloadDocuments();
+      this.docUploadNotice.set(`${doc.Label} cargado y aprobado.`);
+    } catch (err) {
+      this.docUploadError.set(describeError(err));
+    } finally {
+      this.docUploadBusy.set('');
+    }
   }
 
   protected toggleDocFilter(filter: Exclude<DocFilter, 'all'>): void {
