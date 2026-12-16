@@ -24,6 +24,7 @@ var employeeHeaders = []string{
 	"Carnet CONADIS", "Estatus de empleo", "Área funcional", "Cargo", "Jefe directo",
 	"Teléfono del jefe", "Fecha de ingreso", "Contacto de emergencia", "Teléfono de emergencia",
 	"Notas", "Cargas familiares", "Creado", "Actualizado",
+	"Documentos del empleado", "Documentos de cargas", "Roles",
 }
 
 var employeeWidths = []float64{
@@ -34,6 +35,7 @@ var employeeWidths = []float64{
 	14, 16, 22, 26, 22,
 	16, 14, 22, 16,
 	32, 12, 20, 20,
+	24, 24, 24,
 }
 
 var dependentHeaders = []string{
@@ -43,51 +45,7 @@ var dependentHeaders = []string{
 
 var dependentWidths = []float64{11, 15, 30, 11, 30, 18, 15, 8, 32}
 
-// BuildEmployeesXLSX creates an Excel workbook with two sheets: "Empleados"
-// (one row per employee) and "Cargas" (one row per dependent, referenced to
-// the employee through the EmpleadoID column).
-func BuildEmployeesXLSX(users []model.User, dependents map[int64][]model.Dependent) ([]byte, error) {
-	f := excelize.NewFile()
-	defer f.Close()
-
-	if err := f.SetSheetName("Sheet1", sheetEmployees); err != nil {
-		return nil, err
-	}
-	if _, err := f.NewSheet(sheetDependents); err != nil {
-		return nil, err
-	}
-
-	headerStyle, err := f.NewStyle(&excelize.Style{
-		Font:      &excelize.Font{Bold: true, Color: "FFFFFF", Size: 10},
-		Fill:      excelize.Fill{Type: "pattern", Pattern: 1, Color: []string{"1F4E78"}},
-		Alignment: &excelize.Alignment{Horizontal: "center", Vertical: "center", WrapText: true},
-	})
-	if err != nil {
-		return nil, err
-	}
-	bodyStyle, err := f.NewStyle(&excelize.Style{
-		Alignment: &excelize.Alignment{Vertical: "top", WrapText: true},
-	})
-	if err != nil {
-		return nil, err
-	}
-
-	if err := writeEmployeesSheet(f, users, headerStyle, bodyStyle); err != nil {
-		return nil, err
-	}
-	if err := writeDependentsSheet(f, users, dependents, headerStyle, bodyStyle); err != nil {
-		return nil, err
-	}
-
-	f.SetActiveSheet(0)
-	buf, err := f.WriteToBuffer()
-	if err != nil {
-		return nil, err
-	}
-	return buf.Bytes(), nil
-}
-
-func writeEmployeesSheet(f *excelize.File, users []model.User, headerStyle, bodyStyle int) error {
+func writeEmployeesSheet(f *excelize.File, users []model.User, links map[int64]ExportDocumentLinksRow, headerStyle, bodyStyle, linkStyle int) error {
 	rows := make([][]any, 0, len(users)+1)
 	header := make([]any, len(employeeHeaders))
 	for i, h := range employeeHeaders {
@@ -96,6 +54,7 @@ func writeEmployeesSheet(f *excelize.File, users []model.User, headerStyle, body
 	rows = append(rows, header)
 
 	for _, u := range users {
+		link := links[u.ID]
 		rows = append(rows, []any{
 			u.ID, u.Username, u.FullName, u.CedulaNumber, u.PassportNumber,
 			u.Email, u.PersonalEmail, u.Phone, u.HomePhone, u.WorkPhone,
@@ -104,6 +63,7 @@ func writeEmployeesSheet(f *excelize.File, users []model.User, headerStyle, body
 			u.ConadisCard, u.EmploymentStatus, u.FunctionalArea, u.Position, u.ManagerName,
 			u.ManagerPhone, u.HireDate, u.EmergencyName, u.EmergencyPhone,
 			u.Notes, u.DependentCount, u.CreatedAt, u.UpdatedAt,
+			folderLabel(link.DocumentsPath), folderLabel(link.DependentDocumentsPath), folderLabel(link.RolesPath),
 		})
 	}
 
@@ -113,6 +73,28 @@ func writeEmployeesSheet(f *excelize.File, users []model.User, headerStyle, body
 	applyColumnWidths(f, sheetEmployees, employeeWidths)
 	if err := addTable(f, sheetEmployees, "TablaEmpleados", len(employeeHeaders), len(rows)); err != nil {
 		return err
+	}
+
+	firstLinkCol := len(employeeHeaders) - 2
+	for i, u := range users {
+		link := links[u.ID]
+		paths := []string{link.DocumentsPath, link.DependentDocumentsPath, link.RolesPath}
+		for offset, rel := range paths {
+			if rel == "" {
+				continue
+			}
+			col, err := excelize.ColumnNumberToName(firstLinkCol + offset)
+			if err != nil {
+				return err
+			}
+			cell := fmt.Sprintf("%s%d", col, i+2)
+			if err := f.SetCellHyperLink(sheetEmployees, cell, rel, "External"); err != nil {
+				return err
+			}
+			if err := f.SetCellStyle(sheetEmployees, cell, cell, linkStyle); err != nil {
+				return err
+			}
+		}
 	}
 	return nil
 }

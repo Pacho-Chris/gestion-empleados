@@ -13,7 +13,6 @@ import (
 
 	"github.com/Pacho-Chris/gestion-empleados/internal/brand"
 	"github.com/Pacho-Chris/gestion-empleados/internal/model"
-	"github.com/Pacho-Chris/gestion-empleados/internal/storage"
 	"github.com/Pacho-Chris/gestion-empleados/internal/store"
 )
 
@@ -39,7 +38,7 @@ type dependentDocumentUpload struct {
 	Back  *dependentDocumentFileUpload
 }
 
-func decodeDependentDocumentFile(name, raw string) (dependentDocumentFileUpload, error) {
+func decodeDependentDocumentFile(raw string) (dependentDocumentFileUpload, error) {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {
 		return dependentDocumentFileUpload{}, fmt.Errorf("adjunta el archivo solicitado")
@@ -61,11 +60,7 @@ func decodeDependentDocumentFile(name, raw string) (dependentDocumentFileUpload,
 	if !ok {
 		return dependentDocumentFileUpload{}, fmt.Errorf("formato no admitido: usa PDF, JPG, PNG o WebP")
 	}
-	cleanName := storage.SanitizeName(name)
-	if strings.TrimSpace(cleanName) == "" || cleanName == "archivo" {
-		cleanName = "documento" + ext
-	}
-	return dependentDocumentFileUpload{Name: cleanName, Mime: mime, Ext: ext, Data: data}, nil
+	return dependentDocumentFileUpload{Mime: mime, Ext: ext, Data: data}, nil
 }
 
 func decodeDependentDocument(in model.DependentInput) (dependentDocumentUpload, error) {
@@ -79,19 +74,21 @@ func decodeDependentDocument(in model.DependentInput) (dependentDocumentUpload, 
 		}
 		return dependentDocumentUpload{}, fmt.Errorf("adjunta el acta de nacimiento de la carga")
 	}
-	front, err := decodeDependentDocumentFile(in.DocumentName, in.DocumentDataBase64)
+	front, err := decodeDependentDocumentFile(in.DocumentDataBase64)
 	if err != nil {
 		return dependentDocumentUpload{}, err
 	}
+	front.Name = model.DependentDocumentFileName(docType, "front", front.Ext)
 	upload := dependentDocumentUpload{Type: docType, Front: front}
 	if docType == model.DependentDocCedula {
 		if strings.TrimSpace(in.DocumentBackDataBase64) == "" {
 			return dependentDocumentUpload{}, fmt.Errorf("adjunta el reverso de la cédula de la carga")
 		}
-		back, err := decodeDependentDocumentFile(in.DocumentBackName, in.DocumentBackDataBase64)
+		back, err := decodeDependentDocumentFile(in.DocumentBackDataBase64)
 		if err != nil {
 			return dependentDocumentUpload{}, err
 		}
+		back.Name = model.DependentDocumentFileName(docType, "back", back.Ext)
 		upload.Back = &back
 	}
 	return upload, nil

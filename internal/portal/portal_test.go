@@ -691,7 +691,7 @@ func TestPortalRolesFlow(t *testing.T) {
 		t.Fatalf("role replacement: code=%d body=%s", status, body)
 	}
 	roles, _ = st.ListRoles(userID)
-	if len(roles) != 1 || roles[0].ID != roleID || roles[0].OriginalName != "rol2.pdf" {
+	if len(roles) != 1 || roles[0].ID != roleID || roles[0].OriginalName != model.RoleDocumentFileName(period, ".pdf") {
 		t.Fatalf("roles after replacement = %+v", roles)
 	}
 

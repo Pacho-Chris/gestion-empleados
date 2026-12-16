@@ -127,6 +127,56 @@ func (s *Store) SaveRoleUpload(userID int64, period, storedName, originalName, m
 	return role, oldStored, nil
 }
 
+// SaveAdminRole stores a monthly role uploaded by the admin directly as
+// approved and locked. A pending or rejected role for the same month is
+// replaced, returning its stored name. An approved role is immutable, even
+// for the admin, and returns ErrRoleLocked.
+func (s *Store) SaveAdminRole(userID int64, period, storedName, originalName, mime, sha string, size int64) (model.EmployeeRole, string, error) {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return model.EmployeeRole{}, "", err
+	}
+	defer tx.Rollback()
+
+	now := time.Now().Unix()
+	var id int64
+	var status, oldStored string
+	err = tx.QueryRow(`SELECT id, review_status, stored_name FROM employee_roles WHERE user_id = ? AND period = ?`, userID, period).Scan(&id, &status, &oldStored)
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+		res, err := tx.Exec(`INSERT INTO employee_roles
+			(user_id, period, stored_name, original_name, mime, size, sha256, review_status,
+			 review_note, reviewed_at, uploaded_at)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?)`,
+			userID, period, storedName, originalName, mime, size, sha, model.ReviewApproved, now, now)
+		if err != nil {
+			return model.EmployeeRole{}, "", err
+		}
+		id, _ = res.LastInsertId()
+		oldStored = ""
+	case err != nil:
+		return model.EmployeeRole{}, "", err
+	case status == model.ReviewApproved:
+		return model.EmployeeRole{}, "", ErrRoleLocked
+	default:
+		if _, err := tx.Exec(`UPDATE employee_roles SET
+			stored_name = ?, original_name = ?, mime = ?, size = ?, sha256 = ?,
+			review_status = ?, review_note = '', reviewed_at = ?, uploaded_at = ?
+			WHERE id = ?`,
+			storedName, originalName, mime, size, sha, model.ReviewApproved, now, now, id); err != nil {
+			return model.EmployeeRole{}, "", err
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return model.EmployeeRole{}, "", err
+	}
+	role, err := s.GetRole(id)
+	if err != nil {
+		return model.EmployeeRole{}, "", err
+	}
+	return role, oldStored, nil
+}
+
 func (s *Store) ApproveRole(id int64) (model.EmployeeRole, error) {
 	role, err := s.GetRole(id)
 	if err != nil {

@@ -3,6 +3,7 @@ package service
 import (
 	"encoding/base64"
 	"fmt"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -130,6 +131,68 @@ func (s *FileService) Review(id int64, status, note string) (model.File, error) 
 		}
 	}
 	return reviewed, nil
+}
+
+// UploadDocument lets the admin upload an employee document directly from the
+// ficha. The file is validated against the catalog and saved as the current
+// approved version; the previous one goes to history and any pending or
+// rejected attempt for the same category is discarded.
+func (s *FileService) UploadDocument(userID int64, category, name, dataBase64 string) (model.File, error) {
+	def, ok := model.DocumentByKey(category)
+	if !ok {
+		return model.File{}, fmt.Errorf("categoría de documento no válida")
+	}
+	user, err := s.store.GetUser(userID)
+	if err != nil {
+		return model.File{}, err
+	}
+	if !def.AppliesTo(user) {
+		return model.File{}, fmt.Errorf("el documento no aplica a este empleado")
+	}
+	raw := strings.TrimSpace(dataBase64)
+	if raw == "" {
+		return model.File{}, fmt.Errorf("selecciona un archivo")
+	}
+	if strings.HasPrefix(raw, "data:") {
+		if idx := strings.Index(raw, ","); idx >= 0 {
+			raw = raw[idx+1:]
+		}
+	}
+	data, err := base64.StdEncoding.DecodeString(raw)
+	if err != nil || len(data) == 0 {
+		return model.File{}, fmt.Errorf("el archivo no es válido")
+	}
+	if int64(len(data)) > def.MaxSize {
+		return model.File{}, fmt.Errorf("el archivo supera el máximo permitido (%d MB)", def.MaxSize>>20)
+	}
+	mimeType := http.DetectContentType(data)
+	ext, allowed := model.DocumentExtension(mimeType)
+	if !allowed || !mimeAllowed(def.MimeTypes, mimeType) {
+		return model.File{}, fmt.Errorf("formato no admitido: revisa el tipo de archivo indicado")
+	}
+	stored, hash, size, err := s.storage.Save(userID, data)
+	if err != nil {
+		return model.File{}, err
+	}
+	file, oldStored, err := s.store.SaveAdminDocument(userID, category, stored, category+ext, mimeType, hash, size)
+	if err != nil {
+		_ = s.storage.Delete(userID, stored)
+		return model.File{}, err
+	}
+	for _, oldName := range oldStored {
+		_ = s.storage.Delete(userID, oldName)
+	}
+	_ = s.store.AddAudit("admin", "document.upload.admin", "file", category)
+	return file, nil
+}
+
+func mimeAllowed(allowed []string, mimeType string) bool {
+	for _, candidate := range allowed {
+		if candidate == mimeType {
+			return true
+		}
+	}
+	return false
 }
 
 // RequestUpdate asks the employee for a new version without invalidating the

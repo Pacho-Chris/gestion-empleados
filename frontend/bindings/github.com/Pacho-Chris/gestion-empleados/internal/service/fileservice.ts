@@ -64,3 +64,13 @@ export function RequestUpdate(userID: number, category: string, note: string): $
 export function Review(id: number, status: string, note: string): $CancellablePromise<model$0.File> {
     return $Call.ByID(354865921, id, status, note);
 }
+
+/**
+ * UploadDocument lets the admin upload an employee document directly from the
+ * ficha. The file is validated against the catalog and saved as the current
+ * approved version; the previous one goes to history and any pending or
+ * rejected attempt for the same category is discarded.
+ */
+export function UploadDocument(userID: number, category: string, name: string, dataBase64: string): $CancellablePromise<model$0.File> {
+    return $Call.ByID(4095584877, userID, category, name, dataBase64);
+}

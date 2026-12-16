@@ -14,7 +14,7 @@ import (
 var (
 	ErrNotFound        = errors.New("not found")
 	ErrAlreadyImported = errors.New("la carga inicial ya se realizó")
-	ErrRoleLocked      = errors.New("el rol de este mes ya está aprobado y no se puede modificar")
+	ErrRoleLocked      = errors.New("el rol de ese mes ya está aprobado y bloqueado; no se puede modificar")
 )
 
 // schemaVersion identifies the current schema. Versions 3-5 are migrated in

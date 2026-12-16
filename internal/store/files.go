@@ -80,6 +80,70 @@ func (s *Store) StageDocument(userID int64, category, storedName, originalName, 
 	return file, oldStored, err
 }
 
+// SaveAdminDocument stores a document uploaded by the admin as the current
+// approved version. The previous approved version is archived in history,
+// any pending or rejected attempt for the category is discarded and pending
+// update requests are cleared. The returned stored names are the old bytes
+// that the caller can remove from disk after the transaction succeeds.
+func (s *Store) SaveAdminDocument(userID int64, category, storedName, originalName, mime, sha string, size int64) (model.File, []string, error) {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return model.File{}, nil, err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	rows, err := tx.Query(`SELECT stored_name FROM files
+		WHERE user_id = ? AND category = ? AND review_status IN ('pending', 'rejected')`,
+		userID, category)
+	if err != nil {
+		return model.File{}, nil, err
+	}
+	var oldStored []string
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			rows.Close()
+			return model.File{}, nil, err
+		}
+		if name != "" {
+			oldStored = append(oldStored, name)
+		}
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return model.File{}, nil, err
+	}
+	rows.Close()
+
+	if _, err := tx.Exec(`DELETE FROM files
+		WHERE user_id = ? AND category = ? AND review_status IN ('pending', 'rejected')`,
+		userID, category); err != nil {
+		return model.File{}, nil, err
+	}
+
+	now := time.Now().Unix()
+	if _, err := tx.Exec(`UPDATE files
+		SET superseded_at = ?, update_requested_at = 0, update_request_note = ''
+		WHERE user_id = ? AND category = ? AND review_status = 'approved' AND superseded_at = 0`,
+		now, userID, category); err != nil {
+		return model.File{}, nil, err
+	}
+
+	res, err := tx.Exec(`INSERT INTO files
+		(user_id, category, stored_name, original_name, mime, size, sha256, source, review_status, uploaded_at, reviewed_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, 'admin', 'approved', ?, ?)`,
+		userID, category, storedName, originalName, mime, size, sha, now, now)
+	if err != nil {
+		return model.File{}, nil, err
+	}
+	id, _ := res.LastInsertId()
+	if err := tx.Commit(); err != nil {
+		return model.File{}, nil, err
+	}
+	file, err := s.GetFile(id)
+	return file, oldStored, err
+}
+
 // ApproveDocument promotes a pending version to current. The previous current
 // version is kept in history by setting superseded_at.
 func (s *Store) ApproveDocument(id int64) (model.File, error) {

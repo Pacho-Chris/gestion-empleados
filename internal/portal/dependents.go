@@ -8,14 +8,13 @@ import (
 	"strings"
 
 	"github.com/Pacho-Chris/gestion-empleados/internal/model"
-	"github.com/Pacho-Chris/gestion-empleados/internal/storage"
 	"github.com/Pacho-Chris/gestion-empleados/internal/store"
 )
 
 // --- documents ---
 
-func (s *Server) savePortalDependentFile(r *http.Request, userID int64, field string) (store.DependentFileInput, error) {
-	file, header, err := r.FormFile(field)
+func (s *Server) savePortalDependentFile(r *http.Request, userID int64, field, docType, side string) (store.DependentFileInput, error) {
+	file, _, err := r.FormFile(field)
 	if err != nil {
 		return store.DependentFileInput{}, fmt.Errorf("Selecciona el archivo solicitado.")
 	}
@@ -32,16 +31,12 @@ func (s *Server) savePortalDependentFile(r *http.Request, userID int64, field st
 	if !allowed {
 		return store.DependentFileInput{}, fmt.Errorf("Formato no admitido: usa PDF, JPG, PNG o WebP.")
 	}
-	originalName := storage.SanitizeName(header.Filename)
-	if strings.TrimSpace(originalName) == "" || originalName == "archivo" {
-		originalName = "documento" + ext
-	}
 	stored, hash, size, err := s.storage.Save(userID, data)
 	if err != nil {
 		return store.DependentFileInput{}, fmt.Errorf("No se pudo guardar el archivo.")
 	}
 	return store.DependentFileInput{
-		StoredName: stored, OriginalName: originalName, Mime: mimeType, SHA256: hash, Size: size,
+		StoredName: stored, OriginalName: model.DependentDocumentFileName(docType, side, ext), Mime: mimeType, SHA256: hash, Size: size,
 	}, nil
 }
 
@@ -82,13 +77,13 @@ func (s *Server) handleDependentDocumentUpload(w http.ResponseWriter, r *http.Re
 	var front, back store.DependentFileInput
 	var saved []string
 	if docType == model.DependentDocCedula {
-		front, err = s.savePortalDependentFile(r, info.UserID, "document_front")
+		front, err = s.savePortalDependentFile(r, info.UserID, "document_front", docType, "front")
 		if err != nil {
 			s.renderDependents(w, info, "Anverso: "+err.Error(), "", http.StatusBadRequest)
 			return
 		}
 		saved = append(saved, front.StoredName)
-		back, err = s.savePortalDependentFile(r, info.UserID, "document_back")
+		back, err = s.savePortalDependentFile(r, info.UserID, "document_back", docType, "back")
 		if err != nil {
 			for _, name := range saved {
 				_ = s.storage.Delete(info.UserID, name)
@@ -98,7 +93,7 @@ func (s *Server) handleDependentDocumentUpload(w http.ResponseWriter, r *http.Re
 		}
 		saved = append(saved, back.StoredName)
 	} else {
-		front, err = s.savePortalDependentFile(r, info.UserID, "document")
+		front, err = s.savePortalDependentFile(r, info.UserID, "document", docType, "front")
 		if err != nil {
 			s.renderDependents(w, info, strings.ToUpper(err.Error()[:1])+err.Error()[1:], "", http.StatusBadRequest)
 			return

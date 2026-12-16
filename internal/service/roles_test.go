@@ -1,6 +1,7 @@
 package service
 
 import (
+	"encoding/base64"
 	"errors"
 	"testing"
 	"time"
@@ -8,6 +9,82 @@ import (
 	"github.com/Pacho-Chris/gestion-empleados/internal/model"
 	"github.com/Pacho-Chris/gestion-empleados/internal/store"
 )
+
+func TestAdminUploadRoleLocksMonth(t *testing.T) {
+	users, _, st, stg := newServices(t)
+	created, err := users.Create(UserInput{
+		Username:       "adminroles",
+		FullName:       "Luis Admin Roles",
+		CedulaNumber:   "0506070809",
+		PassportNumber: "AF123456",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	userID := created.User.ID
+	pdf := base64.StdEncoding.EncodeToString([]byte("%PDF-1.4 rol administrativo"))
+
+	role, err := users.UploadRole(userID, "2026-03", "  rol-marzo.pdf  ", pdf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if role.ReviewStatus != model.ReviewApproved || role.ReviewedAt == "" || role.Period != "2026-03" || role.OriginalName != "rol_2026-03.pdf" {
+		t.Fatalf("admin role upload = %+v", role)
+	}
+
+	// The month is locked for the admin and for the employee.
+	if _, err := users.UploadRole(userID, "2026-03", "otro.pdf", pdf); !errors.Is(err, store.ErrRoleLocked) {
+		t.Fatalf("admin replacement of approved role should be locked, err = %v", err)
+	}
+	stored, hash, size, err := stg.Save(userID, []byte("%PDF-1.4 intento empleado"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := st.SaveRoleUpload(userID, "2026-03", stored, "empleado.pdf", "application/pdf", hash, size); !errors.Is(err, store.ErrRoleLocked) {
+		t.Fatalf("employee upload on admin-locked month should fail, err = %v", err)
+	}
+	_ = stg.Delete(userID, stored)
+	roles, err := users.ListRoles(userID)
+	if err != nil || len(roles) != 1 || roles[0].ID != role.ID || roles[0].OriginalName != "rol_2026-03.pdf" {
+		t.Fatalf("roles after blocked attempts = %+v, err = %v", roles, err)
+	}
+
+	// A pending employee role is replaced and its bytes removed.
+	pendingStored, pendingHash, pendingSize, err := stg.Save(userID, []byte("%PDF-1.4 pendiente"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	pending, _, err := st.SaveRoleUpload(userID, "2026-04", pendingStored, "pendiente.pdf", "application/pdf", pendingHash, pendingSize)
+	if err != nil {
+		t.Fatal(err)
+	}
+	replaced, err := users.UploadRole(userID, "2026-04", "abril.pdf", pdf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if replaced.ID != pending.ID || replaced.ReviewStatus != model.ReviewApproved || replaced.ReviewedAt == "" {
+		t.Fatalf("replaced pending role = %+v", replaced)
+	}
+	if _, err := stg.Read(userID, pendingStored); err == nil {
+		t.Fatal("pending bytes were not removed after admin replacement")
+	}
+	if _, err := users.UploadRole(userID, "2026-04", "abril-2.pdf", pdf); !errors.Is(err, store.ErrRoleLocked) {
+		t.Fatalf("replaced month should be locked, err = %v", err)
+	}
+
+	if _, err := users.UploadRole(userID, "2026-13", "x.pdf", pdf); err == nil {
+		t.Fatal("expected an error for an invalid period")
+	}
+	if _, err := users.UploadRole(userID, "2026-5", "x.pdf", pdf); err == nil {
+		t.Fatal("expected an error for a malformed period")
+	}
+	if _, err := users.UploadRole(userID, "2026-05", "x.txt", base64.StdEncoding.EncodeToString([]byte("no es rol"))); err == nil {
+		t.Fatal("expected an error for an unsupported format")
+	}
+	if _, err := users.UploadRole(userID, "2026-05", "x.pdf", ""); err == nil {
+		t.Fatal("expected an error for empty data")
+	}
+}
 
 func TestRoleReviewFlow(t *testing.T) {
 	users, _, st, stg := newServices(t)

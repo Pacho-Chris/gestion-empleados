@@ -11,10 +11,10 @@ Panel de administración con **Wails v3 + Angular 22**; portal público con **Go
 - **Importación inicial desde JSON** con vista previa y una sola carga permitida.
 - **Cargas familiares** por empleado (hijos, cónyuge, padre/madre u otros) con edad calculada y documento obligatorio: cédula con anverso y reverso, o acta de nacimiento en un solo archivo (PDF o imagen).
 - Los documentos de cargas se pueden subir desde la ficha (el admin los aprueba al instante) o desde el portal (quedan pendientes de revisión del admin).
-- **Roles mensuales**: el empleado sube un rol firmado por mes (PDF o imagen) desde el portal; el admin aprueba o rechaza y los aprobados quedan bloqueados e inmutables, disponibles para consulta y descarga del empleado.
+- **Roles mensuales**: el empleado sube un rol firmado por mes (PDF o imagen) desde el portal; el admin aprueba o rechaza y los aprobados quedan bloqueados e inmutables, disponibles para consulta y descarga del empleado. El admin también puede subir un rol desde la ficha eligiendo el mes: queda aprobado al instante y ese mes queda bloqueado para siempre, sin que nadie (admin o empleado) pueda reemplazarlo.
 - **Catálogo de documentos definido en código**: cédula anverso, cédula reverso, pasaporte, foto de perfil y acta de matrimonio (PDF obligatorio si el empleado no es soltero).
 - El **empleado los sube desde el portal** con un único selector que permite tomar una foto o elegir un archivo, según lo permita el admin.
-- En los documentos del empleado el **admin no sube archivos**: solo ve, descarga, abre los PDF con el visor del sistema y aprueba o rechaza cada documento con motivo. Los documentos de cargas familiares sí se pueden adjuntar desde la ficha.
+- En los documentos del empleado el **admin puede subir o reemplazar un archivo directamente** desde la ficha (queda aprobado al instante y la versión anterior pasa al historial); además ve, descarga, abre los PDF con el visor del sistema y aprueba o rechaza cada documento con motivo. Los documentos de cargas familiares también se pueden adjuntar desde la ficha.
 - **Versionado de documentos**: un reemplazo queda en espera y no invalida el documento vigente; al aprobarlo pasa a ser el vigente y el anterior queda en el historial. La ficha solo cuenta la última versión aprobada.
 - **Solicitud de actualización**: el admin puede pedir una nueva versión sin invalidar la vigente.
 - **Configuración antes de compartir**: qué datos puede editar el empleado. Los documentos y su método de carga están definidos en código y se muestran como referencia informativa.
@@ -22,6 +22,7 @@ Panel de administración con **Wails v3 + Angular 22**; portal público con **Go
 - Credenciales del portal consultables y copiables por el administrador.
 - **Portal del empleado con cuatro secciones**: **Datos** (perfil editable), **Archivos** (documentos del empleado), **Cargas** (documentos de cargas familiares) y **Roles** (roles mensuales).
 - **Notificaciones persistentes** para admin y empleado: campana, badge y bandeja, con actualización en vivo en el admin y polling en el portal.
+- **Exportar**: genera una carpeta con fecha dentro del destino elegido, con `datos.xlsx` (hojas Empleados y Cargas; Empleados incluye enlaces a las carpetas de documentos, cargas y roles de cada empleado) y una carpeta por empleado con sus documentos vigentes e historial, documentos de cargas y roles aprobados, con nombres canónicos (`cedula_front_vigente.jpg`, `cedula_anverso_vigente.jpg`, `rol_2026-03.pdf`). No incluye credenciales, notificaciones ni auditoría.
 - Login público por **usuario + contraseña**.
 - Un enlace temporal para todos los empleados.
 - El túnel de Cloudflare se crea solo al pulsar **Generar enlace** y se destruye al **Dejar de compartir**.
@@ -59,8 +60,8 @@ wails3 task build    # binario de producción
 4. Completa el **número de pasaporte** de cada ficha si el archivo no lo traía.
 5. **Compartir → Configuración del portal**: marca los datos editables y revisa la lista informativa de documentos que administra la app.
 6. **Generar enlace** y mándalo a los empleados.
-7. Cada empleado entra, revisa **Datos**, sube sus documentos en **Archivos** y toma foto de su cédula anverso/reverso, pasaporte y perfil.
-8. El admin revisa cada versión pendiente en la ficha: **Aprobar / Rechazar** con motivo. Aprobar la promueve a vigente; la anterior pasa al historial.
+7. Cada empleado entra, revisa **Datos**, sube sus documentos en **Archivos** y toma foto de su cédula anverso/reverso, pasaporte y perfil. Si el admin ya tiene los archivos, puede subirlos directamente desde **Documentos** en la ficha sin entrar al portal.
+8. El admin revisa cada versión pendiente en la ficha: **Aprobar / Rechazar** con motivo. Aprobar la promueve a vigente; la anterior pasa al historial. Lo que sube el admin directamente queda aprobado al instante, reemplaza la versión vigente (que pasa al historial) y descarta intentos pendientes o rechazados del mismo documento.
 9. **Dejar de compartir** cierra el túnel y todas las sesiones.
 
 El enlace lo sirve Cloudflare. En **Compartir → Túnel de Cloudflare** se elige entre:
@@ -157,7 +158,7 @@ Definido en `internal/model/catalog.go`:
 | Planilla de luz (servicio básico) | sí | solo archivo PDF (15 MB) |
 
 - Agregar un documento nuevo es **una entrada más** en el catálogo: la ficha, el portal y la validación del backend se generan desde ahí.
-- Cada categoría tiene **una versión vigente** y, como máximo, **una versión pendiente**. Subir un reemplazo no toca la vigente: queda en revisión.
+- Cada categoría tiene **una versión vigente** y, como máximo, **una versión pendiente**. Subir un reemplazo desde el portal no toca la vigente: queda en revisión. El admin también puede subir o reemplazar un documento desde la ficha: se valida contra el catálogo y queda vigente y aprobado al instante.
 - Al aprobar la pendiente, pasa a vigente y la anterior se conserva en el **historial**. La ficha solo cuenta la última aprobada.
 - Rechazar una pendiente no invalida la vigente; el empleado ve el motivo y puede volver a intentarlo. Se conserva solo el último rechazo.
 - El admin puede consultar el historial de versiones aprobadas por documento y descargar cualquiera; el empleado no accede a versiones anteriores.
