@@ -105,7 +105,7 @@ jobs:
           if-no-files-found: error
 
   publish:
-    name: Firmar y publicar release
+    name: Publicar release
     needs: [validate, build]
     runs-on: ubuntu-latest
     permissions:
@@ -114,21 +114,6 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: go.mod
-          cache: true
-
-      - name: Instalar dependencias del sistema (Linux)
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libgtk-4-dev libwebkitgtk-6.0-dev
-
-      - name: Instalar Wails CLI
-        run: |
-          go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0
-          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
 
       - uses: actions/download-artifact@v4
         with:
@@ -147,29 +132,11 @@ jobs:
           fi
           printf '\n' >> release-notes.md
 
-      - name: Firmar manifiesto y verificar artefactos
+      - name: Generar SHA256SUMS
         shell: bash
-        env:
-          UPDATER_SIGNING_KEY: ${{ secrets.UPDATER_SIGNING_KEY }}
-          VERSION: ${{ needs.validate.outputs.version }}
         run: |
           set -euo pipefail
-          KEY_FILE="$RUNNER_TEMP/updater.key"
-          trap 'rm -f "$KEY_FILE"' EXIT
-          printf '%s' "$UPDATER_SIGNING_KEY" > "$KEY_FILE"
-          chmod 600 "$KEY_FILE"
-          wails3 updater manifest \
-            -version "$VERSION" \
-            -channel stable \
-            -name "Gestión de Empleados v$VERSION" \
-            -notes-file release-notes.md \
-            -key "$KEY_FILE" \
-            -output release-files/manifest.json \
-            release-files/*
-          wails3 updater verify \
-            -manifest release-files/manifest.json \
-            -dir release-files \
-            -publickey updater_public_key.pem
+          (cd release-files && sha256sum gestion-empleados-* > SHA256SUMS && cat SHA256SUMS)
 
       - name: Publicar GitHub Release
         shell: bash

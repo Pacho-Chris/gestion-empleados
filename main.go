@@ -63,7 +63,6 @@ func main() {
 
 	application.RegisterEvent[model.ShareState]("share-state")
 	application.RegisterEvent[model.Notification]("notification")
-	application.RegisterEvent[model.UpdateStatus]("update-state")
 
 	updaterSvc := &UpdaterService{}
 	app := application.New(application.Options{
