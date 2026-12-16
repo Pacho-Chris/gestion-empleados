@@ -81,7 +81,7 @@ El updater usa el provider `github` de Wails contra los releases de `Pacho-Chris
 
 - El botón **Actualizaciones** de la barra lateral abre la ventana integrada, que gestiona comprobación, descarga, verificación, instalación, omitir versión y reinicio.
 - La descarga se verifica con SHA-256 contra el asset `SHA256SUMS` publicado en el release (`ChecksumAsset: "SHA256SUMS"`).
-- Artefactos publicados: `gestion-empleados-windows-amd64.exe` y `gestion-empleados-linux-amd64.AppImage`.
+- Artefactos publicados: `gestion-empleados-windows-amd64.exe` (binario actualizable), `gestion-empleados-windows-amd64-installer.exe` (instalador NSIS para la primera instalación en Windows) y `gestion-empleados-linux-amd64.AppImage`.
 - El frontend no define ni muestra versiones; la versión actual se toma de `build/config.yml` y se pasa a Wails.
 
 ### Publicar una versión
