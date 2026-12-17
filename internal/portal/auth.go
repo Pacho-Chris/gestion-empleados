@@ -13,65 +13,50 @@ import (
 	"github.com/Pacho-Chris/gestion-empleados/internal/store"
 )
 
-func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
+// handlePortalLink exchanges an employee's fixed personal token for a normal
+// portal session. The token URL is personal and only resolves while the admin
+// is sharing the portal.
+func (s *Server) handlePortalLink(w http.ResponseWriter, r *http.Request) {
 	if !s.sharing.Load() {
-		s.render(w, "closed.html", pageData{Title: "Acceso no habilitado"}, http.StatusForbidden)
-		return
-	}
-	if err := r.ParseForm(); err != nil {
-		s.renderLogin(w, r, "No se pudo procesar el formulario.", http.StatusBadRequest)
-		return
-	}
-	if !s.validLoginCSRF(r) {
-		s.renderLogin(w, r, "La sesión del formulario ha caducado. Vuelve a intentarlo.", http.StatusBadRequest)
+		s.render(w, "closed.html", pageData{Title: "Acceso no habilitado"}, http.StatusOK)
 		return
 	}
 
-	username := strings.ToLower(strings.TrimSpace(r.FormValue("username")))
-	password := r.FormValue("password")
-	key := clientIP(r) + "|" + username
-	if !s.limiter.Allowed(key) {
-		s.renderLogin(w, r, "Demasiados intentos. Espera unos minutos antes de volver a probar.", http.StatusTooManyRequests)
+	token := r.PathValue("token")
+	if !auth.ValidPortalToken(token) {
+		s.render(w, "invalid.html", pageData{Title: "Enlace no válido"}, http.StatusNotFound)
+		return
+	}
+	access, err := s.store.GetPortalAccess(auth.HashToken(token))
+	if err != nil || access.Status != model.StatusActive {
+		s.render(w, "invalid.html", pageData{Title: "Enlace no válido"}, http.StatusNotFound)
 		return
 	}
 
-	creds, err := s.store.GetCredentials(username)
-	ok := err == nil && creds.Status == model.StatusActive && auth.VerifyPassword(password, creds.PasswordHash)
-	if !ok {
-		s.limiter.Fail(key)
-		_ = s.store.AddAudit("portal", "portal.login_failed", "user", username+" · "+clientIP(r))
-		s.renderLogin(w, r, "Usuario o contraseña incorrectos.", http.StatusUnauthorized)
-		return
+	// A different employee may have used this browser before. Close that
+	// session so the personal link always identifies its own owner.
+	if c, err := r.Cookie(cookieSession); err == nil && c.Value != "" {
+		_ = s.store.DeleteSession(auth.HashToken(c.Value))
 	}
 
 	raw, err := auth.NewToken()
 	if err != nil {
-		s.renderLogin(w, r, "Error interno. Inténtalo de nuevo.", http.StatusInternalServerError)
+		s.render(w, "invalid.html", pageData{Title: "Error", Error: "Error interno. Inténtalo de nuevo."}, http.StatusInternalServerError)
 		return
 	}
 	csrf, err := auth.NewToken()
 	if err != nil {
-		s.renderLogin(w, r, "Error interno. Inténtalo de nuevo.", http.StatusInternalServerError)
+		s.render(w, "invalid.html", pageData{Title: "Error", Error: "Error interno. Inténtalo de nuevo."}, http.StatusInternalServerError)
 		return
 	}
 	expires := time.Now().Add(model.SessionTTL)
-	if err := s.store.CreateSession(creds.ID, auth.HashToken(raw), csrf, expires.Unix(), clientIP(r), r.UserAgent()); err != nil {
-		s.renderLogin(w, r, "Error interno. Inténtalo de nuevo.", http.StatusInternalServerError)
+	if err := s.store.CreateSession(access.UserID, auth.HashToken(raw), csrf, expires.Unix(), clientIP(r), r.UserAgent()); err != nil {
+		s.render(w, "invalid.html", pageData{Title: "Error", Error: "Error interno. Inténtalo de nuevo."}, http.StatusInternalServerError)
 		return
 	}
-	s.limiter.Reset(key)
-	_ = s.store.AddAudit("user", "portal.login", "user", username+" · "+clientIP(r))
+	_ = s.store.AddAudit("user", "portal.access", "user", access.Username+" · "+clientIP(r))
 	s.setSessionCookie(w, r, raw, expires)
 	http.Redirect(w, r, "/portal", http.StatusSeeOther)
-}
-
-func (s *Server) renderLogin(w http.ResponseWriter, r *http.Request, msg string, status int) {
-	s.render(w, "login.html", pageData{
-		Title:   "Acceso",
-		CSRF:    s.ensureLoginCSRF(w, r),
-		Error:   msg,
-		Sharing: true,
-	}, status)
 }
 
 // --- logout ---
@@ -107,35 +92,6 @@ func (s *Server) currentSession(r *http.Request) (store.SessionInfo, bool) {
 		return store.SessionInfo{}, false
 	}
 	return info, true
-}
-
-func (s *Server) ensureLoginCSRF(w http.ResponseWriter, r *http.Request) string {
-	if c, err := r.Cookie(cookieCSRF); err == nil && len(c.Value) >= 32 {
-		return c.Value
-	}
-	token, err := auth.NewToken()
-	if err != nil {
-		return ""
-	}
-	http.SetCookie(w, &http.Cookie{
-		Name:     cookieCSRF,
-		Value:    token,
-		Path:     "/",
-		HttpOnly: true,
-		SameSite: http.SameSiteLaxMode,
-		Secure:   isHTTPS(r),
-		MaxAge:   3600,
-	})
-	return token
-}
-
-func (s *Server) validLoginCSRF(r *http.Request) bool {
-	c, err := r.Cookie(cookieCSRF)
-	if err != nil {
-		return false
-	}
-	form := r.FormValue("_csrf")
-	return subtle.ConstantTimeCompare([]byte(c.Value), []byte(form)) == 1
 }
 
 func (s *Server) setSessionCookie(w http.ResponseWriter, r *http.Request, token string, expires time.Time) {

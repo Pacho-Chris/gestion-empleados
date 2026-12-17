@@ -19,13 +19,13 @@ Panel de administración con **Wails v3 + Angular 22**; portal público con **Go
 - **Solicitud de actualización**: el admin puede pedir una nueva versión sin invalidar la vigente.
 - **Configuración antes de compartir**: qué datos puede editar el empleado. Los documentos y su método de carga están definidos en código y se muestran como referencia informativa.
 - Edad, antigüedad y estado de completitud calculados.
-- Credenciales del portal consultables y copiables por el administrador.
+- **Enlaces personales por empleado**: cada uno tiene un token fijo y entra en `<URL del túnel>/portal/<token>`; el admin copia, comparte por WhatsApp o regenera cada enlace desde **Compartir**.
 - **Portal del empleado con cuatro secciones**: **Datos** (perfil editable), **Archivos** (documentos del empleado), **Cargas** (documentos de cargas familiares) y **Roles** (roles mensuales).
 - **Notificaciones persistentes** para admin y empleado: campana, badge y bandeja, con actualización en vivo en el admin y polling en el portal.
 - **Vista «Quién debe qué»** en **Pendientes**: por empleado resume lo que debe el empleado (documentos, cargas y rol del mes actual faltantes o rechazados) y lo que está por revisar el admin, con filtros por área, tipo y acceso al portal, y enlaces directos a la ficha.
-- **Exportar**: genera una carpeta con fecha dentro del destino elegido, con `datos.xlsx` (hojas Empleados y Cargas; Empleados incluye enlaces a las carpetas de documentos, cargas y roles de cada empleado) y una carpeta por empleado con sus documentos vigentes e historial, documentos de cargas y roles aprobados, con nombres canónicos (`cedula_front_vigente.jpg`, `cedula_anverso_vigente.jpg`, `rol_2026-03.pdf`). No incluye credenciales, notificaciones ni auditoría.
-- Login público por **usuario + contraseña**.
-- Un enlace temporal para todos los empleados.
+- **Exportar**: genera una carpeta con fecha dentro del destino elegido, con `datos.xlsx` (hojas Empleados y Cargas; Empleados incluye enlaces a las carpetas de documentos, cargas y roles de cada empleado) y una carpeta por empleado con sus documentos vigentes e historial, documentos de cargas y roles aprobados, con nombres canónicos (`cedula_front_vigente.jpg`, `cedula_anverso_vigente.jpg`, `rol_2026-03.pdf`). No incluye enlaces de acceso, notificaciones ni auditoría.
+- **Acceso al portal sin usuario ni contraseña**: cada empleado entra con su enlace personal (`<URL del túnel>/portal/<token>`).
+- La URL base la crea el túnel (rápida o nombrada). Con **túnel nombrado** la URL es fija y los enlaces completos se pueden guardar; con enlace rápido la base cambia en cada sesión aunque el token de cada empleado se conserva.
 - El túnel de Cloudflare se crea solo al pulsar **Generar enlace** y se destruye al **Dejar de compartir**.
 - Al cerrar la aplicación se deja de compartir automáticamente.
 - **Actualizaciones con Wails**: el botón **Actualizaciones** de la barra lateral abre la ventana integrada, que comprueba GitHub Releases, verifica el SHA-256, descarga e instala.
@@ -60,10 +60,10 @@ wails3 task build    # binario de producción
 3. Confirma la importación. Solo se permite **una vez**; después el botón queda bloqueado.
 4. Completa el **número de pasaporte** de cada ficha si el archivo no lo traía.
 5. **Compartir → Configuración del portal**: marca los datos editables y revisa la lista informativa de documentos que administra la app.
-6. **Generar enlace** y mándalo a los empleados.
-7. Cada empleado entra, revisa **Datos**, sube sus documentos en **Archivos** y toma foto de su cédula anverso/reverso, pasaporte y perfil. Si el admin ya tiene los archivos, puede subirlos directamente desde **Documentos** en la ficha sin entrar al portal.
+6. **Generar enlace** crea la URL padre del túnel. En la ficha de cada empleado, el botón **Portal** abre el modal para copiar, compartir por WhatsApp o regenerar su enlace personal (`<URL>/portal/<token>`); si no estás compartiendo, el modal pide compartir primero. **Regenerar** invalida el enlace anterior y cierra la sesión abierta de ese empleado.
+7. Cada empleado abre su enlace personal, revisa **Datos**, sube sus documentos en **Archivos** y toma foto de su cédula anverso/reverso, pasaporte y perfil. Si el admin ya tiene los archivos, puede subirlos directamente desde **Documentos** en la ficha sin entrar al portal.
 8. El admin revisa cada versión pendiente en la ficha: **Aprobar / Rechazar** con motivo. Aprobar la promueve a vigente; la anterior pasa al historial. Lo que sube el admin directamente queda aprobado al instante, reemplaza la versión vigente (que pasa al historial) y descarta intentos pendientes o rechazados del mismo documento.
-9. **Dejar de compartir** cierra el túnel y todas las sesiones.
+9. **Dejar de compartir** cierra el túnel y todas las sesiones. Los enlaces personales dejan de funcionar hasta que vuelvas a compartir; con túnel nombrado el mismo enlace guardado vuelve a servir.
 
 El enlace lo sirve Cloudflare. En **Compartir → Túnel de Cloudflare** se elige entre:
 
@@ -136,7 +136,7 @@ Reglas del formato:
 - Cargas familiares en `dependents[]`, sin límite de hijos.
 - Un campo desconocido o una cédula duplicada produce un error por empleado en la vista previa.
 - `employmentStatus` distinto de `ACTIVO` deja la ficha visible pero deshabilita el acceso al portal.
-- Usuario del portal derivado del mail empresarial (o personal, o el nombre) y contraseña aleatoria de 6 caracteres (mayúsculas y números sin caracteres ambiguos).
+- Usuario (identificador interno) derivado del mail empresarial (o personal, o el nombre). Cada empleado recibe además un token fijo de acceso al portal.
 
 ### Generar el JSON con una IA
 
@@ -209,16 +209,16 @@ Al arrancar por primera vez, si existe la carpeta antigua `hipertronics-usuarios
 
 ### Esquema y versiones
 
-Todavía no hay historial de migraciones: el esquema es único (`PRAGMA user_version = 3`). Si la app encuentra una base de datos de una versión anterior, **la recrea** al arrancar. Haz copia de `data.db` antes de actualizar si contiene datos que quieras conservar.
+Todavía no hay historial de migraciones: el esquema es único (`PRAGMA user_version = 7`). Si la app encuentra una base de datos de una versión anterior, **la recrea** al arrancar. Haz copia de `data.db` antes de actualizar si contiene datos que quieras conservar.
 
 ## Seguridad
 
-- Contraseñas con **Argon2id**; el login del portal verifica el hash.
-- Se guarda también una copia en texto plano de cada contraseña para que el admin pueda consultarla y copiarla desde la ficha. **Quien acceda a `data.db` accede a esas contraseñas**; la carpeta de datos se crea con permisos `0700`.
+- Acceso al portal por **token personal fijo** de 128 bits (32 caracteres hex). Se guarda su hash SHA-256 para resolver el enlace y una copia en texto plano para mostrarlo y compartirlo desde la ficha. **Quien acceda a `data.db` accede a esos tokens**; la carpeta de datos se crea con permisos `0700`.
+- Regenerar el token invalida el enlace anterior y cierra las sesiones del empleado; un empleado deshabilitado no puede entrar por su enlace.
+- El enlace personal solo resuelve mientras se comparte. Un token inválido recibe una página genérica sin revelar si el empleado existe.
 - Tokens de sesión guardados como hash SHA-256.
 - Cookies `HttpOnly`, `SameSite=Lax` y `Secure` bajo HTTPS.
-- CSRF en login, perfil, documentos y logout.
-- Rate limit de login por IP + usuario.
+- CSRF en perfil, documentos, cargas, roles y logout.
 - Validación real de imágenes (JPEG/PNG/WebP) y límite de 6 MB.
 - Los documentos de identidad no se sirven por el portal y no aparecen en la lista del empleado.
 - El portal escucha solo en `127.0.0.1`; la única entrada pública es cloudflared.
@@ -243,7 +243,7 @@ gestion-empleados/
 ├── version.go                  # lee la versión única desde build/config.yml
 ├── internal/
 │   ├── app/                    # resolución del directorio de datos y migración inicial
-│   ├── auth/                   # Argon2id, tokens, generador, rate limit
+│   ├── auth/                   # tokens de sesión y tokens personales del portal
 │   ├── importer/               # parseo y validación del JSON (sin DB)
 │   ├── model/                  # tipos compartidos + catálogo de documentos y campos
 │   ├── notify/                 # textos y creación de notificaciones
@@ -254,8 +254,8 @@ gestion-empleados/
 │   └── tunnel/                 # cloudflared, detección, túneles y verificación
 ├── frontend/src/app/
 │   ├── pages/users/            # listado e importador JSON
-│   ├── pages/user-detail/      # ficha, documentos, cargas y credenciales
-│   ├── pages/share/            # configuración del portal y enlace
+│   ├── pages/user-detail/      # ficha, documentos, cargas y enlace del portal
+│   ├── pages/share/            # configuración del portal, túnel y URL base
 │   ├── pages/pending/          # vista «quién debe qué»
 │   ├── pages/notifications/    # bandeja del admin
 │   └── components/
@@ -272,14 +272,14 @@ cd frontend && npx ng test --watch=false
 cd frontend && npx ng build
 ```
 
-Se prueba: importación única con JSON, cédula/pasaporte obligatorios, cargas familiares, duplicados, fechas inválidas, campos desconocidos, política del portal, actualización de perfil permitida/ignorada, captura con validación de imagen y CSRF, versionado de documentos (pendiente, vigente, historial, rechazo y solicitud de actualización), ocultamiento de documentos al empleado, notificaciones (creación, dedupe, lecturas, aislamiento por usuario y migración aditiva) y recreación del esquema antiguo.
+Se prueba: importación única con JSON, cédula/pasaporte obligatorios, cargas familiares, duplicados, fechas inválidas, campos desconocidos, política del portal, actualización de perfil permitida/ignorada, captura con validación de imagen y CSRF, acceso por enlace personal (válido, inválido, deshabilitado o sin compartir), regeneración de token con cierre de sesiones, versionado de documentos (pendiente, vigente, historial, rechazo y solicitud de actualización), ocultamiento de documentos al empleado, notificaciones (creación, dedupe, lecturas, aislamiento por usuario y migración aditiva) y recreación del esquema antiguo.
 
-Prueba manual recomendada: abrir el enlace compartido desde el móvil, capturar los cuatro documentos, aprobar/rechazar desde la ficha y comprobar que el empleado no puede descargarlos.
+Prueba manual recomendada: abrir el enlace personal del empleado desde el móvil, capturar los cuatro documentos, aprobar/rechazar desde la ficha y comprobar que el empleado no puede descargarlos.
 
 ## Limitaciones actuales
 
 - La importación inicial es global y única; para rehacerla hay que borrar la base de datos.
-- Sin recuperación de contraseña por email: el admin la consulta o la resetea.
+- Sin autenticación adicional: quien tenga el enlace personal entra como ese empleado; si se filtra, hay que regenerarlo desde la ficha.
 - Sin cifrado de la base de datos local ni de las imágenes de identidad.
 - Sin modo headless 24/7.
 - El portal requiere HTMX y JavaScript local para la cámara.

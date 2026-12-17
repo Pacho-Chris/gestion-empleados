@@ -6,7 +6,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Pacho-Chris/gestion-empleados/internal/auth"
 	"github.com/Pacho-Chris/gestion-empleados/internal/model"
 	"github.com/Pacho-Chris/gestion-empleados/internal/storage"
 	"github.com/Pacho-Chris/gestion-empleados/internal/store"
@@ -44,7 +43,6 @@ type UserInput struct {
 	City             string
 	OfficeAddress    string
 	Notes            string
-	Password         string
 }
 
 var validRelationships = map[string]bool{
@@ -71,63 +69,49 @@ func (s *UserService) Get(id int64) (model.User, error) {
 	return s.store.GetUser(id)
 }
 
-func (s *UserService) Create(in UserInput) (model.CreatedUser, error) {
+func (s *UserService) Create(in UserInput) (model.User, error) {
 	in.Username = normalizeUsername(in.Username)
 	if err := validateUsername(in.Username); err != nil {
-		return model.CreatedUser{}, err
+		return model.User{}, err
 	}
 	if strings.TrimSpace(in.FullName) == "" {
-		return model.CreatedUser{}, fmt.Errorf("escribe al menos un nombre")
+		return model.User{}, fmt.Errorf("escribe al menos un nombre")
 	}
 	cedula, passport := strings.TrimSpace(in.CedulaNumber), strings.TrimSpace(in.PassportNumber)
 	if cedula == "" {
-		return model.CreatedUser{}, fmt.Errorf("el número de cédula es obligatorio")
+		return model.User{}, fmt.Errorf("el número de cédula es obligatorio")
 	}
 	if passport == "" {
-		return model.CreatedUser{}, fmt.Errorf("el número de pasaporte es obligatorio")
+		return model.User{}, fmt.Errorf("el número de pasaporte es obligatorio")
 	}
 	exists, err := s.store.UsernameExists(in.Username, 0)
 	if err != nil {
-		return model.CreatedUser{}, err
+		return model.User{}, err
 	}
 	if exists {
-		return model.CreatedUser{}, fmt.Errorf("el usuario %q ya existe", in.Username)
+		return model.User{}, fmt.Errorf("el usuario %q ya existe", in.Username)
 	}
 	cedulaExists, err := s.store.CedulaExists(cedula, 0)
 	if err != nil {
-		return model.CreatedUser{}, err
+		return model.User{}, err
 	}
 	if cedulaExists {
-		return model.CreatedUser{}, fmt.Errorf("ya existe un empleado con la cédula %q", cedula)
+		return model.User{}, fmt.Errorf("ya existe un empleado con la cédula %q", cedula)
 	}
 	passportExists, err := s.store.PassportExists(passport, 0)
 	if err != nil {
-		return model.CreatedUser{}, err
+		return model.User{}, err
 	}
 	if passportExists {
-		return model.CreatedUser{}, fmt.Errorf("ya existe un empleado con el pasaporte %q", passport)
+		return model.User{}, fmt.Errorf("ya existe un empleado con el pasaporte %q", passport)
 	}
 
-	password := in.Password
-	if password == "" {
-		password, err = auth.GeneratePassword()
-		if err != nil {
-			return model.CreatedUser{}, err
-		}
-	}
-	if len(password) < auth.MinPasswordLength {
-		return model.CreatedUser{}, fmt.Errorf("la contraseña debe tener al menos %d caracteres", auth.MinPasswordLength)
-	}
-	hash, err := auth.HashPassword(password)
+	user, err := s.store.CreateUser(newUserFromInput(in))
 	if err != nil {
-		return model.CreatedUser{}, err
-	}
-	user, err := s.store.CreateUser(newUserFromInput(in, hash, password))
-	if err != nil {
-		return model.CreatedUser{}, err
+		return model.User{}, err
 	}
 	_ = s.store.AddAudit("admin", "user.create", "user", user.Username)
-	return model.CreatedUser{User: user, Password: password}, nil
+	return user, nil
 }
 
 func (s *UserService) Update(id int64, in UserInput) (model.User, error) {
@@ -206,42 +190,6 @@ func (s *UserService) Update(id int64, in UserInput) (model.User, error) {
 	return s.store.GetUser(id)
 }
 
-func (s *UserService) ResetPassword(id int64) (model.ResetPasswordResult, error) {
-	user, err := s.store.GetUser(id)
-	if err != nil {
-		return model.ResetPasswordResult{}, err
-	}
-	password, err := auth.GeneratePassword()
-	if err != nil {
-		return model.ResetPasswordResult{}, err
-	}
-	hash, err := auth.HashPassword(password)
-	if err != nil {
-		return model.ResetPasswordResult{}, err
-	}
-	if err := s.store.UpdatePassword(id, hash, password); err != nil {
-		return model.ResetPasswordResult{}, err
-	}
-	_ = s.store.DeleteSessionsForUser(id)
-	_ = s.store.AddAudit("admin", "user.password_reset", "user", user.Username)
-	return model.ResetPasswordResult{Password: password}, nil
-}
-
-// RevealPassword returns the stored portal credentials. The admin can view
-// them at any time, so there is no need to reset the password.
-func (s *UserService) RevealPassword(id int64) (model.PortalCredentials, error) {
-	user, err := s.store.GetUser(id)
-	if err != nil {
-		return model.PortalCredentials{}, err
-	}
-	password, err := s.store.GetPasswordPlain(id)
-	if err != nil {
-		return model.PortalCredentials{}, err
-	}
-	_ = s.store.AddAudit("admin", "user.credentials_view", "user", user.Username)
-	return model.PortalCredentials{Username: user.Username, Password: password}, nil
-}
-
 func (s *UserService) SetStatus(id int64, status string) error {
 	if status != model.StatusActive && status != model.StatusDisabled {
 		return fmt.Errorf("estado no válido")
@@ -273,11 +221,7 @@ func (s *UserService) Delete(id int64) error {
 	return nil
 }
 
-func (s *UserService) GeneratePassword() (string, error) {
-	return auth.GeneratePassword()
-}
-
-func newUserFromInput(in UserInput, hash, password string) store.NewUser {
+func newUserFromInput(in UserInput) store.NewUser {
 	return store.NewUser{
 		Username:         in.Username,
 		FullName:         strings.TrimSpace(in.FullName),
@@ -308,8 +252,6 @@ func newUserFromInput(in UserInput, hash, password string) store.NewUser {
 		City:             strings.TrimSpace(in.City),
 		OfficeAddress:    strings.TrimSpace(in.OfficeAddress),
 		Notes:            strings.TrimSpace(in.Notes),
-		PasswordHash:     hash,
-		PasswordPlain:    password,
 	}
 }
 

@@ -17,10 +17,6 @@ var (
 	ErrRoleLocked      = errors.New("el rol de ese mes ya está aprobado y bloqueado; no se puede modificar")
 )
 
-// schemaVersion identifies the current schema. Versions 3-5 are migrated in
-// place; older schemas are recreated as before.
-const schemaVersion = 6
-
 type Store struct {
 	db *sql.DB
 }
@@ -55,8 +51,6 @@ type NewUser struct {
 	City             string
 	OfficeAddress    string
 	Notes            string
-	PasswordHash     string
-	PasswordPlain    string
 }
 
 type NewDependent struct {
@@ -90,11 +84,11 @@ type PortalProfileUpdate struct {
 	EmergencyPhone *string
 }
 
-type Credentials struct {
-	ID           int64
-	Username     string
-	PasswordHash string
-	Status       string
+type PortalAccess struct {
+	UserID   int64
+	Username string
+	FullName string
+	Status   string
 }
 
 type SessionInfo struct {

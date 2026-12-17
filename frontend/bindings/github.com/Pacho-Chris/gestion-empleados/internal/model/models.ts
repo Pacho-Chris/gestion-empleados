@@ -35,15 +35,6 @@ export interface Catalog {
 }
 
 /**
- * CreatedUser is returned when the admin creates an account. Password is
- * shown exactly once.
- */
-export interface CreatedUser {
-    "User": User;
-    "Password": string;
-}
-
-/**
  * Dependent is a family member registered under an employee (the "Cargas"
  * section of the ficha).
  */
@@ -320,12 +311,19 @@ export interface PendingOverview {
 }
 
 /**
- * PortalCredentials is the admin-only view of an employee's portal access.
- * Password is the stored plaintext copy, so the admin can always copy it.
+ * PortalLink is one employee's fixed portal access token and the link
+ * composed with the current base URL. URL is empty when no base URL is
+ * available (for example a quick tunnel that is not currently sharing).
  */
-export interface PortalCredentials {
+export interface PortalLink {
+    "UserID": number;
+    "FullName": string;
     "Username": string;
-    "Password": string;
+    "Phone": string;
+    "Status": string;
+    "Token": string;
+    "Path": string;
+    "URL": string;
 }
 
 /**
@@ -335,13 +333,6 @@ export interface PortalCredentials {
 export interface PortalPolicy {
     "EditableFields": string[] | null;
     "UpdatedAt": string;
-}
-
-/**
- * ResetPasswordResult is returned after generating a new password.
- */
-export interface ResetPasswordResult {
-    "Password": string;
 }
 
 /**
@@ -389,9 +380,9 @@ export interface TunnelSettings {
 }
 
 /**
- * User is the admin-facing representation of an employee. It never contains
- * password material: plaintext passwords are only returned by an explicit
- * admin action.
+ * User is the admin-facing representation of an employee. Portal access is
+ * granted through a fixed personal token, which is exposed only by the share
+ * overview, never by general user listings.
  */
 export interface User {
     "ID": number;

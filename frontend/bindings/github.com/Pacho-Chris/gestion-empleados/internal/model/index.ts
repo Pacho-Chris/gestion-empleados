@@ -9,7 +9,6 @@ export {
 
 export type {
     Catalog,
-    CreatedUser,
     Dependent,
     DependentDocument,
     DependentInput,
@@ -26,9 +25,8 @@ export type {
     PendingEmployee,
     PendingItem,
     PendingOverview,
-    PortalCredentials,
+    PortalLink,
     PortalPolicy,
-    ResetPasswordResult,
     ShareState,
     TunnelBinaryStatus,
     TunnelConfigInput,

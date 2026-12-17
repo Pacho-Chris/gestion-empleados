@@ -1,14 +1,17 @@
 package store
 
 import (
-	"database/sql"
 	"log"
 )
+
+// schemaVersion identifies the current schema. Older schemas are recreated
+// from scratch.
+const schemaVersion = 7
 
 func (s *Store) migrate() error {
 	var version int
 	_ = s.db.QueryRow(`PRAGMA user_version`).Scan(&version)
-	if version != 0 && version != 3 && version != 4 && version != 5 && version != schemaVersion {
+	if version != 0 && version != schemaVersion {
 		log.Printf("store: esquema antiguo (v%d), recreando base de datos", version)
 		if _, err := s.db.Exec(`
 			DROP TABLE IF EXISTS employee_roles;
@@ -57,8 +60,8 @@ CREATE TABLE IF NOT EXISTS users (
 	city              TEXT NOT NULL DEFAULT '',
 	office_address    TEXT NOT NULL DEFAULT '',
 	notes             TEXT NOT NULL DEFAULT '',
-	password_hash     TEXT NOT NULL,
-	password_plain    TEXT NOT NULL DEFAULT '',
+	portal_token_hash TEXT NOT NULL DEFAULT '',
+	portal_token      TEXT NOT NULL DEFAULT '',
 	status            TEXT NOT NULL DEFAULT 'active',
 	created_at        INTEGER NOT NULL,
 	updated_at        INTEGER NOT NULL
@@ -67,6 +70,7 @@ CREATE TABLE IF NOT EXISTS users (
 CREATE UNIQUE INDEX IF NOT EXISTS idx_users_cedula ON users(cedula_number) WHERE cedula_number <> '';
 CREATE UNIQUE INDEX IF NOT EXISTS idx_users_passport ON users(passport_number) WHERE passport_number <> '';
 CREATE INDEX IF NOT EXISTS idx_users_name ON users(full_name COLLATE NOCASE);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_users_portal_token ON users(portal_token_hash) WHERE portal_token_hash <> '';
 
 CREATE TABLE IF NOT EXISTS dependents (
 	id            INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -205,54 +209,9 @@ CREATE INDEX IF NOT EXISTS idx_notifications_admin ON notifications(audience, re
 CREATE INDEX IF NOT EXISTS idx_notifications_user ON notifications(user_id, read_at, created_at);
 CREATE INDEX IF NOT EXISTS idx_notifications_dedupe ON notifications(audience, user_id, dedupe_key, read_at);
 
-PRAGMA user_version = 6;
+PRAGMA user_version = 7;
 `); err != nil {
 		return err
-	}
-	if err := s.ensureDependentBackColumns(); err != nil {
-		return err
-	}
-	return nil
-}
-
-// ensureDependentBackColumns upgrades version 5 databases in place adding the
-// reverse-side columns to dependent_documents.
-func (s *Store) ensureDependentBackColumns() error {
-	rows, err := s.db.Query(`PRAGMA table_info(dependent_documents)`)
-	if err != nil {
-		return err
-	}
-	existing := map[string]bool{}
-	for rows.Next() {
-		var cid int
-		var name, colType string
-		var notNull, pk int
-		var dflt sql.NullString
-		if err := rows.Scan(&cid, &name, &colType, &notNull, &dflt, &pk); err != nil {
-			rows.Close()
-			return err
-		}
-		existing[name] = true
-	}
-	if err := rows.Err(); err != nil {
-		rows.Close()
-		return err
-	}
-	rows.Close()
-	columns := []struct{ name, ddl string }{
-		{"back_stored_name", "TEXT NOT NULL DEFAULT ''"},
-		{"back_original_name", "TEXT NOT NULL DEFAULT ''"},
-		{"back_mime", "TEXT NOT NULL DEFAULT ''"},
-		{"back_size", "INTEGER NOT NULL DEFAULT 0"},
-		{"back_sha256", "TEXT NOT NULL DEFAULT ''"},
-	}
-	for _, col := range columns {
-		if existing[col.name] {
-			continue
-		}
-		if _, err := s.db.Exec(`ALTER TABLE dependent_documents ADD COLUMN ` + col.name + ` ` + col.ddl); err != nil {
-			return err
-		}
 	}
 	return nil
 }

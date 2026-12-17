@@ -29,7 +29,7 @@ func TestNotificationsCRUDAndDedupe(t *testing.T) {
 	}
 	defer st.Close()
 
-	user, err := st.CreateUser(NewUser{Username: "ana", FullName: "Ana Pérez", PasswordHash: "x"})
+	user, err := st.CreateUser(NewUser{Username: "ana", FullName: "Ana Pérez"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -135,7 +135,7 @@ func TestNotificationsCascadeWithUser(t *testing.T) {
 	}
 	defer st.Close()
 
-	user, err := st.CreateUser(NewUser{Username: "ana", FullName: "Ana Pérez", PasswordHash: "x"})
+	user, err := st.CreateUser(NewUser{Username: "ana", FullName: "Ana Pérez"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -166,7 +166,7 @@ func TestNotificationsTableIsAdditive(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := st.CreateUser(NewUser{Username: "ana", FullName: "Ana Pérez", PasswordHash: "x"}); err != nil {
+	if _, err := st.CreateUser(NewUser{Username: "ana", FullName: "Ana Pérez"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.Close(); err != nil {

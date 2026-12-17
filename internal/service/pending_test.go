@@ -71,7 +71,7 @@ func TestPendingOverviewDocumentsTemplatesAndRoles(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := users.SetStatus(married.User.ID, model.StatusDisabled); err != nil {
+	if err := users.SetStatus(married.ID, model.StatusDisabled); err != nil {
 		t.Fatal(err)
 	}
 
@@ -83,13 +83,13 @@ func TestPendingOverviewDocumentsTemplatesAndRoles(t *testing.T) {
 		t.Fatal("overview period is empty")
 	}
 
-	ana := findPendingEmployee(t, overview, single.User.ID)
+	ana := findPendingEmployee(t, overview, single.ID)
 	if !ana.PortalAccess {
 		t.Fatal("active employee should have portal access")
 	}
 	for _, def := range model.DocumentCatalog {
 		item, ok := findPendingItem(ana, model.PendingKindDocument, def.Key)
-		want := def.IsRequiredFor(single.User)
+		want := def.IsRequiredFor(single)
 		if want && (!ok || item.Status != model.PendingStatusMissing) {
 			t.Fatalf("single employee document %s = %+v (found=%v), want missing", def.Key, item, ok)
 		}
@@ -105,7 +105,7 @@ func TestPendingOverviewDocumentsTemplatesAndRoles(t *testing.T) {
 		t.Fatalf("missing role item = %+v (found=%v)", roleItem, ok)
 	}
 
-	luis := findPendingEmployee(t, overview, married.User.ID)
+	luis := findPendingEmployee(t, overview, married.ID)
 	if luis.PortalAccess {
 		t.Fatal("disabled employee should not have portal access")
 	}
@@ -115,16 +115,16 @@ func TestPendingOverviewDocumentsTemplatesAndRoles(t *testing.T) {
 
 	// Approved required documents and an approved role leave the employee with
 	// no obligations.
-	uploadAllRequiredDocs(t, files, single.User)
+	uploadAllRequiredDocs(t, files, single)
 	pdf := base64.StdEncoding.EncodeToString([]byte("%PDF-1.4 fake"))
-	if _, err := users.UploadRole(single.User.ID, overview.Period, "rol.pdf", pdf); err != nil {
+	if _, err := users.UploadRole(single.ID, overview.Period, "rol.pdf", pdf); err != nil {
 		t.Fatal(err)
 	}
 	overview, err = users.PendingOverview()
 	if err != nil {
 		t.Fatal(err)
 	}
-	ana = findPendingEmployee(t, overview, single.User.ID)
+	ana = findPendingEmployee(t, overview, single.ID)
 	if len(ana.Items) != 0 {
 		t.Fatalf("complete employee still has items: %+v", ana.Items)
 	}
@@ -142,7 +142,7 @@ func TestPendingOverviewPendingAndRejectedDocuments(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	userID := created.User.ID
+	userID := created.ID
 
 	// Admin uploads a current passport, then the employee stages a replacement.
 	jpeg := []byte{0xFF, 0xD8, 0xFF, 0xDB, 0x00, 0x01}
@@ -214,7 +214,7 @@ func TestPendingOverviewDependents(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	userID := created.User.ID
+	userID := created.ID
 	dep, err := st.CreateDependent(userID, store.NewDependent{
 		FullName:     "Hijo Uno",
 		Relationship: model.RelationshipChild,

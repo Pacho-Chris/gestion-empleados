@@ -11,10 +11,10 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
-	"github.com/Pacho-Chris/gestion-empleados/internal/auth"
 	"github.com/Pacho-Chris/gestion-empleados/internal/model"
 	"github.com/Pacho-Chris/gestion-empleados/internal/notify"
 	"github.com/Pacho-Chris/gestion-empleados/internal/portal"
@@ -26,6 +26,8 @@ var csrfPattern = regexp.MustCompile(`name="_csrf" value="([^"]+)"`)
 
 // minimal PNG magic bytes are enough for http.DetectContentType.
 var pngBytes = []byte{0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D}
+
+var testTokens sync.Map
 
 func setup(t *testing.T) (*portal.Server, *httptest.Server, *store.Store, int64) {
 	t.Helper()
@@ -42,19 +44,18 @@ func setup(t *testing.T) (*portal.Server, *httptest.Server, *store.Store, int64)
 		t.Fatal(err)
 	}
 
-	hash, err := auth.HashPassword("secret123")
-	if err != nil {
-		t.Fatal(err)
-	}
 	user, err := st.CreateUser(store.NewUser{
 		Username:       "juan.perez",
 		FullName:       "Juan Pérez",
 		CedulaNumber:   "0102030405",
 		PassportNumber: "AB123456",
-		PasswordHash:   hash,
 	})
 	if err != nil {
 		t.Fatal(err)
+	}
+	links, err := st.ListPortalLinks()
+	if err != nil || len(links) != 1 {
+		t.Fatalf("portal links = %+v, err = %v", links, err)
 	}
 
 	p, err := portal.New(st, stg, "127.0.0.1:0")
@@ -64,7 +65,11 @@ func setup(t *testing.T) (*portal.Server, *httptest.Server, *store.Store, int64)
 	p.SetNotifier(notify.New(st))
 	p.SetSharing(true)
 	srv := httptest.NewServer(p.Handler())
-	t.Cleanup(srv.Close)
+	t.Cleanup(func() {
+		testTokens.Delete(srv.URL)
+		srv.Close()
+	})
+	testTokens.Store(srv.URL, links[0].Token)
 	return p, srv, st, user.ID
 }
 
@@ -98,27 +103,19 @@ func getBody(t *testing.T, client *http.Client, target string) (int, string) {
 
 func login(t *testing.T, client *http.Client, base string) string {
 	t.Helper()
-	code, body := getBody(t, client, base+"/")
-	if code != http.StatusOK || !strings.Contains(body, "Iniciar sesión") {
-		t.Fatalf("login page: code=%d body=%s", code, body)
+	value, ok := testTokens.Load(base)
+	if !ok {
+		t.Fatal("test portal token not registered")
 	}
-	match := csrfPattern.FindStringSubmatch(body)
-	if len(match) != 2 {
-		t.Fatal("csrf token not found in login page")
-	}
-	resp, err := client.PostForm(base+"/login", url.Values{
-		"_csrf":    {match[1]},
-		"username": {"juan.perez"},
-		"password": {"secret123"},
-	})
+	resp, err := client.Get(base + "/portal/" + value.(string))
 	if err != nil {
 		t.Fatal(err)
 	}
 	resp.Body.Close()
-	if resp.StatusCode != http.StatusSeeOther {
-		t.Fatalf("login status = %d, want 303", resp.StatusCode)
+	if resp.StatusCode != http.StatusSeeOther || resp.Header.Get("Location") != "/portal" {
+		t.Fatalf("portal link status = %d location = %q, want 303 /portal", resp.StatusCode, resp.Header.Get("Location"))
 	}
-	return match[1]
+	return portalCSRF(t, client, base)
 }
 
 func portalCSRF(t *testing.T, client *http.Client, base string) string {
@@ -529,13 +526,11 @@ func TestPortalDependentDocumentUpload(t *testing.T) {
 	}
 
 	// Another employee cannot upload to this dependent.
-	hash, _ := auth.HashPassword("secret123")
 	other, err := st.CreateUser(store.NewUser{
 		Username:       "otro.usuario",
 		FullName:       "Otro Usuario",
 		CedulaNumber:   "9999999999",
 		PassportNumber: "ZZ999999",
-		PasswordHash:   hash,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -822,7 +817,7 @@ func TestPortalNotificationsPageAndOwnership(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	otherUser, err := st.CreateUser(store.NewUser{Username: "otro", FullName: "Otro Empleado", PasswordHash: "x"})
+	otherUser, err := st.CreateUser(store.NewUser{Username: "otro", FullName: "Otro Empleado"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -903,29 +898,56 @@ func TestPortalNotificationsPageAndOwnership(t *testing.T) {
 	}
 }
 
-func TestPortalRejectsBadPassword(t *testing.T) {
-	_, srv, _, _ := setup(t)
+func TestPortalLinkAccessRules(t *testing.T) {
+	p, srv, st, userID := setup(t)
 	client := newClient(t)
+	base := srv.URL
 
-	code, body := getBody(t, client, srv.URL+"/")
-	if code != http.StatusOK {
-		t.Fatal(code)
+	// The root page never offers a password login anymore.
+	code, body := getBody(t, client, base+"/")
+	if code != http.StatusOK || !strings.Contains(body, "enlace personal") || strings.Contains(body, "Iniciar sesión") || strings.Contains(body, `type="password"`) {
+		t.Fatalf("root page: code=%d body=%s", code, body)
 	}
-	match := csrfPattern.FindStringSubmatch(body)
-	if len(match) != 2 {
-		t.Fatal("csrf not found")
+
+	// Unknown or malformed tokens show a generic invalid-link page.
+	for _, token := range []string{"00000000000000000000000000000000", "no-es-un-token", strings.Repeat("z", 32)} {
+		code, body = getBody(t, client, base+"/portal/"+token)
+		if code != http.StatusNotFound || !strings.Contains(body, "Enlace no válido") {
+			t.Fatalf("token %q: code=%d body=%s", token, code, body)
+		}
 	}
-	resp, err := client.PostForm(srv.URL+"/login", url.Values{
-		"_csrf":    {match[1]},
-		"username": {"juan.perez"},
-		"password": {"incorrecta"},
-	})
-	if err != nil {
+	if code, _ := getBody(t, client, base+"/portal"); code != http.StatusSeeOther {
+		t.Fatalf("portal without session code = %d, want 303", code)
+	}
+
+	// A valid link does not work while the admin is not sharing.
+	value, _ := testTokens.Load(base)
+	p.SetSharing(false)
+	code, body = getBody(t, client, base+"/portal/"+value.(string))
+	if code != http.StatusOK || !strings.Contains(body, "Acceso no habilitado") {
+		t.Fatalf("not sharing: code=%d body=%s", code, body)
+	}
+	p.SetSharing(true)
+
+	// A disabled employee's valid link stops working.
+	if err := st.SetUserStatus(userID, model.StatusDisabled); err != nil {
 		t.Fatal(err)
 	}
-	resp.Body.Close()
-	if resp.StatusCode != http.StatusUnauthorized {
-		t.Fatalf("bad password status = %d, want 401", resp.StatusCode)
+	code, body = getBody(t, client, base+"/portal/"+value.(string))
+	if code != http.StatusNotFound || !strings.Contains(body, "Enlace no válido") {
+		t.Fatalf("disabled user link: code=%d body=%s", code, body)
+	}
+	if err := st.SetUserStatus(userID, model.StatusActive); err != nil {
+		t.Fatal(err)
+	}
+
+	// A regenerated token invalidates the previous link.
+	if err := st.SetPortalToken(userID, "0123456789abcdef0123456789abcdef", "hash"); err != nil {
+		t.Fatal(err)
+	}
+	code, _ = getBody(t, client, base+"/portal/"+value.(string))
+	if code != http.StatusNotFound {
+		t.Fatalf("old token after regeneration code = %d, want 404", code)
 	}
 }
 
@@ -934,7 +956,7 @@ func TestClosedPortalDoesNotShowLogin(t *testing.T) {
 	p.SetSharing(false)
 	client := newClient(t)
 	code, body := getBody(t, client, srv.URL+"/")
-	if code != http.StatusOK || strings.Contains(body, "Iniciar sesión") {
+	if code != http.StatusOK || !strings.Contains(body, "Acceso no habilitado") || strings.Contains(body, "Iniciar sesión") {
 		t.Fatalf("closed portal: code=%d body=%s", code, body)
 	}
 }

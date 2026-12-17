@@ -81,7 +81,7 @@ export class Share implements OnInit, OnDestroy {
     void this.loadTunnel();
 
     this.stopShareEvents = Events.On(ShareStateEvent, (event) => {
-      this.share.set(event.data)
+      this.share.set(event.data);
     })
   }
 

@@ -13,7 +13,7 @@ import * as model$0 from "../model/models.js";
 // @ts-ignore: Unused imports
 import * as $models from "./models.js";
 
-export function Create($in: $models.UserInput): $CancellablePromise<model$0.CreatedUser> {
+export function Create($in: $models.UserInput): $CancellablePromise<model$0.User> {
     return $Call.ByID(997430120, $in);
 }
 
@@ -39,10 +39,6 @@ export function ExportDependentDocument(id: number, side: string): $CancellableP
 
 export function ExportRoleDocument(id: number): $CancellablePromise<string> {
     return $Call.ByID(3722329239, id);
-}
-
-export function GeneratePassword(): $CancellablePromise<string> {
-    return $Call.ByID(4073629610);
 }
 
 export function Get(id: number): $CancellablePromise<model$0.User> {
@@ -76,18 +72,6 @@ export function OpenRoleDocument(id: number): $CancellablePromise<void> {
  */
 export function PendingOverview(): $CancellablePromise<model$0.PendingOverview> {
     return $Call.ByID(4284947840);
-}
-
-export function ResetPassword(id: number): $CancellablePromise<model$0.ResetPasswordResult> {
-    return $Call.ByID(4131722538, id);
-}
-
-/**
- * RevealPassword returns the stored portal credentials. The admin can view
- * them at any time, so there is no need to reset the password.
- */
-export function RevealPassword(id: number): $CancellablePromise<model$0.PortalCredentials> {
-    return $Call.ByID(349233580, id);
 }
 
 export function ReviewDependentDocument(id: number, status: string, note: string): $CancellablePromise<model$0.DependentDocument> {

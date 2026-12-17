@@ -46,7 +46,7 @@ var (
 )
 
 // BuildFichaPDF renders an employee ficha with personal and employment data
-// plus the profile photo. Dependents, documents and portal credentials are
+// plus the profile photo. Dependents, documents and portal access links are
 // intentionally excluded.
 func BuildFichaPDF(user model.User, photo []byte) ([]byte, error) {
 	customFonts, err := fontrepository.New().
