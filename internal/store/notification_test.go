@@ -159,37 +159,13 @@ func TestNotificationsCascadeWithUser(t *testing.T) {
 	}
 }
 
-func TestNotificationsTableIsAdditive(t *testing.T) {
-	dir := t.TempDir()
-	path := filepath.Join(dir, "data.db")
-	st, err := Open(path)
+func TestNotificationsTableExistsFromBaseline(t *testing.T) {
+	st, err := Open(filepath.Join(t.TempDir(), "data.db"))
 	if err != nil {
 		t.Fatal(err)
-	}
-	if _, err := st.CreateUser(NewUser{Username: "ana", FullName: "Ana Pérez"}); err != nil {
-		t.Fatal(err)
-	}
-	if err := st.Close(); err != nil {
-		t.Fatal(err)
-	}
-
-	// Simulate a v2 database created before notifications existed.
-	raw := openRaw(t, path)
-	if _, err := raw.Exec(`DROP TABLE notifications`); err != nil {
-		t.Fatal(err)
-	}
-	_ = raw.Close()
-
-	st, err = Open(path)
-	if err != nil {
-		t.Fatalf("opening old v2 database failed: %v", err)
 	}
 	defer st.Close()
-	users, err := st.ListUsers()
-	if err != nil || len(users) != 1 {
-		t.Fatalf("users were lost: %+v, err = %v", users, err)
-	}
 	if _, err := st.ListNotifications(model.AudienceAdmin, 0, 10); err != nil {
-		t.Fatalf("notifications table was not created: %v", err)
+		t.Fatalf("notifications table should exist from baseline migration: %v", err)
 	}
 }

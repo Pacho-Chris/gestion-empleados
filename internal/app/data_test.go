@@ -9,6 +9,7 @@ import (
 )
 
 func TestResolveDataDirMigratesLegacy(t *testing.T) {
+	t.Setenv(DataDirEnv, "")
 	base := t.TempDir()
 	legacy := filepath.Join(base, "hipertronics-usuarios")
 	if err := os.MkdirAll(legacy, 0o700); err != nil {
@@ -32,6 +33,7 @@ func TestResolveDataDirMigratesLegacy(t *testing.T) {
 }
 
 func TestResolveDataDirPrefersExistingTarget(t *testing.T) {
+	t.Setenv(DataDirEnv, "")
 	base := t.TempDir()
 	target := filepath.Join(base, brand.DataDir)
 	legacy := filepath.Join(base, "hipertronics-usuarios")
@@ -56,9 +58,19 @@ func TestResolveDataDirPrefersExistingTarget(t *testing.T) {
 }
 
 func TestResolveDataDirWithoutLegacy(t *testing.T) {
+	t.Setenv(DataDirEnv, "")
 	base := t.TempDir()
 	want := filepath.Join(base, brand.DataDir)
 	if got := ResolveDataDir(base); got != want {
 		t.Fatalf("ResolveDataDir = %q, want %q", got, want)
+	}
+}
+
+func TestResolveDataDirEnvOverride(t *testing.T) {
+	base := t.TempDir()
+	custom := filepath.Join(base, "gestion-empleados-dev")
+	t.Setenv(DataDirEnv, custom)
+	if got := ResolveDataDir(base); got != custom {
+		t.Fatalf("ResolveDataDir with override = %q, want %q", got, custom)
 	}
 }
