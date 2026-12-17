@@ -81,7 +81,6 @@ func TestOpenRejectsOlderSchemaWithoutModifying(t *testing.T) {
 			password_hash TEXT NOT NULL
 		);
 		INSERT INTO users (username, full_name, password_hash) VALUES ('viejo', 'Viejo', 'x');
-		PRAGMA user_version = 6;
 	`); err != nil {
 		t.Fatal(err)
 	}
@@ -90,9 +89,9 @@ func TestOpenRejectsOlderSchemaWithoutModifying(t *testing.T) {
 	st, err := Open(path)
 	if err == nil {
 		_ = st.Close()
-		t.Fatal("Open should reject older schemas instead of recreating them")
+		t.Fatal("Open should reject databases without schema_migrations instead of recreating them")
 	}
-	if !strings.Contains(err.Error(), "esquema antiguo") {
+	if !strings.Contains(err.Error(), "schema_migrations") {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
@@ -105,62 +104,9 @@ func TestOpenRejectsOlderSchemaWithoutModifying(t *testing.T) {
 	if err := raw.QueryRow(`SELECT COUNT(*) FROM users WHERE username = 'viejo'`).Scan(&count); err != nil || count != 1 {
 		t.Fatalf("legacy data was modified: count=%d err=%v", count, err)
 	}
-	var version int
-	if err := raw.QueryRow(`PRAGMA user_version`).Scan(&version); err != nil || version != 6 {
-		t.Fatalf("user_version was modified: %d err=%v", version, err)
-	}
 	var migrationTables int
 	if err := raw.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'schema_migrations'`).Scan(&migrationTables); err != nil || migrationTables != 0 {
 		t.Fatalf("legacy database should not get a migrations table: count=%d err=%v", migrationTables, err)
-	}
-}
-
-func TestOpenAdoptsCurrentLegacySchema(t *testing.T) {
-	dir := t.TempDir()
-	path := filepath.Join(dir, "data.db")
-
-	st, err := Open(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	user, err := st.CreateUser(NewUser{Username: "adoptado", FullName: "Usuario Adoptado"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	links, err := st.ListPortalLinks()
-	if err != nil || len(links) != 1 {
-		t.Fatalf("links = %+v, err = %v", links, err)
-	}
-	token := links[0].Token
-	if _, err := st.db.Exec(`DROP TABLE schema_migrations`); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := st.db.Exec(`PRAGMA user_version = 7`); err != nil {
-		t.Fatal(err)
-	}
-	if err := st.Close(); err != nil {
-		t.Fatal(err)
-	}
-
-	adopted, err := Open(path)
-	if err != nil {
-		t.Fatalf("Open should adopt the current pre-migrations schema: %v", err)
-	}
-	defer adopted.Close()
-	if _, err := adopted.GetUser(user.ID); err != nil {
-		t.Fatalf("existing user was lost: %v", err)
-	}
-	after, err := adopted.ListPortalLinks()
-	if err != nil || len(after) != 1 || after[0].Token != token {
-		t.Fatalf("existing token changed: before=%q after=%+v err=%v", token, after, err)
-	}
-	applied, err := adopted.ListAppliedMigrations()
-	if err != nil || len(applied) != 1 || applied[0].Version != 1 {
-		t.Fatalf("adopted migrations = %+v, err = %v", applied, err)
-	}
-	var legacyVersion int
-	if err := adopted.db.QueryRow(`PRAGMA user_version`).Scan(&legacyVersion); err != nil || legacyVersion != 0 {
-		t.Fatalf("legacy user_version should be reset to 0, got %d err=%v", legacyVersion, err)
 	}
 }
 

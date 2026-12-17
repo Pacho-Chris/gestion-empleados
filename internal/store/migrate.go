@@ -243,19 +243,7 @@ func (s *Store) migrate() error {
 
 	if !migrationTableExists {
 		if existingSchema {
-			ok, err := s.hasCurrentSchema(ctx)
-			if err != nil {
-				return err
-			}
-			if !ok {
-				var version int
-				_ = s.db.QueryRowContext(ctx, `PRAGMA user_version`).Scan(&version)
-				return fmt.Errorf("store: la base de datos usa un esquema antiguo (user_version=%d) no soportado; no se modificó. Si es una base de pruebas, elimina data.db", version)
-			}
-			if err := s.adoptBaseline(ctx); err != nil {
-				return err
-			}
-			return nil
+			return fmt.Errorf("store: la base de datos no tiene la tabla schema_migrations y contiene tablas; no se modificó. Si es una base de pruebas o anterior a las migraciones, elimina data.db")
 		}
 		if _, err := s.db.ExecContext(ctx, migrationTableSQL); err != nil {
 			return err
@@ -309,59 +297,6 @@ func (s *Store) tableNames(ctx context.Context) (map[string]bool, error) {
 		tables[name] = true
 	}
 	return tables, rows.Err()
-}
-
-// hasCurrentSchema identifies databases created before schema_migrations
-// existed (0.2.0) so they can be adopted as migration 1 without touching
-// their rows.
-func (s *Store) hasCurrentSchema(ctx context.Context) (bool, error) {
-	rows, err := s.db.QueryContext(ctx, `PRAGMA table_info(users)`)
-	if err != nil {
-		return false, err
-	}
-	defer rows.Close()
-
-	columns := map[string]bool{}
-	for rows.Next() {
-		var cid, notNull, pk int
-		var name, colType string
-		var dflt sql.NullString
-		if err := rows.Scan(&cid, &name, &colType, &notNull, &dflt, &pk); err != nil {
-			return false, err
-		}
-		columns[name] = true
-	}
-	if err := rows.Err(); err != nil {
-		return false, err
-	}
-	return columns["portal_token_hash"] && columns["portal_token"], nil
-}
-
-func (s *Store) adoptBaseline(ctx context.Context) error {
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = tx.Rollback() }()
-
-	if _, err := tx.ExecContext(ctx, migrationTableSQL); err != nil {
-		return err
-	}
-	first := migrations[0]
-	if _, err := tx.ExecContext(ctx, `INSERT INTO schema_migrations (version, name, applied_at) VALUES (?, ?, ?)`,
-		first.version, first.name, time.Now().Unix()); err != nil {
-		return err
-	}
-	// Leave the legacy PRAGMA at 0 so old binaries treat the database as
-	// "version 0" instead of an unknown schema they would destroy.
-	if _, err := tx.ExecContext(ctx, `PRAGMA user_version = 0`); err != nil {
-		return err
-	}
-	if err := tx.Commit(); err != nil {
-		return err
-	}
-	log.Printf("store: base existente adoptada como migración %d (%s)", first.version, first.name)
-	return nil
 }
 
 // AppliedMigration is one row of schema_migrations shown in history and
