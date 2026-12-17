@@ -1,34 +1,41 @@
 package store
 
 import (
+	"context"
+	"database/sql"
+	"fmt"
 	"log"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+	"time"
 )
 
-// schemaVersion identifies the current schema. Older schemas are recreated
-// from scratch.
-const schemaVersion = 7
+// migration is one ordered schema change. Migrations are append-only: never
+// edit or reorder an applied migration; add a new one instead.
+type migration struct {
+	version int
+	name    string
+	apply   func(context.Context, *sql.Tx) error
+}
 
-func (s *Store) migrate() error {
-	var version int
-	_ = s.db.QueryRow(`PRAGMA user_version`).Scan(&version)
-	if version != 0 && version != schemaVersion {
-		log.Printf("store: esquema antiguo (v%d), recreando base de datos", version)
-		if _, err := s.db.Exec(`
-			DROP TABLE IF EXISTS employee_roles;
-			DROP TABLE IF EXISTS dependent_documents;
-			DROP TABLE IF EXISTS notifications;
-			DROP TABLE IF EXISTS dependents;
-			DROP TABLE IF EXISTS files;
-			DROP TABLE IF EXISTS sessions;
-			DROP TABLE IF EXISTS audit_events;
-			DROP TABLE IF EXISTS app_meta;
-			DROP TABLE IF EXISTS users;
-		`); err != nil {
-			return err
-		}
+func sqlMigration(query string) func(context.Context, *sql.Tx) error {
+	return func(ctx context.Context, tx *sql.Tx) error {
+		_, err := tx.ExecContext(ctx, query)
+		return err
 	}
+}
 
-	if _, err := s.db.Exec(`
+const migrationTableSQL = `CREATE TABLE IF NOT EXISTS schema_migrations (
+	version    INTEGER PRIMARY KEY,
+	name       TEXT NOT NULL,
+	applied_at INTEGER NOT NULL
+)`
+
+// baselineSchemaSQL is the initial schema. Future schema changes must be
+// appended to migrations as new versions, never applied by rebuilding.
+const baselineSchemaSQL = `
 CREATE TABLE IF NOT EXISTS users (
 	id                INTEGER PRIMARY KEY AUTOINCREMENT,
 	username          TEXT NOT NULL UNIQUE COLLATE NOCASE,
@@ -208,10 +215,210 @@ CREATE INDEX IF NOT EXISTS idx_audit_created ON audit_events(created_at);
 CREATE INDEX IF NOT EXISTS idx_notifications_admin ON notifications(audience, read_at, created_at);
 CREATE INDEX IF NOT EXISTS idx_notifications_user ON notifications(user_id, read_at, created_at);
 CREATE INDEX IF NOT EXISTS idx_notifications_dedupe ON notifications(audience, user_id, dedupe_key, read_at);
+`
 
-PRAGMA user_version = 7;
-`); err != nil {
+// migrations is the source of truth for schema changes. Append new versions;
+// never edit or remove an entry that has been released.
+var migrations = []migration{
+	{version: 1, name: "esquema_inicial", apply: sqlMigration(baselineSchemaSQL)},
+}
+
+const maxBackups = 3
+
+type appliedMigration struct {
+	version int
+	name    string
+}
+
+func (s *Store) migrate() error {
+	ctx := context.Background()
+
+	tables, err := s.tableNames(ctx)
+	if err != nil {
 		return err
 	}
+	migrationTableExists := tables["schema_migrations"]
+	delete(tables, "schema_migrations")
+	existingSchema := len(tables) > 0
+
+	if !migrationTableExists {
+		if existingSchema {
+			return fmt.Errorf("store: la base de datos no tiene la tabla schema_migrations y contiene tablas; no se modificó. Si es una base de pruebas o anterior a las migraciones, elimina data.db")
+		}
+		if _, err := s.db.ExecContext(ctx, migrationTableSQL); err != nil {
+			return err
+		}
+	}
+
+	applied, err := s.readAppliedMigrations(ctx)
+	if err != nil {
+		return err
+	}
+	pending, err := pendingMigrations(applied)
+	if err != nil {
+		return err
+	}
+	if len(pending) == 0 {
+		return nil
+	}
+
+	if existingSchema {
+		backup, err := s.backupDatabase()
+		if err != nil {
+			return fmt.Errorf("store: no se pudo crear la copia de seguridad antes de migrar: %w", err)
+		}
+		if backup != "" {
+			log.Printf("store: copia de seguridad creada en %s", backup)
+		}
+	}
+
+	for _, m := range pending {
+		if err := s.applyMigration(ctx, m); err != nil {
+			return err
+		}
+		log.Printf("store: migración %d (%s) aplicada", m.version, m.name)
+	}
 	return nil
+}
+
+func (s *Store) tableNames(ctx context.Context) (map[string]bool, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	tables := map[string]bool{}
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil, err
+		}
+		tables[name] = true
+	}
+	return tables, rows.Err()
+}
+
+// AppliedMigration is one row of schema_migrations shown in history and
+// used by tests to verify incremental upgrades.
+type AppliedMigration struct {
+	Version   int
+	Name      string
+	AppliedAt int64
+}
+
+// ListAppliedMigrations returns the schema migration history in order.
+func (s *Store) ListAppliedMigrations() ([]AppliedMigration, error) {
+	rows, err := s.db.Query(`SELECT version, name, applied_at FROM schema_migrations ORDER BY version ASC`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := make([]AppliedMigration, 0)
+	for rows.Next() {
+		var item AppliedMigration
+		if err := rows.Scan(&item.Version, &item.Name, &item.AppliedAt); err != nil {
+			return nil, err
+		}
+		out = append(out, item)
+	}
+	return out, rows.Err()
+}
+
+func (s *Store) readAppliedMigrations(ctx context.Context) ([]appliedMigration, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT version, name FROM schema_migrations ORDER BY version ASC`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	applied := make([]appliedMigration, 0)
+	for rows.Next() {
+		var item appliedMigration
+		if err := rows.Scan(&item.version, &item.name); err != nil {
+			return nil, err
+		}
+		applied = append(applied, item)
+	}
+	return applied, rows.Err()
+}
+
+func pendingMigrations(applied []appliedMigration) ([]migration, error) {
+	known := make(map[int]migration, len(migrations))
+	for _, m := range migrations {
+		known[m.version] = m
+	}
+	for _, item := range applied {
+		m, ok := known[item.version]
+		if !ok {
+			return nil, fmt.Errorf("store: la base de datos tiene la migración %d (%s), más nueva que esta versión de la aplicación; actualiza la app", item.version, item.name)
+		}
+		if m.name != item.name {
+			return nil, fmt.Errorf("store: la migración %d está registrada como %q pero la aplicación espera %q", item.version, item.name, m.name)
+		}
+	}
+	if len(applied) > len(migrations) {
+		return nil, fmt.Errorf("store: la base de datos tiene más migraciones de las conocidas por esta versión de la aplicación")
+	}
+	for i, item := range applied {
+		expected := migrations[i]
+		if item.version != expected.version || item.name != expected.name {
+			return nil, fmt.Errorf("store: migraciones aplicadas inconsistentes: se esperaba %d (%s) y se encontró %d (%s)",
+				expected.version, expected.name, item.version, item.name)
+		}
+	}
+	return migrations[len(applied):], nil
+}
+
+func (s *Store) applyMigration(ctx context.Context, m migration) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	if err := m.apply(ctx, tx); err != nil {
+		return fmt.Errorf("store: migración %d (%s) falló: %w", m.version, m.name, err)
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO schema_migrations (version, name, applied_at) VALUES (?, ?, ?)`,
+		m.version, m.name, time.Now().Unix()); err != nil {
+		return fmt.Errorf("store: no se pudo registrar la migración %d: %w", m.version, err)
+	}
+	return tx.Commit()
+}
+
+// backupDatabase writes a consistent SQLite snapshot next to the database
+// using VACUUM INTO and keeps the newest maxBackups snapshots.
+func (s *Store) backupDatabase() (string, error) {
+	if s.path == "" {
+		return "", nil
+	}
+	stamp := time.Now().Format("20060102-150405")
+	dest := s.path + ".bak-" + stamp
+	for i := 2; ; i++ {
+		if _, err := os.Stat(dest); os.IsNotExist(err) {
+			break
+		}
+		dest = fmt.Sprintf("%s.bak-%s-%d", s.path, stamp, i)
+	}
+	quoted := strings.ReplaceAll(dest, "'", "''")
+	if _, err := s.db.Exec(`VACUUM INTO '` + quoted + `'`); err != nil {
+		return "", err
+	}
+	s.pruneBackups()
+	return dest, nil
+}
+
+func (s *Store) pruneBackups() {
+	if s.path == "" {
+		return
+	}
+	matches, err := filepath.Glob(s.path + ".bak-*")
+	if err != nil || len(matches) <= maxBackups {
+		return
+	}
+	sort.Sort(sort.Reverse(sort.StringSlice(matches)))
+	for _, old := range matches[maxBackups:] {
+		_ = os.Remove(old)
+	}
 }

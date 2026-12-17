@@ -36,6 +36,8 @@ tasks:
 
   dev:
     summary: Runs the application in development mode
+    env:
+      GESTION_EMPLEADOS_DATA_DIR: '{{.HOME}}/.config/gestion-empleados-dev'
     cmds:
       - wails3 dev -config ./build/config.yml -port {{.VITE_PORT}}
 
