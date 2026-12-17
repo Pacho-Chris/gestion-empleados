@@ -53,6 +53,8 @@ wails3 task build    # binario de producción
 ./bin/gestion-empleados
 ```
 
+`wails3 task dev` usa `~/.config/gestion-empleados-dev` para los datos de desarrollo y no toca la base de la app instalada. Se puede cambiar con la variable `GESTION_EMPLEADOS_DATA_DIR`.
+
 ## Flujo de uso
 
 1. **Empleados → Importar fichas**: selecciona el `.json` generado con la plantilla.
@@ -198,6 +200,7 @@ En Linux:
 ```
 ~/.config/gestion-empleados/
 ├── data.db                  # SQLite: empleados, cargas, documentos, política, sesiones, auditoría
+├── data.db.bak-*            # copias automáticas antes de aplicar migraciones (se conservan las 3 últimas)
 ├── cloudflared-quick.yml    # configuración aislada del quick tunnel
 └── uploads/
     └── <userID>/            # documentos con nombre aleatorio
@@ -207,9 +210,14 @@ En macOS y Windows se usa el directorio de configuración del usuario del sistem
 
 Al arrancar por primera vez, si existe la carpeta antigua `hipertronics-usuarios`, la app la renombra a `gestion-empleados` conservando fichas, cargas y política. Si el renombrado falla, sigue usando la antigua para no perder datos.
 
-### Esquema y versiones
+### Esquema y migraciones
 
-Todavía no hay historial de migraciones: el esquema es único (`PRAGMA user_version = 7`). Si la app encuentra una base de datos de una versión anterior, **la recrea** al arrancar. Haz copia de `data.db` antes de actualizar si contiene datos que quieras conservar.
+El historial de cambios del esquema vive en la tabla `schema_migrations` (`version`, `name`, `applied_at`). Al arrancar la app se aplican solo las migraciones pendientes, en orden y dentro de una transacción; cada migración queda registrada al terminar.
+
+- Las migraciones ya publicadas no se editan ni se reordenan: cualquier cambio de columnas, índices o datos se añade como una migración nueva.
+- Antes de aplicar migraciones pendientes sobre una base existente se crea una copia consistente `data.db.bak-AAAAMMDD-HHMMSS` y se conservan las 3 últimas.
+- Si la base tiene migraciones más nuevas que las que conoce la app, si el nombre registrado no coincide o si usa un esquema antiguo no soportado, la app **no modifica nada** y muestra el error. Las bases de prueba antiguas deben eliminarse manualmente.
+- Una base creada con la versión 0.2.0 sin tabla `schema_migrations` se adopta como migración 1 sin tocar sus datos.
 
 ## Seguridad
 
@@ -242,7 +250,7 @@ gestion-empleados/
 ├── main.go                     # arranque y wiring de servicios Wails y portal
 ├── version.go                  # lee la versión única desde build/config.yml
 ├── internal/
-│   ├── app/                    # resolución del directorio de datos y migración inicial
+│   ├── app/                    # resolución del directorio de datos (con override para dev)
 │   ├── auth/                   # tokens de sesión y tokens personales del portal
 │   ├── importer/               # parseo y validación del JSON (sin DB)
 │   ├── model/                  # tipos compartidos + catálogo de documentos y campos
@@ -272,7 +280,7 @@ cd frontend && npx ng test --watch=false
 cd frontend && npx ng build
 ```
 
-Se prueba: importación única con JSON, cédula/pasaporte obligatorios, cargas familiares, duplicados, fechas inválidas, campos desconocidos, política del portal, actualización de perfil permitida/ignorada, captura con validación de imagen y CSRF, acceso por enlace personal (válido, inválido, deshabilitado o sin compartir), regeneración de token con cierre de sesiones, versionado de documentos (pendiente, vigente, historial, rechazo y solicitud de actualización), ocultamiento de documentos al empleado, notificaciones (creación, dedupe, lecturas, aislamiento por usuario y migración aditiva) y recreación del esquema antiguo.
+Se prueba: importación única con JSON, cédula/pasaporte obligatorios, cargas familiares, duplicados, fechas inválidas, campos desconocidos, política del portal, actualización de perfil permitida/ignorada, captura con validación de imagen y CSRF, acceso por enlace personal (válido, inválido, deshabilitado o sin compartir), regeneración de token con cierre de sesiones, versionado de documentos (pendiente, vigente, historial, rechazo y solicitud de actualización), ocultamiento de documentos al empleado, notificaciones (creación, dedupe, lecturas, aislamiento por usuario) y migraciones incrementales (registro, adopción de esquema 0.2.0, copia previa, retención y rechazo de esquemas antiguos o futuros).
 
 Prueba manual recomendada: abrir el enlace personal del empleado desde el móvil, capturar los cuatro documentos, aprobar/rechazar desde la ficha y comprobar que el empleado no puede descargarlos.
 

@@ -18,7 +18,8 @@ var (
 )
 
 type Store struct {
-	db *sql.DB
+	db   *sql.DB
+	path string
 }
 
 type NewUser struct {
@@ -142,7 +143,7 @@ func Open(path string) (*Store, error) {
 		db.Close()
 		return nil, err
 	}
-	s := &Store{db: db}
+	s := &Store{db: db, path: path}
 	if err := s.migrate(); err != nil {
 		db.Close()
 		return nil, err
@@ -151,8 +152,6 @@ func Open(path string) (*Store, error) {
 }
 
 func (s *Store) Close() error { return s.db.Close() }
-
-// migrate creates the current schema. Versions 3 and 4 upgrade in place;
 
 type scanner interface {
 	Scan(dest ...any) error
