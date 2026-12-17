@@ -69,6 +69,15 @@ export function OpenRoleDocument(id: number): $CancellablePromise<void> {
     return $Call.ByID(3371847173, id);
 }
 
+/**
+ * PendingOverview builds the "quién debe qué" overview for the current month.
+ * It derives every obligation from the document catalog and the stored
+ * versions so adding a document to the catalog needs no extra code here.
+ */
+export function PendingOverview(): $CancellablePromise<model$0.PendingOverview> {
+    return $Call.ByID(4284947840);
+}
+
 export function ResetPassword(id: number): $CancellablePromise<model$0.ResetPasswordResult> {
     return $Call.ByID(4131722538, id);
 }

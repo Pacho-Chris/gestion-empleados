@@ -22,6 +22,7 @@ Panel de administración con **Wails v3 + Angular 22**; portal público con **Go
 - Credenciales del portal consultables y copiables por el administrador.
 - **Portal del empleado con cuatro secciones**: **Datos** (perfil editable), **Archivos** (documentos del empleado), **Cargas** (documentos de cargas familiares) y **Roles** (roles mensuales).
 - **Notificaciones persistentes** para admin y empleado: campana, badge y bandeja, con actualización en vivo en el admin y polling en el portal.
+- **Vista «Quién debe qué»** en **Pendientes**: por empleado resume lo que debe el empleado (documentos, cargas y rol del mes actual faltantes o rechazados) y lo que está por revisar el admin, con filtros por área, tipo y acceso al portal, y enlaces directos a la ficha.
 - **Exportar**: genera una carpeta con fecha dentro del destino elegido, con `datos.xlsx` (hojas Empleados y Cargas; Empleados incluye enlaces a las carpetas de documentos, cargas y roles de cada empleado) y una carpeta por empleado con sus documentos vigentes e historial, documentos de cargas y roles aprobados, con nombres canónicos (`cedula_front_vigente.jpg`, `cedula_anverso_vigente.jpg`, `rol_2026-03.pdf`). No incluye credenciales, notificaciones ni auditoría.
 - Login público por **usuario + contraseña**.
 - Un enlace temporal para todos los empleados.
@@ -255,6 +256,7 @@ gestion-empleados/
 │   ├── pages/users/            # listado e importador JSON
 │   ├── pages/user-detail/      # ficha, documentos, cargas y credenciales
 │   ├── pages/share/            # configuración del portal y enlace
+│   ├── pages/pending/          # vista «quién debe qué»
 │   ├── pages/notifications/    # bandeja del admin
 │   └── components/
 │       └── user-form/          # alta y edición de fichas

@@ -270,6 +270,56 @@ export interface Notification {
 }
 
 /**
+ * PendingEmployee summarizes the outstanding obligations of one employee.
+ * Items with status pending are for the admin to review; missing and rejected
+ * items are for the employee to supply.
+ */
+export interface PendingEmployee {
+    "UserID": number;
+    "Username": string;
+    "FullName": string;
+    "CedulaNumber": string;
+    "Position": string;
+    "FunctionalArea": string;
+    "Status": string;
+    "PortalAccess": boolean;
+    "Items": PendingItem[] | null;
+}
+
+/**
+ * PendingItem is one document, dependent document or monthly role that is
+ * missing, rejected or waiting for admin review for an employee.
+ */
+export interface PendingItem {
+    "Kind": string;
+
+    /**
+     * document category, dependent ID or role period
+     */
+    "Key": string;
+    "Label": string;
+
+    /**
+     * missing | pending | rejected
+     */
+    "Status": string;
+
+    /**
+     * rejection reason when available
+     */
+    "Note": string;
+    "UpdatedAt": string;
+}
+
+/**
+ * PendingOverview is the admin view of who owes what for the current month.
+ */
+export interface PendingOverview {
+    "Period": string;
+    "Employees": PendingEmployee[] | null;
+}
+
+/**
  * PortalCredentials is the admin-only view of an employee's portal access.
  * Password is the stored plaintext copy, so the admin can always copy it.
  */

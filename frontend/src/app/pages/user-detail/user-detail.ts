@@ -229,7 +229,32 @@ export class UserDetail implements OnInit {
 
   ngOnInit(): void {
     this.userID = Number(this.route.snapshot.paramMap.get('id'));
-    void this.load();
+    void this.load().then(() => this.applyFocus());
+  }
+
+  // Deep links from the "quién debe qué" view open the relevant block.
+  private applyFocus(): void {
+    const focus = this.route.snapshot.queryParamMap.get('focus');
+    if (!focus) return;
+    if (focus.startsWith('doc:')) {
+      const [, key, status] = focus.split(':');
+      const doc = (this.catalog()?.Documents ?? []).find((item) => item.Key === key);
+      if (!doc) return;
+      this.openDocuments();
+      if (status === 'pending' || status === 'rejected' || status === 'missing') {
+        this.docFilter.set(status);
+      }
+      return;
+    }
+    if (focus === 'dependent') {
+      setTimeout(() => {
+        document.getElementById('cargas')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+      return;
+    }
+    if (focus === 'role') {
+      this.openRoles();
+    }
   }
 
   protected async load(): Promise<void> {
