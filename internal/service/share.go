@@ -7,6 +7,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Pacho-Chris/gestion-empleados/internal/auth"
 	"github.com/Pacho-Chris/gestion-empleados/internal/model"
 	"github.com/Pacho-Chris/gestion-empleados/internal/portal"
 	"github.com/Pacho-Chris/gestion-empleados/internal/store"
@@ -194,6 +195,68 @@ func (s *ShareService) StopSharing() error {
 		_ = s.store.AddAudit("admin", "share.stop", "share", "Dejar de compartir")
 	}
 	return nil
+}
+
+// Links returns each employee's fixed portal suffix and, when a base URL is
+// available, the full personal access link. The base is the active tunnel
+// link while sharing, or the configured named-tunnel public URL otherwise.
+func (s *ShareService) Links() ([]model.PortalLink, error) {
+	links, err := s.store.ListPortalLinks()
+	if err != nil {
+		return nil, err
+	}
+	base := s.baseURL()
+	for i := range links {
+		links[i].Path = "/portal/" + links[i].Token
+		if base != "" {
+			links[i].URL = base + links[i].Path
+		}
+	}
+	return links, nil
+}
+
+func (s *ShareService) baseURL() string {
+	state := s.State()
+	if state.Active && state.Link != "" {
+		return strings.TrimRight(state.Link, "/")
+	}
+	cfg := loadTunnelConfig(s.store)
+	if cfg.Mode == model.TunnelModeNamed && cfg.PublicURL != "" {
+		return strings.TrimRight(cfg.PublicURL, "/")
+	}
+	return ""
+}
+
+// RegenerateLink replaces an employee's fixed portal token. The previous link
+// stops working immediately and any open portal session for that employee is
+// closed.
+func (s *ShareService) RegenerateLink(userID int64) (model.PortalLink, error) {
+	user, err := s.store.GetUser(userID)
+	if err != nil {
+		return model.PortalLink{}, err
+	}
+	token, err := auth.NewPortalToken()
+	if err != nil {
+		return model.PortalLink{}, err
+	}
+	if err := s.store.SetPortalToken(userID, token, auth.HashToken(token)); err != nil {
+		return model.PortalLink{}, err
+	}
+	_ = s.store.DeleteSessionsForUser(userID)
+	_ = s.store.AddAudit("admin", "user.portal_link_reset", "user", user.Username)
+	link := model.PortalLink{
+		UserID:   user.ID,
+		FullName: user.FullName,
+		Username: user.Username,
+		Phone:    user.Phone,
+		Status:   user.Status,
+		Token:    token,
+		Path:     "/portal/" + token,
+	}
+	if base := s.baseURL(); base != "" {
+		link.URL = base + link.Path
+	}
+	return link, nil
 }
 
 // TunnelService exposes cloudflared binary management and tunnel selection to

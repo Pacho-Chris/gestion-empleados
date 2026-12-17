@@ -48,6 +48,13 @@
   <div class="alert success mb">{{ exportNotice() }}</div>
 }
 
+@if (notice()) {
+  <div class="alert success mb">
+    {{ notice() }}
+    <a routerLink="/compartir">Ir a Compartir</a>
+  </div>
+}
+
 @if (error()) {
   <div class="alert error mb">{{ error() }}</div>
 }
@@ -162,7 +169,7 @@
         <div>
           <h2 class="modal-title">Importar fichas</h2>
           <p class="modal-sub">
-            Carga inicial única desde JSON. Se guardan fichas, cargas familiares y credenciales del portal.
+            Carga inicial única desde JSON. Se guardan fichas, cargas familiares y enlaces personales del portal.
           </p>
         </div>
         <button type="button" class="icon-btn" (click)="closeImport()" aria-label="Cerrar">✕</button>
@@ -299,7 +306,7 @@
       <div class="modal-head">
         <div>
           <h2 class="modal-title">Nuevo empleado</h2>
-          <p class="modal-sub">Datos personales, laborales, credenciales y contraseña inicial</p>
+          <p class="modal-sub">Datos personales y laborales del empleado</p>
         </div>
         <button type="button" class="icon-btn" (click)="closeCreate()" aria-label="Cerrar">✕</button>
       </div>
@@ -317,46 +324,4 @@
   </div>
 }
 
-@if (created(); as result) {
-  <div class="modal-backdrop">
-    <div class="modal sm">
-      <div class="modal-head">
-        <div>
-          <h2 class="modal-title">Empleado creado</h2>
-          <p class="modal-sub">Guarda estas credenciales: también puedes consultarlas en la ficha.</p>
-        </div>
-        <button type="button" class="icon-btn" (click)="closeCreated()" aria-label="Cerrar">✕</button>
-      </div>
-      <div class="modal-body">
-        <div class="credentials">
-          <div class="credentials-row">
-            <span>Usuario</span>
-            <strong>{{ result.User.Username }}</strong>
-          </div>
-          <div class="credentials-row">
-            <span>Contraseña</span>
-            <strong>{{ result.Password }}</strong>
-          </div>
-        </div>
-        <p class="hint mt-s">Comparte estas credenciales junto con el enlace temporal del portal.</p>
-        @if (!whatsappDigits(result.User.Phone)) {
-          <p class="hint mt-s">Agrega un celular personal válido para compartir por WhatsApp.</p>
-        }
-      </div>
-      <div class="modal-foot">
-        <button type="button" class="btn ghost" (click)="copyCredentials()">
-          {{ copied() ? 'Copiado ✓' : 'Copiar credenciales' }}
-        </button>
-        <button
-          type="button"
-          class="btn whatsapp"
-          (click)="shareCredentials()"
-          [disabled]="!whatsappDigits(result.User.Phone)"
-        >
-          Compartir por WhatsApp
-        </button>
-        <a class="btn" [routerLink]="['/usuarios', result.User.ID]" (click)="closeCreated()">Ver ficha</a>
-      </div>
-    </div>
-  </div>
-}
+

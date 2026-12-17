@@ -20,7 +20,7 @@ func TestDependentDocumentReviewFlow(t *testing.T) {
 		t.Fatal(err)
 	}
 	pdf := base64.StdEncoding.EncodeToString([]byte("%PDF-1.4 acta de nacimiento"))
-	dep, err := users.CreateDependent(created.User.ID, model.DependentInput{
+	dep, err := users.CreateDependent(created.ID, model.DependentInput{
 		FullName:           "Hijo Uno",
 		Relationship:       model.RelationshipChild,
 		DocumentType:       model.DependentDocBirthCertificate,
@@ -35,11 +35,11 @@ func TestDependentDocumentReviewFlow(t *testing.T) {
 	}
 
 	// Portal uploads become pending until the admin approves them.
-	stored, hash, size, err := stg.Save(created.User.ID, []byte("%PDF-1.4 cedula anverso"))
+	stored, hash, size, err := stg.Save(created.ID, []byte("%PDF-1.4 cedula anverso"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	storedBack, hashBack, sizeBack, err := stg.Save(created.User.ID, []byte("%PDF-1.4 cedula reverso"))
+	storedBack, hashBack, sizeBack, err := stg.Save(created.ID, []byte("%PDF-1.4 cedula reverso"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -49,11 +49,11 @@ func TestDependentDocumentReviewFlow(t *testing.T) {
 		Back:   store.DependentFileInput{StoredName: storedBack, OriginalName: "cedula-back.pdf", Mime: "application/pdf", SHA256: hashBack, Size: sizeBack},
 		Source: "portal", Status: model.ReviewPending,
 	}
-	pending, _, err := st.StageDependentDocument(created.User.ID, dep.ID, docInput)
+	pending, _, err := st.StageDependentDocument(created.ID, dep.ID, docInput)
 	if err != nil {
 		t.Fatal(err)
 	}
-	list, _ := users.ListDependents(created.User.ID)
+	list, _ := users.ListDependents(created.ID)
 	if len(list) != 1 || list[0].Document == nil || list[0].PendingDocument == nil || !list[0].PendingDocument.HasBack {
 		t.Fatalf("dependent with pending replacement = %+v", list)
 	}
@@ -63,16 +63,16 @@ func TestDependentDocumentReviewFlow(t *testing.T) {
 	if _, err := users.ReviewDependentDocument(pending.ID, model.ReviewRejected, "La cédula no es legible"); err != nil {
 		t.Fatal(err)
 	}
-	list, _ = users.ListDependents(created.User.ID)
+	list, _ = users.ListDependents(created.ID)
 	if list[0].Document == nil || list[0].PendingDocument != nil || list[0].RejectedDocument == nil {
 		t.Fatalf("dependent after rejection = %+v", list[0])
 	}
 
-	stored2, hash2, size2, err := stg.Save(created.User.ID, []byte("%PDF-1.4 cedula nueva anverso"))
+	stored2, hash2, size2, err := stg.Save(created.ID, []byte("%PDF-1.4 cedula nueva anverso"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	storedBack2, hashBack2, sizeBack2, err := stg.Save(created.User.ID, []byte("%PDF-1.4 cedula nueva reverso"))
+	storedBack2, hashBack2, sizeBack2, err := stg.Save(created.ID, []byte("%PDF-1.4 cedula nueva reverso"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -82,19 +82,19 @@ func TestDependentDocumentReviewFlow(t *testing.T) {
 		Back:   store.DependentFileInput{StoredName: storedBack2, OriginalName: "cedula2-back.pdf", Mime: "application/pdf", SHA256: hashBack2, Size: sizeBack2},
 		Source: "portal", Status: model.ReviewPending,
 	}
-	pending2, _, err := st.StageDependentDocument(created.User.ID, list[0].ID, docInput2)
+	pending2, _, err := st.StageDependentDocument(created.ID, list[0].ID, docInput2)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if _, err := users.ReviewDependentDocument(pending2.ID, model.ReviewApproved, ""); err != nil {
 		t.Fatal(err)
 	}
-	list, _ = users.ListDependents(created.User.ID)
+	list, _ = users.ListDependents(created.ID)
 	if list[0].Document == nil || list[0].Document.ID != pending2.ID || list[0].Document.Type != model.DependentDocCedula || !list[0].Document.HasBack || list[0].PendingDocument != nil {
 		t.Fatalf("dependent after approval = %+v", list[0])
 	}
 
-	if err := users.DeleteDependent(created.User.ID, list[0].ID); err != nil {
+	if err := users.DeleteDependent(created.ID, list[0].ID); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := users.DependentDocDataURL(pending2.ID, "front"); err == nil {
@@ -116,14 +116,14 @@ func TestDependentCRUD(t *testing.T) {
 
 	pdf := base64.StdEncoding.EncodeToString([]byte("%PDF-1.4 acta de nacimiento"))
 
-	if _, err := users.CreateDependent(created.User.ID, model.DependentInput{
+	if _, err := users.CreateDependent(created.ID, model.DependentInput{
 		FullName:     "Sin documento",
 		Relationship: model.RelationshipChild,
 	}); err == nil {
 		t.Fatal("dependent without document should fail")
 	}
 
-	if _, err := users.CreateDependent(created.User.ID, model.DependentInput{
+	if _, err := users.CreateDependent(created.ID, model.DependentInput{
 		FullName:           "Sin reverso",
 		Relationship:       model.RelationshipChild,
 		DocumentType:       model.DependentDocCedula,
@@ -133,7 +133,7 @@ func TestDependentCRUD(t *testing.T) {
 		t.Fatal("cedula without reverse side should fail")
 	}
 
-	dep, err := users.CreateDependent(created.User.ID, model.DependentInput{
+	dep, err := users.CreateDependent(created.ID, model.DependentInput{
 		FullName:               "Lucía Pérez",
 		Relationship:           model.RelationshipChild,
 		BirthDate:              "2015-05-10",
@@ -155,7 +155,7 @@ func TestDependentCRUD(t *testing.T) {
 	if dep.Document.OriginalName != "cedula_anverso.pdf" || dep.Document.BackOriginalName != "cedula_reverso.pdf" {
 		t.Fatalf("unexpected canonical dependent names: %+v", dep.Document)
 	}
-	birth, err := users.CreateDependent(created.User.ID, model.DependentInput{
+	birth, err := users.CreateDependent(created.ID, model.DependentInput{
 		FullName:           "Hijo con acta",
 		Relationship:       model.RelationshipChild,
 		DocumentType:       model.DependentDocBirthCertificate,
@@ -169,7 +169,7 @@ func TestDependentCRUD(t *testing.T) {
 		t.Fatalf("unexpected canonical birth certificate name: %+v", birth.Document)
 	}
 
-	if _, err := users.CreateDependent(created.User.ID, model.DependentInput{
+	if _, err := users.CreateDependent(created.ID, model.DependentInput{
 		FullName:               "Sin relación",
 		Relationship:           "Primo lejano",
 		DocumentType:           model.DependentDocCedula,
@@ -181,7 +181,7 @@ func TestDependentCRUD(t *testing.T) {
 		t.Fatal("invalid relationship should fail")
 	}
 
-	updated, err := users.UpdateDependent(created.User.ID, dep.ID, model.DependentInput{
+	updated, err := users.UpdateDependent(created.ID, dep.ID, model.DependentInput{
 		FullName:     "Lucía Pérez Mora",
 		Relationship: model.RelationshipChild,
 		BirthDate:    "2015-05-10",
@@ -197,13 +197,13 @@ func TestDependentCRUD(t *testing.T) {
 		t.Fatal("updating metadata should preserve the existing document")
 	}
 
-	if err := users.DeleteDependent(created.User.ID, dep.ID); err != nil {
+	if err := users.DeleteDependent(created.ID, dep.ID); err != nil {
 		t.Fatal(err)
 	}
-	if err := users.DeleteDependent(created.User.ID, birth.ID); err != nil {
+	if err := users.DeleteDependent(created.ID, birth.ID); err != nil {
 		t.Fatal(err)
 	}
-	list, err := users.ListDependents(created.User.ID)
+	list, err := users.ListDependents(created.ID)
 	if err != nil || len(list) != 0 {
 		t.Fatalf("dependents after delete = %+v, err = %v", list, err)
 	}

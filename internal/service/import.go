@@ -5,7 +5,6 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/Pacho-Chris/gestion-empleados/internal/auth"
 	"github.com/Pacho-Chris/gestion-empleados/internal/importer"
 	"github.com/Pacho-Chris/gestion-empleados/internal/model"
 	"github.com/Pacho-Chris/gestion-empleados/internal/store"
@@ -117,15 +116,6 @@ func (s *ImportService) ImportJSON(data []byte) (model.ImportResult, error) {
 			return model.ImportResult{}, fmt.Errorf("la cédula %s ya existe en la base de datos", emp.CedulaNumber)
 		}
 
-		password, err := auth.GeneratePassword()
-		if err != nil {
-			return model.ImportResult{}, err
-		}
-		hash, err := auth.HashPassword(password)
-		if err != nil {
-			return model.ImportResult{}, err
-		}
-
 		user := store.NewUser{
 			Username:         uniqueUsername(emp, taken),
 			FullName:         emp.FullName,
@@ -155,8 +145,6 @@ func (s *ImportService) ImportJSON(data []byte) (model.ImportResult, error) {
 			WorkPhone:        emp.WorkPhone,
 			City:             emp.City,
 			OfficeAddress:    emp.OfficeAddress,
-			PasswordHash:     hash,
-			PasswordPlain:    password,
 		}
 		item := store.ImportEmployee{User: user, Status: portalStatus(emp.EmploymentStatus)}
 		for _, dep := range emp.Dependents {

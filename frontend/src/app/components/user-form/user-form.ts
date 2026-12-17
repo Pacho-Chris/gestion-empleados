@@ -1,6 +1,6 @@
 import { Component, effect, input, output } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { UserService, type User, type UserInput } from '../../core/api';
+import type { User, UserInput } from '../../core/api';
 
 @Component({
   selector: 'app-user-form',
@@ -50,7 +50,6 @@ export class UserForm {
     OfficeAddress: new FormControl('', { nonNullable: true }),
     Email: new FormControl('', { nonNullable: true, validators: [Validators.email] }),
     Notes: new FormControl('', { nonNullable: true }),
-    Password: new FormControl('', { nonNullable: true }),
   });
 
   constructor() {
@@ -87,18 +86,8 @@ export class UserForm {
         OfficeAddress: user.OfficeAddress,
         Email: user.Email,
         Notes: user.Notes,
-        Password: '',
       });
     });
-  }
-
-  protected async generatePassword(): Promise<void> {
-    try {
-      const password = await UserService.GeneratePassword();
-      this.form.controls.Password.setValue(password);
-    } catch {
-      // El backend solo falla si el generador no puede leer entropía.
-    }
   }
 
   protected submit(): void {

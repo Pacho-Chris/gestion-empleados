@@ -46,6 +46,27 @@ func (s *Store) ListRoles(userID int64) ([]model.EmployeeRole, error) {
 	return out, rows.Err()
 }
 
+// ListRolesForPeriod returns the role record for every employee that has one
+// in the given month, ordered by employee ID.
+func (s *Store) ListRolesForPeriod(period string) ([]model.EmployeeRole, error) {
+	rows, err := s.db.Query(`SELECT id, user_id, period, original_name, mime, size,
+		review_status, review_note, reviewed_at, uploaded_at
+		FROM employee_roles WHERE period = ? ORDER BY user_id ASC`, period)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := make([]model.EmployeeRole, 0)
+	for rows.Next() {
+		r, err := scanRole(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, r)
+	}
+	return out, rows.Err()
+}
+
 func (s *Store) GetRole(id int64) (model.EmployeeRole, error) {
 	row := s.db.QueryRow(`SELECT id, user_id, period, original_name, mime, size,
 		review_status, review_note, reviewed_at, uploaded_at FROM employee_roles WHERE id = ?`, id)

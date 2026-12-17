@@ -36,7 +36,7 @@ func TestWriteExportToCreatesBundleWithApprovedFilesOnly(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	userID := created.User.ID
+	userID := created.ID
 	jpeg := base64.StdEncoding.EncodeToString([]byte{0xFF, 0xD8, 0xFF, 0xDB, 0x00, 0x01})
 	if _, err := files.UploadDocument(userID, "cedula_front", "cedula-1.jpg", jpeg); err != nil {
 		t.Fatal(err)

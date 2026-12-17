@@ -50,8 +50,12 @@ func (s *Store) ImportEmployees(employees []ImportEmployee) (int, int, string, e
 		if status != model.StatusDisabled {
 			status = model.StatusActive
 		}
+		token, tokenHash, err := newPortalToken()
+		if err != nil {
+			return 0, 0, "", err
+		}
 		res, err := tx.Exec(`INSERT INTO users (`+insertUserColumns+`) VALUES (`+insertUserPlaceholders+`)`,
-			userInsertArgs(item.User, status, now)...)
+			userInsertArgs(item.User, tokenHash, token, status, now)...)
 		if err != nil {
 			return 0, 0, "", fmt.Errorf("empleado %s: %w", item.User.FullName, err)
 		}

@@ -261,7 +261,7 @@ func exportSafeSegment(value, fallback string) string {
 
 // ExportFichaPDF writes the employee's personal and employment data, with
 // their approved profile photo, to a PDF file. Dependents, documents and
-// portal credentials are not included.
+// portal access links are not included.
 func (s *ExportService) ExportFichaPDF(userID int64) (string, error) {
 	user, err := s.store.GetUser(userID)
 	if err != nil {

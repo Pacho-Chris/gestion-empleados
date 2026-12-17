@@ -73,17 +73,20 @@ func TestImportJSONOnce(t *testing.T) {
 		t.Fatalf("imported dates = %q / %q", first.BirthDate, first.HireDate)
 	}
 
-	// Credentials are stored hashed but also recoverable by the admin.
-	creds, err := users.RevealPassword(first.ID)
-	if err != nil {
-		t.Fatal(err)
+	// Every imported employee gets a fixed personal portal token.
+	links, err := st.ListPortalLinks()
+	if err != nil || len(links) != 2 {
+		t.Fatalf("portal links = %+v, err = %v", links, err)
 	}
-	if creds.Username != "aabril" || len(creds.Password) != 6 {
-		t.Fatalf("credentials = %+v", creds)
-	}
-	stored, err := st.GetCredentials("aabril")
-	if err != nil || !auth.VerifyPassword(creds.Password, stored.PasswordHash) {
-		t.Fatal("stored hash does not match the revealed password")
+	seen := map[string]bool{}
+	for _, link := range links {
+		if !auth.ValidPortalToken(link.Token) {
+			t.Fatalf("invalid portal token: %+v", link)
+		}
+		if seen[link.Token] {
+			t.Fatalf("duplicate portal token: %+v", link)
+		}
+		seen[link.Token] = true
 	}
 
 	deps, err := users.ListDependents(first.ID)

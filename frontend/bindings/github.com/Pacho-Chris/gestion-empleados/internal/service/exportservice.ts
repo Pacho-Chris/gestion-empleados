@@ -18,7 +18,7 @@ export function ExportAll(): $CancellablePromise<string> {
 /**
  * ExportFichaPDF writes the employee's personal and employment data, with
  * their approved profile photo, to a PDF file. Dependents, documents and
- * portal credentials are not included.
+ * portal access links are not included.
  */
 export function ExportFichaPDF(userID: number): $CancellablePromise<string> {
     return $Call.ByID(1250609918, userID);

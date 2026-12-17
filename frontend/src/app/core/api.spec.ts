@@ -1,5 +1,5 @@
 import {
-  credentialsMessage,
+  portalLinkMessage,
   isSingleMaritalStatus,
   requiredDocCount,
   whatsappDigits,
@@ -30,10 +30,10 @@ describe('whatsappDigits', () => {
 
 describe('whatsappURL', () => {
   it('builds a wa.me link with encoded text', () => {
-    const message = credentialsMessage('juan.perez', 'clave 123');
+    const message = portalLinkMessage('Juan Pérez', 'https://portal.example.com/portal/abc');
     const url = whatsappURL('0999999999', message);
     expect(url).toBe(
-      `https://wa.me/593999999999?text=${encodeURIComponent('Credenciales de acceso al portal\nUsuario: juan.perez\nContraseña: clave 123')}`,
+      `https://wa.me/593999999999?text=${encodeURIComponent('Acceso al portal del empleado\nEmpleado: Juan Pérez\nhttps://portal.example.com/portal/abc\n\nGuarda este enlace: es personal y solo funciona mientras el administrador comparte el portal.')}`,
     );
   });
 

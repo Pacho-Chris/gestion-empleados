@@ -80,6 +80,71 @@ func (s *Store) ListDependents(userID int64) ([]model.Dependent, error) {
 	return items, nil
 }
 
+// ListAllDependents returns every dependent with their attached documents,
+// ordered by employee and birth date. The pending overview uses it to avoid
+// one query per employee.
+func (s *Store) ListAllDependents() ([]model.Dependent, error) {
+	rows, err := s.db.Query(`SELECT id, user_id, full_name, relationship, birth_date, declared_age,
+		notes, created_at, updated_at FROM dependents ORDER BY user_id ASC, birth_date ASC, id ASC`)
+	if err != nil {
+		return nil, err
+	}
+	items := make([]model.Dependent, 0)
+	for rows.Next() {
+		d, err := scanDependent(rows)
+		if err != nil {
+			rows.Close()
+			return nil, err
+		}
+		items = append(items, d)
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return nil, err
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if len(items) == 0 {
+		return items, nil
+	}
+
+	index := make(map[int64]*model.Dependent, len(items))
+	for i := range items {
+		index[items[i].ID] = &items[i]
+	}
+	docRows, err := s.db.Query(`SELECT ` + dependentDocumentColumns + `
+		FROM dependent_documents ORDER BY dependent_id ASC, uploaded_at DESC, id DESC`)
+	if err != nil {
+		return nil, err
+	}
+	defer docRows.Close()
+	for docRows.Next() {
+		rec, err := scanDependentDocumentRecord(docRows)
+		if err != nil {
+			return nil, err
+		}
+		if d := index[rec.DependentID]; d != nil {
+			attachDependentDocument(d, rec.DependentDocument)
+		}
+	}
+	if err := docRows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+func attachDependentDocument(d *model.Dependent, doc model.DependentDocument) {
+	switch {
+	case doc.ReviewStatus == model.ReviewApproved && doc.SupersededAt == "" && d.Document == nil:
+		d.Document = &doc
+	case doc.ReviewStatus == model.ReviewPending && d.PendingDocument == nil:
+		d.PendingDocument = &doc
+	case doc.ReviewStatus == model.ReviewRejected && d.RejectedDocument == nil:
+		d.RejectedDocument = &doc
+	}
+}
+
 func (s *Store) GetDependent(id int64) (model.Dependent, error) {
 	row := s.db.QueryRow(`SELECT id, user_id, full_name, relationship, birth_date, declared_age,
 		notes, created_at, updated_at FROM dependents WHERE id = ?`, id)
@@ -146,15 +211,7 @@ func (s *Store) attachDependentDocuments(d *model.Dependent) error {
 		if err != nil {
 			return err
 		}
-		doc := rec.DependentDocument
-		switch {
-		case doc.ReviewStatus == model.ReviewApproved && doc.SupersededAt == "" && d.Document == nil:
-			d.Document = &doc
-		case doc.ReviewStatus == model.ReviewPending && d.PendingDocument == nil:
-			d.PendingDocument = &doc
-		case doc.ReviewStatus == model.ReviewRejected && d.RejectedDocument == nil:
-			d.RejectedDocument = &doc
-		}
+		attachDependentDocument(d, rec.DependentDocument)
 	}
 	return rows.Err()
 }

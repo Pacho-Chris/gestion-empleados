@@ -189,7 +189,7 @@
     <input class="input" formControlName="OfficeAddress" />
   </label>
 
-  <h3 class="form-section full">Acceso al portal</h3>
+  <h3 class="form-section full">Identificación interna</h3>
 
   <label class="field">
     <span class="label">Usuario *</span>
@@ -203,28 +203,8 @@
     @if (isInvalid('Username')) {
       <span class="error-text">3-32 caracteres: minúsculas, números, punto, guion o guion bajo.</span>
     }
+    <span class="hint">Etiqueta interna para ordenar fichas y auditoría. El empleado entra con su enlace personal, que se copia desde Compartir.</span>
   </label>
-
-  @if (mode() === 'create') {
-    <div class="field">
-      <span class="label">Contraseña inicial</span>
-      <div class="input-row">
-        <input
-          class="input"
-          formControlName="Password"
-          autocomplete="new-password"
-          placeholder="Déjala vacía para generar una automáticamente"
-        />
-        <button type="button" class="btn ghost" (click)="generatePassword()">Generar</button>
-      </div>
-      <span class="hint">Mínimo 6 caracteres. Si la dejas vacía, se genera una y se muestra al crear el empleado.</span>
-    </div>
-  } @else {
-    <div class="field">
-      <span class="label">Contraseña</span>
-      <p class="hint">La contraseña se consulta y copia desde la sección “Acceso al portal” de la ficha.</p>
-    </div>
-  }
 
   <label class="field full">
     <span class="label">Notas</span>

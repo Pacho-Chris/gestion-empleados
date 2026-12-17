@@ -323,6 +323,27 @@ func (s *Store) ListFilesByUser(userID int64) ([]model.File, error) {
 	return files, rows.Err()
 }
 
+// ListAllFiles returns every document version for every employee, newest
+// first per category. The pending overview derives each employee's current,
+// pending and rejected versions from this list.
+func (s *Store) ListAllFiles() ([]model.File, error) {
+	rows, err := s.db.Query(`SELECT ` + fileColumns + ` FROM files f JOIN users u ON u.id = f.user_id
+		ORDER BY f.user_id ASC, f.category ASC, f.uploaded_at DESC, f.id DESC`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	files := make([]model.File, 0)
+	for rows.Next() {
+		f, err := scanFile(rows)
+		if err != nil {
+			return nil, err
+		}
+		files = append(files, f)
+	}
+	return files, rows.Err()
+}
+
 func (s *Store) DeleteFile(id int64) (int64, string, error) {
 	var userID int64
 	var stored string

@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Pacho-Chris/gestion-empleados/internal/auth"
 	"github.com/Pacho-Chris/gestion-empleados/internal/model"
 )
 
@@ -78,27 +79,39 @@ const insertUserColumns = `username, full_name, cedula_number, passport_number, 
 	birth_date, address, gender, nationality, education_level, profession, marital_status,
 	marriage_date, home_phone, personal_email, emergency_name, emergency_phone, conadis_card,
 	employment_status, functional_area, position, manager_name, manager_phone, hire_date,
-	work_phone, city, office_address, notes, password_hash, password_plain, status,
+	work_phone, city, office_address, notes, portal_token_hash, portal_token, status,
 	created_at, updated_at`
 
 const insertUserPlaceholders = `?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
 	?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?`
 
-func userInsertArgs(n NewUser, status string, now int64) []any {
+func userInsertArgs(n NewUser, tokenHash, token, status string, now int64) []any {
 	return []any{
 		n.Username, n.FullName, n.CedulaNumber, n.PassportNumber, n.Email, n.Phone,
 		n.BirthDate, n.Address, n.Gender, n.Nationality, n.EducationLevel, n.Profession,
 		n.MaritalStatus, n.MarriageDate, n.HomePhone, n.PersonalEmail, n.EmergencyName,
 		n.EmergencyPhone, n.ConadisCard, n.EmploymentStatus, n.FunctionalArea, n.Position,
 		n.ManagerName, n.ManagerPhone, n.HireDate, n.WorkPhone, n.City, n.OfficeAddress,
-		n.Notes, n.PasswordHash, n.PasswordPlain, status, now, now,
+		n.Notes, tokenHash, token, status, now, now,
 	}
 }
 
+func newPortalToken() (token, hash string, err error) {
+	token, err = auth.NewPortalToken()
+	if err != nil {
+		return "", "", err
+	}
+	return token, auth.HashToken(token), nil
+}
+
 func (s *Store) CreateUser(n NewUser) (model.User, error) {
+	token, tokenHash, err := newPortalToken()
+	if err != nil {
+		return model.User{}, err
+	}
 	now := time.Now().Unix()
 	res, err := s.db.Exec(`INSERT INTO users (`+insertUserColumns+`) VALUES (`+insertUserPlaceholders+`)`,
-		userInsertArgs(n, model.StatusActive, now)...)
+		userInsertArgs(n, tokenHash, token, model.StatusActive, now)...)
 	if err != nil {
 		return model.User{}, err
 	}
@@ -172,9 +185,24 @@ func (s *Store) UpdatePortalProfile(userID int64, update PortalProfileUpdate) er
 	return nil
 }
 
-func (s *Store) UpdatePassword(id int64, hash, plain string) error {
-	res, err := s.db.Exec(`UPDATE users SET password_hash = ?, password_plain = ?, updated_at = ? WHERE id = ?`,
-		hash, plain, time.Now().Unix(), id)
+func (s *Store) GetPortalAccess(tokenHash string) (PortalAccess, error) {
+	var access PortalAccess
+	if tokenHash == "" {
+		return access, ErrNotFound
+	}
+	err := s.db.QueryRow(`SELECT id, username, full_name, status FROM users WHERE portal_token_hash = ?`, tokenHash).
+		Scan(&access.UserID, &access.Username, &access.FullName, &access.Status)
+	if errors.Is(err, sql.ErrNoRows) {
+		return access, ErrNotFound
+	}
+	return access, err
+}
+
+// SetPortalToken stores a new fixed portal token for the employee. The hash
+// is used for lookups; the plain token is returned to the admin UI.
+func (s *Store) SetPortalToken(userID int64, token, tokenHash string) error {
+	res, err := s.db.Exec(`UPDATE users SET portal_token_hash = ?, portal_token = ?, updated_at = ? WHERE id = ?`,
+		tokenHash, token, time.Now().Unix(), userID)
 	if err != nil {
 		return err
 	}
@@ -183,6 +211,28 @@ func (s *Store) UpdatePassword(id int64, hash, plain string) error {
 		return ErrNotFound
 	}
 	return nil
+}
+
+// ListPortalLinks returns every employee with their fixed portal token,
+// ordered by name. URL composition happens in the service layer because it
+// depends on the active tunnel.
+func (s *Store) ListPortalLinks() ([]model.PortalLink, error) {
+	rows, err := s.db.Query(`SELECT id, full_name, username, phone, status, portal_token
+		FROM users ORDER BY full_name COLLATE NOCASE ASC`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	links := make([]model.PortalLink, 0)
+	for rows.Next() {
+		var link model.PortalLink
+		if err := rows.Scan(&link.UserID, &link.FullName, &link.Username, &link.Phone, &link.Status, &link.Token); err != nil {
+			return nil, err
+		}
+		links = append(links, link)
+	}
+	return links, rows.Err()
 }
 
 func (s *Store) SetUserStatus(id int64, status string) error {
@@ -212,25 +262,6 @@ func (s *Store) DeleteUser(id int64) error {
 func (s *Store) GetUser(id int64) (model.User, error) {
 	row := s.db.QueryRow(`SELECT `+userColumns+userJoin+` WHERE u.id = ?`, id)
 	return scanUser(row)
-}
-
-func (s *Store) GetPasswordPlain(id int64) (string, error) {
-	var plain string
-	err := s.db.QueryRow(`SELECT password_plain FROM users WHERE id = ?`, id).Scan(&plain)
-	if errors.Is(err, sql.ErrNoRows) {
-		return "", ErrNotFound
-	}
-	return plain, err
-}
-
-func (s *Store) GetCredentials(username string) (Credentials, error) {
-	var c Credentials
-	err := s.db.QueryRow(`SELECT id, username, password_hash, status FROM users WHERE username = ?`, username).
-		Scan(&c.ID, &c.Username, &c.PasswordHash, &c.Status)
-	if errors.Is(err, sql.ErrNoRows) {
-		return c, ErrNotFound
-	}
-	return c, err
 }
 
 func (s *Store) ListUsers() ([]model.User, error) {

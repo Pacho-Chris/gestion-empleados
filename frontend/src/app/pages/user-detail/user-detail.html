@@ -45,9 +45,7 @@
       </button>
       <button type="button" class="btn ghost" (click)="openDocuments()">Ver documentos</button>
       <button type="button" class="btn ghost" (click)="openRoles()">Ver roles</button>
-      <button type="button" class="btn ghost" (click)="toggleStatus()">
-        {{ user.Status === 'active' ? 'Deshabilitar acceso' : 'Habilitar acceso' }}
-      </button>
+      <button type="button" class="btn ghost" (click)="openPortalLink()">Portal</button>
       <button type="button" class="btn danger" (click)="deleteUser()">Eliminar</button>
     </div>
   </section>
@@ -230,60 +228,9 @@
         }
       </div>
     </section>
-
-    <div class="side-stack">
-      <section class="card">
-        <div class="card-head">
-          <div>
-            <h2 class="section-title">Acceso al portal</h2>
-            <p class="section-sub">Credenciales para cargar documentos y editar sus datos</p>
-          </div>
-        </div>
-        <div class="card-body">
-          <div class="credentials">
-            <div class="credentials-row">
-              <span>Usuario</span>
-              <strong>{{ user.Username }}</strong>
-            </div>
-            <div class="credentials-row">
-              <span>Contraseña</span>
-              <strong>
-                @if (showPassword() && credentials()) {
-                  {{ credentials()?.Password }}
-                } @else {
-                  {{ maskedPassword() }}
-                }
-              </strong>
-            </div>
-          </div>
-          <div class="cred-actions">
-            <button type="button" class="btn ghost sm" (click)="togglePassword()" [disabled]="credentialsBusy()">
-              {{ showPassword() ? 'Ocultar' : 'Ver contraseña' }}
-            </button>
-            <button type="button" class="btn ghost sm" (click)="copyAccess()">
-              {{ copied() ? 'Copiado ✓' : 'Copiar credenciales' }}
-            </button>
-            <button
-              type="button"
-              class="btn whatsapp sm"
-              (click)="shareAccess()"
-              [disabled]="credentialsBusy() || !whatsappDigits(user.Phone)"
-              [title]="whatsappDigits(user.Phone) ? 'Compartir credenciales al celular personal' : 'Agrega un celular personal válido'"
-            >
-              Compartir por WhatsApp
-            </button>
-            <button type="button" class="btn ghost sm" (click)="resetPassword()">Resetear</button>
-          </div>
-          <p class="hint mt-s">El empleado usa estas credenciales en el enlace temporal del portal.</p>
-          @if (!whatsappDigits(user.Phone)) {
-            <p class="hint mt-s">Agrega un celular personal válido para compartir por WhatsApp.</p>
-          }
-        </div>
-      </section>
-    </div>
   </div>
 
-  <section class="card mt">
+  <section class="card mt" id="cargas">
     <div class="card-head">
       <div>
         <h2 class="section-title">Cargas familiares</h2>
@@ -1082,45 +1029,101 @@
   </div>
 }
 
-@if (resetResult(); as result) {
-  <div class="modal-backdrop" (click)="resetResult.set(null)">
-    <div class="modal sm" (click)="$event.stopPropagation()">
+@if (linkModalOpen()) {
+  <div class="modal-backdrop" (click)="closePortalLink()">
+    <div
+      class="modal link-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="portal-link-title"
+      (click)="$event.stopPropagation()"
+    >
       <div class="modal-head">
         <div>
-          <h2 class="modal-title">Nueva contraseña</h2>
-          <p class="modal-sub">Se han cerrado las sesiones abiertas de este empleado.</p>
+          <h2 class="modal-title" id="portal-link-title">Enlace del portal</h2>
+          <p class="modal-sub">
+            {{ user()?.FullName || user()?.Username }}
+            · {{ user()?.Status === 'active' ? 'Acceso activo' : 'Acceso deshabilitado' }}
+          </p>
         </div>
-        <button type="button" class="icon-btn" (click)="resetResult.set(null)" aria-label="Cerrar">✕</button>
+        <button type="button" class="icon-btn" (click)="closePortalLink()" aria-label="Cerrar">✕</button>
       </div>
       <div class="modal-body">
-        <div class="credentials">
-          <div class="credentials-row">
-            <span>Usuario</span>
-            <strong>{{ user()?.Username }}</strong>
+        @if (linkError()) {
+          <div class="alert error mb">{{ linkError() }}</div>
+        }
+        @if (linkNotice()) {
+          <div class="alert success mb">{{ linkNotice() }}</div>
+        }
+
+        @if (linkLoading()) {
+          <p class="loading">Consultando enlace…</p>
+        } @else if (!linkIsActive()) {
+          <div class="link-blocked">
+            @if (linkIsConnecting()) {
+              <span class="link-spinner" aria-hidden="true"></span>
+              <div>
+                <strong>Conectando con Cloudflare…</strong>
+                <p class="hint">Espera a que el enlace esté listo; el modal se actualizará solo.</p>
+              </div>
+            } @else {
+              <div>
+                <strong>Primero debes compartir el portal</strong>
+                <p class="hint">
+                  La URL base la genera el túnel activo (enlace rápido o túnel nombrado). Sin compartir no se sabe qué enlace enviar.
+                </p>
+                <button type="button" class="btn sm mt-s" (click)="goToShare()">Ir a Compartir</button>
+              </div>
+            }
           </div>
-          <div class="credentials-row">
-            <span>Contraseña</span>
-            <strong>{{ result.Password }}</strong>
+        } @else if (portalLink(); as link) {
+          @if (link.Status !== 'active') {
+            <div class="alert error mb">
+              El acceso de este empleado está deshabilitado. El enlace no funcionará hasta habilitarlo.
+            </div>
+          }
+          <div class="link-panel">
+            <span class="link-panel-label">Enlace personal · {{ linkModeLabel() }}</span>
+            <div class="link-box">
+              <input class="input" [value]="link.URL" readonly aria-label="Enlace personal del portal" />
+              <button type="button" class="btn" (click)="copyPortalLink()" [disabled]="linkBusy()">
+                {{ linkCopied() ? 'Copiado ✓' : 'Copiar' }}
+              </button>
+            </div>
+            @if (shareState()?.ExpiresAt) {
+              <p class="link-expiry">
+                Compartiendo hasta <strong class="mono">{{ formatDate(shareState()?.ExpiresAt) }}</strong>
+              </p>
+            }
           </div>
-        </div>
-        <p class="hint mt-s">Puedes volver a consultarla en “Acceso al portal”.</p>
-        @if (!whatsappDigits(user()?.Phone)) {
-          <p class="hint mt-s">Agrega un celular personal válido para compartir por WhatsApp.</p>
+          <div class="portal-link-modal-actions">
+            <button
+              type="button"
+              class="btn whatsapp"
+              (click)="sharePortalLink()"
+              [disabled]="!canSharePortalLink() || linkBusy()"
+            >
+              Compartir por WhatsApp
+            </button>
+            <button type="button" class="btn ghost" (click)="regeneratePortalLink()" [disabled]="linkBusy()">
+              {{ linkBusy() ? 'Regenerando…' : 'Regenerar enlace' }}
+            </button>
+          </div>
+          @if (link.Status === 'active' && !whatsappDigits(link.Phone)) {
+            <p class="hint mt-s">Agrega un celular personal válido al empleado para compartir por WhatsApp.</p>
+          }
+          <p class="hint mt-s">
+            Regenerar invalida el enlace anterior y cierra la sesión abierta de este empleado.
+          </p>
+        } @else {
+          <p class="hint">No se encontró el enlace de este empleado.</p>
         }
       </div>
       <div class="modal-foot">
-        <button type="button" class="btn ghost" (click)="copyReset()">
-          {{ copied() ? 'Copiado ✓' : 'Copiar credenciales' }}
+        <button type="button" class="btn ghost" (click)="toggleStatus()" [disabled]="statusBusy()">
+          {{ statusBusy() ? 'Guardando…' : (user()?.Status === 'active' ? 'Deshabilitar acceso' : 'Habilitar acceso') }}
         </button>
-        <button
-          type="button"
-          class="btn whatsapp"
-          (click)="shareReset()"
-          [disabled]="!whatsappDigits(user()?.Phone)"
-        >
-          Compartir por WhatsApp
-        </button>
-        <button type="button" class="btn" (click)="resetResult.set(null)">Entendido</button>
+        <button type="button" class="btn ghost" (click)="closePortalLink()">Cerrar</button>
       </div>
     </div>
   </div>

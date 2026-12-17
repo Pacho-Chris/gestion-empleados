@@ -50,9 +50,9 @@ func IsSingleMaritalStatus(value string) bool {
 	return false
 }
 
-// User is the admin-facing representation of an employee. It never contains
-// password material: plaintext passwords are only returned by an explicit
-// admin action.
+// User is the admin-facing representation of an employee. Portal access is
+// granted through a fixed personal token, which is exposed only by the share
+// overview, never by general user listings.
 type User struct {
 	ID       int64
 	Username string
@@ -223,11 +223,18 @@ func RoleDocumentExtension(mime string) (string, bool) {
 	return ext, ok
 }
 
-// PortalCredentials is the admin-only view of an employee's portal access.
-// Password is the stored plaintext copy, so the admin can always copy it.
-type PortalCredentials struct {
+// PortalLink is one employee's fixed portal access token and the link
+// composed with the current base URL. URL is empty when no base URL is
+// available (for example a quick tunnel that is not currently sharing).
+type PortalLink struct {
+	UserID   int64
+	FullName string
 	Username string
-	Password string
+	Phone    string
+	Status   string
+	Token    string
+	Path     string
+	URL      string
 }
 
 // ImportResult summarizes a successful one-time import.
@@ -340,18 +347,6 @@ type TunnelSettings struct {
 	PublicURL string
 	HasToken  bool
 	Binary    TunnelBinaryStatus
-}
-
-// CreatedUser is returned when the admin creates an account. Password is
-// shown exactly once.
-type CreatedUser struct {
-	User     User
-	Password string
-}
-
-// ResetPasswordResult is returned after generating a new password.
-type ResetPasswordResult struct {
-	Password string
 }
 
 // TunnelStatus describes the cloudflared child process.
