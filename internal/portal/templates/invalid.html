@@ -1,0 +1,19 @@
+{{template "head" .}}
+<div class="page">
+  {{template "topbar" .}}
+  <main class="container narrow">
+    <div class="card center">
+      <div class="lock">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+          <circle cx="12" cy="12" r="9"></circle>
+          <path d="M12 8v5"></path>
+          <path d="M12 16h.01"></path>
+        </svg>
+      </div>
+      <h1>Enlace no válido</h1>
+      <p class="muted lead">{{if .Error}}{{.Error}}{{else}}Este enlace no es válido o el acceso del empleado no está habilitado.{{end}}</p>
+      <p class="muted mt">Pide un enlace nuevo al administrador.</p>
+    </div>
+  </main>
+</div>
+{{template "footer" .}}

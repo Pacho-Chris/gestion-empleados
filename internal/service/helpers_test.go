@@ -98,5 +98,5 @@ func newImportServices(t *testing.T) (*UserService, *ImportService, *store.Store
 }
 
 func testUser(username, fullName string) store.NewUser {
-	return store.NewUser{Username: username, FullName: fullName, PasswordHash: "x"}
+	return store.NewUser{Username: username, FullName: fullName}
 }

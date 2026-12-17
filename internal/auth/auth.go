@@ -3,174 +3,53 @@ package auth
 import (
 	"crypto/rand"
 	"crypto/sha256"
-	"crypto/subtle"
-	"encoding/base64"
 	"encoding/hex"
 	"errors"
-	"fmt"
-	"strings"
-	"sync"
-	"time"
-
-	"golang.org/x/crypto/argon2"
 )
 
-const (
-	argonMemory      = 64 * 1024
-	argonIterations  = 3
-	argonParallelism = 2
-	argonKeyLen      = 32
-	argonSaltLen     = 16
-)
+// PortalTokenBytes is the entropy of a fixed per-employee portal token.
+// Hex encoding produces a 32-character URL-safe suffix.
+const PortalTokenBytes = 16
 
-var b64 = base64.RawStdEncoding
-
-// HashPassword returns an Argon2id encoded hash.
-func HashPassword(password string) (string, error) {
-	salt := make([]byte, argonSaltLen)
-	if _, err := rand.Read(salt); err != nil {
-		return "", err
-	}
-	sum := argon2.IDKey([]byte(password), salt, argonIterations, argonMemory, argonParallelism, argonKeyLen)
-	return fmt.Sprintf("$argon2id$v=19$m=%d,t=%d,p=%d$%s$%s",
-		argonMemory, argonIterations, argonParallelism,
-		b64.EncodeToString(salt), b64.EncodeToString(sum)), nil
-}
-
-// VerifyPassword checks a plaintext password against an encoded Argon2id hash.
-func VerifyPassword(password, encoded string) bool {
-	parts := strings.Split(encoded, "$")
-	if len(parts) != 6 || parts[1] != "argon2id" {
-		return false
-	}
-	var memory uint32
-	var iterations uint32
-	var parallelism uint8
-	if _, err := fmt.Sscanf(parts[3], "m=%d,t=%d,p=%d", &memory, &iterations, &parallelism); err != nil {
-		return false
-	}
-	salt, err := b64.DecodeString(parts[4])
-	if err != nil {
-		return false
-	}
-	want, err := b64.DecodeString(parts[5])
-	if err != nil {
-		return false
-	}
-	got := argon2.IDKey([]byte(password), salt, iterations, memory, parallelism, uint32(len(want)))
-	return subtle.ConstantTimeCompare(got, want) == 1
-}
-
-const (
-	MinPasswordLength       = 6
-	generatedPasswordLength = 6
-	passwordAlphabet        = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
-)
-
-// GeneratePassword creates a readable 6-character password using crypto/rand.
-func GeneratePassword() (string, error) {
-	const length = generatedPasswordLength
-	out := make([]byte, length)
-	for i := range out {
-		n, err := randInt(len(passwordAlphabet))
-		if err != nil {
-			return "", err
-		}
-		out[i] = passwordAlphabet[n]
-	}
-	return string(out), nil
-}
-
-// NewToken returns a URL-safe random token.
+// NewToken returns a URL-safe random token used for session cookies.
 func NewToken() (string, error) {
-	b := make([]byte, 32)
+	return randomHex(32)
+}
+
+// NewPortalToken returns the fixed token that identifies an employee's
+// personal portal link. It carries 128 bits of entropy.
+func NewPortalToken() (string, error) {
+	return randomHex(PortalTokenBytes)
+}
+
+func randomHex(size int) (string, error) {
+	if size <= 0 {
+		return "", errors.New("invalid token size")
+	}
+	b := make([]byte, size)
 	if _, err := rand.Read(b); err != nil {
 		return "", err
 	}
 	return hex.EncodeToString(b), nil
 }
 
-// HashToken hashes a bearer token before it is stored.
+// HashToken hashes a bearer token before it is stored or looked up.
 func HashToken(token string) string {
 	sum := sha256.Sum256([]byte(token))
 	return hex.EncodeToString(sum[:])
 }
 
-func randInt(max int) (int, error) {
-	if max <= 0 {
-		return 0, errors.New("invalid range")
-	}
-	b := make([]byte, 4)
-	if _, err := rand.Read(b); err != nil {
-		return 0, err
-	}
-	n := int(b[0])<<24 | int(b[1])<<16 | int(b[2])<<8 | int(b[3])
-	if n < 0 {
-		n = -n
-	}
-	return n % max, nil
-}
-
-type attempt struct {
-	count        int
-	first        time.Time
-	blockedUntil time.Time
-}
-
-// Limiter is a small in-memory login throttle.
-type Limiter struct {
-	mu       sync.Mutex
-	attempts map[string]*attempt
-}
-
-func NewLimiter() *Limiter {
-	return &Limiter{attempts: map[string]*attempt{}}
-}
-
-const (
-	maxAttempts   = 5
-	attemptWindow = 10 * time.Minute
-	blockWindow   = 15 * time.Minute
-)
-
-// Allowed reports whether the key may attempt a login now.
-func (l *Limiter) Allowed(key string) bool {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	a, ok := l.attempts[key]
-	if !ok {
-		return true
-	}
-	now := time.Now()
-	if now.Before(a.blockedUntil) {
+// ValidPortalToken reports whether token has the expected lowercase hex
+// format of a generated portal token.
+func ValidPortalToken(token string) bool {
+	if len(token) != PortalTokenBytes*2 {
 		return false
 	}
-	if now.Sub(a.first) > attemptWindow {
-		delete(l.attempts, key)
-		return true
+	for i := 0; i < len(token); i++ {
+		c := token[i]
+		if (c < '0' || c > '9') && (c < 'a' || c > 'f') {
+			return false
+		}
 	}
 	return true
-}
-
-// Fail records a failed attempt and blocks the key when the limit is reached.
-func (l *Limiter) Fail(key string) {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	now := time.Now()
-	a, ok := l.attempts[key]
-	if !ok || now.Sub(a.first) > attemptWindow {
-		l.attempts[key] = &attempt{count: 1, first: now}
-		return
-	}
-	a.count++
-	if a.count >= maxAttempts {
-		a.blockedUntil = now.Add(blockWindow)
-	}
-}
-
-// Reset clears the failures for a key after a successful login.
-func (l *Limiter) Reset(key string) {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	delete(l.attempts, key)
 }

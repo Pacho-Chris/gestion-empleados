@@ -14,6 +14,11 @@ export const routes: Routes = [
     loadComponent: () => import('./pages/user-detail/user-detail').then((m) => m.UserDetail),
   },
   {
+    path: 'pendientes',
+    title: `Quién debe qué · ${BRAND.name}`,
+    loadComponent: () => import('./pages/pending/pending').then((m) => m.Pending),
+  },
+  {
     path: 'compartir',
     title: `Compartir · ${BRAND.name}`,
     loadComponent: () => import('./pages/share/share').then((m) => m.Share),

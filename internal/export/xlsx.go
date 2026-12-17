@@ -1,5 +1,5 @@
 // Package export builds downloadable files (Excel workbooks and PDF fichas)
-// from the application's data. It never receives or writes portal passwords.
+// from the application's data. It never receives or writes portal access tokens.
 package export
 
 import (

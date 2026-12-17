@@ -19,7 +19,7 @@ func TestAdminUploadDocumentIsApprovedDirectly(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	userID := created.User.ID
+	userID := created.ID
 	jpeg := []byte{0xFF, 0xD8, 0xFF, 0xDB, 0x00, 0x01}
 	first, err := files.UploadDocument(userID, "cedula_front", "  cedula.jpg  ", base64.StdEncoding.EncodeToString(jpeg))
 	if err != nil {
@@ -98,7 +98,7 @@ func TestAdminUploadDocumentIsApprovedDirectly(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := files.UploadDocument(single.User.ID, "marriage_certificate", "acta.pdf", base64.StdEncoding.EncodeToString([]byte("%PDF-1.4 fake"))); err == nil {
+	if _, err := files.UploadDocument(single.ID, "marriage_certificate", "acta.pdf", base64.StdEncoding.EncodeToString([]byte("%PDF-1.4 fake"))); err == nil {
 		t.Fatal("expected an error for a document that does not apply to the employee")
 	}
 }
@@ -114,7 +114,7 @@ func TestDocumentVersioningKeepsCurrentUntilApproval(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	userID := created.User.ID
+	userID := created.ID
 
 	storeBytes := func(data []byte) (string, string, int64) {
 		t.Helper()

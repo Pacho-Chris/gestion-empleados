@@ -1,6 +1,7 @@
-import { Component, HostListener, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, HostListener, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { Events } from '@wailsio/runtime';
 import { UserForm } from '../../components/user-form/user-form';
 import {
   ExportService,
@@ -9,11 +10,12 @@ import {
   REVIEW_APPROVED,
   REVIEW_REJECTED,
   SettingsService,
+  ShareService,
+  ShareStateEvent,
   UserService,
   ageFrom,
   bytesToBase64,
   copyText,
-  credentialsMessage,
   describeError,
   documentAppliesToUser,
   fichaComplete,
@@ -25,7 +27,7 @@ import {
   isPdf,
   openExternal,
   requiredDocCount,
-  shareCredentialsWhatsApp,
+  sharePortalLinkWhatsApp,
   tenureFrom,
   whatsappDigits,
   whatsappURL,
@@ -36,8 +38,8 @@ import {
   type DocumentDef,
   type EmployeeRole,
   type File as UserFile,
-  type PortalCredentials,
-  type ResetPasswordResult,
+  type PortalLink,
+  type ShareState,
   type User,
   type UserInput,
 } from '../../core/api';
@@ -50,7 +52,7 @@ type DocFilter = 'all' | 'pending' | 'rejected' | 'missing' | 'approved';
   templateUrl: './user-detail.html',
   styleUrl: './user-detail.css',
 })
-export class UserDetail implements OnInit {
+export class UserDetail implements OnInit, OnDestroy {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
 
@@ -87,12 +89,16 @@ export class UserDetail implements OnInit {
   protected readonly editing = signal(false);
   protected readonly busy = signal(false);
   protected readonly fichaBusy = signal(false);
-  protected readonly resetResult = signal<ResetPasswordResult | null>(null);
-  protected readonly copied = signal(false);
+  protected readonly statusBusy = signal(false);
 
-  protected readonly credentials = signal<PortalCredentials | null>(null);
-  protected readonly showPassword = signal(false);
-  protected readonly credentialsBusy = signal(false);
+  protected readonly linkModalOpen = signal(false);
+  protected readonly linkLoading = signal(false);
+  protected readonly linkError = signal('');
+  protected readonly linkNotice = signal('');
+  protected readonly linkBusy = signal(false);
+  protected readonly linkCopied = signal(false);
+  protected readonly portalLink = signal<PortalLink | null>(null);
+  protected readonly shareState = signal<ShareState | null>(null);
 
   protected readonly dependentOpen = signal(false);
   protected readonly dependentBusy = signal(false);
@@ -226,10 +232,40 @@ export class UserDetail implements OnInit {
   });
 
   private userID = 0;
+  private stopShareEvents?: () => void;
 
   ngOnInit(): void {
     this.userID = Number(this.route.snapshot.paramMap.get('id'));
-    void this.load();
+    void this.load().then(() => this.applyFocus());
+  }
+
+  ngOnDestroy(): void {
+    this.unsubscribeShareEvents();
+  }
+
+  // Deep links from the "quién debe qué" view open the relevant block.
+  private applyFocus(): void {
+    const focus = this.route.snapshot.queryParamMap.get('focus');
+    if (!focus) return;
+    if (focus.startsWith('doc:')) {
+      const [, key, status] = focus.split(':');
+      const doc = (this.catalog()?.Documents ?? []).find((item) => item.Key === key);
+      if (!doc) return;
+      this.openDocuments();
+      if (status === 'pending' || status === 'rejected' || status === 'missing') {
+        this.docFilter.set(status);
+      }
+      return;
+    }
+    if (focus === 'dependent') {
+      setTimeout(() => {
+        document.getElementById('cargas')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+      return;
+    }
+    if (focus === 'role') {
+      this.openRoles();
+    }
   }
 
   protected async load(): Promise<void> {
@@ -507,72 +543,6 @@ export class UserDetail implements OnInit {
     } finally {
       this.busy.set(false);
     }
-  }
-
-  // ---- acceso al portal ----
-
-  protected async togglePassword(): Promise<void> {
-    if (this.showPassword()) {
-      this.showPassword.set(false);
-      return;
-    }
-    if (this.credentials()) {
-      this.showPassword.set(true);
-      return;
-    }
-    await this.revealPassword();
-  }
-
-  protected async revealPassword(): Promise<void> {
-    this.credentialsBusy.set(true);
-    this.error.set('');
-    try {
-      const creds = await UserService.RevealPassword(this.userID);
-      this.credentials.set(creds);
-      this.showPassword.set(true);
-    } catch (err) {
-      this.error.set(describeError(err));
-    } finally {
-      this.credentialsBusy.set(false);
-    }
-  }
-
-  protected async copyAccess(): Promise<void> {
-    try {
-      let creds = this.credentials();
-      if (!creds) {
-        creds = await UserService.RevealPassword(this.userID);
-        this.credentials.set(creds);
-      }
-      await copyText(credentialsMessage(creds.Username, creds.Password));
-      this.copied.set(true);
-      setTimeout(() => this.copied.set(false), 1800);
-    } catch (err) {
-      this.error.set(describeError(err));
-    }
-  }
-
-  protected async shareAccess(): Promise<void> {
-    const user = this.user();
-    if (!user || !whatsappDigits(user.Phone)) return;
-    this.credentialsBusy.set(true);
-    this.error.set('');
-    try {
-      let creds = this.credentials();
-      if (!creds) {
-        creds = await UserService.RevealPassword(this.userID);
-        this.credentials.set(creds);
-      }
-      await shareCredentialsWhatsApp(user.Phone, creds.Username, creds.Password);
-    } catch (err) {
-      this.error.set(describeError(err));
-    } finally {
-      this.credentialsBusy.set(false);
-    }
-  }
-
-  protected maskedPassword(): string {
-    return '•'.repeat(12);
   }
 
   // ---- cargas familiares ----
@@ -947,44 +917,140 @@ export class UserDetail implements OnInit {
     if (!user) return;
     const next = user.Status === 'active' ? 'disabled' : 'active';
     if (next === 'disabled' && !confirm('¿Deshabilitar el acceso al portal de este empleado? Se cerrarán sus sesiones abiertas.')) return;
+    this.statusBusy.set(true);
+    this.linkError.set('');
+    this.linkNotice.set('');
     try {
       await UserService.SetStatus(user.ID, next);
-      await this.load();
-      this.notice.set(next === 'active' ? 'Acceso habilitado.' : 'Acceso deshabilitado.');
+      const updated = await UserService.Get(user.ID);
+      this.user.set(updated);
+      const message = next === 'active' ? 'Acceso habilitado.' : 'Acceso deshabilitado.';
+      this.notice.set(message);
+      if (this.linkModalOpen()) {
+        this.linkNotice.set(message);
+        this.portalLink.update((link) => (link ? { ...link, Status: updated.Status } : link));
+      }
     } catch (err) {
-      this.error.set(describeError(err));
+      const message = describeError(err);
+      this.error.set(message);
+      if (this.linkModalOpen()) {
+        this.linkError.set(message);
+      }
+    } finally {
+      this.statusBusy.set(false);
     }
   }
 
-  protected async resetPassword(): Promise<void> {
+  // ---- enlace del portal ----
+
+  protected openPortalLink(): void {
+    this.linkModalOpen.set(true);
+    this.linkError.set('');
+    this.linkNotice.set('');
+    this.linkCopied.set(false);
+    this.subscribeShareEvents();
+    void this.loadPortalLink();
+  }
+
+  protected closePortalLink(): void {
+    this.linkModalOpen.set(false);
+    this.unsubscribeShareEvents();
+  }
+
+  private subscribeShareEvents(): void {
+    if (this.stopShareEvents) return;
+    this.stopShareEvents = Events.On(ShareStateEvent, (event) => {
+      this.shareState.set(event.data);
+      if (event.data?.Active && this.linkModalOpen()) {
+        void this.loadPortalLink();
+      }
+    });
+  }
+
+  private unsubscribeShareEvents(): void {
+    this.stopShareEvents?.();
+    this.stopShareEvents = undefined;
+  }
+
+  protected async loadPortalLink(): Promise<void> {
+    this.linkLoading.set(true);
+    this.linkError.set('');
     try {
-      const result = await UserService.ResetPassword(this.userID);
-      this.resetResult.set(result);
-      this.showPassword.set(false);
-      this.credentials.set(null);
+      const [state, links] = await Promise.all([ShareService.State(), ShareService.Links()]);
+      this.shareState.set(state);
+      const link = (links ?? []).find((item) => item.UserID === this.userID) ?? null;
+      this.portalLink.set(link);
     } catch (err) {
-      this.error.set(describeError(err));
+      this.linkError.set(describeError(err));
+    } finally {
+      this.linkLoading.set(false);
     }
   }
 
-  protected async copyReset(): Promise<void> {
-    const user = this.user();
-    const result = this.resetResult();
-    if (!user || !result) return;
-    await copyText(credentialsMessage(user.Username, result.Password));
-    this.copied.set(true);
-    setTimeout(() => this.copied.set(false), 1800);
+  protected linkIsActive(): boolean {
+    return this.shareState()?.Active === true;
   }
 
-  protected async shareReset(): Promise<void> {
-    const user = this.user();
-    const result = this.resetResult();
-    if (!user || !result || !whatsappDigits(user.Phone)) return;
+  protected linkIsConnecting(): boolean {
+    return this.shareState()?.Connecting === true;
+  }
+
+  protected linkModeLabel(): string {
+    return this.shareState()?.Mode === 'named' ? 'Túnel nombrado' : 'Enlace rápido';
+  }
+
+  protected canSharePortalLink(): boolean {
+    const link = this.portalLink();
+    return !!link?.URL && !!whatsappDigits(link.Phone);
+  }
+
+  protected async copyPortalLink(): Promise<void> {
+    const link = this.portalLink();
+    if (!link?.URL) return;
+    this.linkError.set('');
     try {
-      await shareCredentialsWhatsApp(user.Phone, user.Username, result.Password);
+      await copyText(link.URL);
+      this.linkCopied.set(true);
+      setTimeout(() => this.linkCopied.set(false), 1800);
     } catch (err) {
-      this.error.set(describeError(err));
+      this.linkError.set(describeError(err));
     }
+  }
+
+  protected async sharePortalLink(): Promise<void> {
+    const link = this.portalLink();
+    if (!link?.URL || !whatsappDigits(link.Phone)) return;
+    this.linkError.set('');
+    try {
+      await sharePortalLinkWhatsApp(link.Phone, link.FullName || link.Username, link.URL);
+    } catch (err) {
+      this.linkError.set(describeError(err));
+    }
+  }
+
+  protected async regeneratePortalLink(): Promise<void> {
+    const link = this.portalLink();
+    if (!link || !this.linkIsActive()) return;
+    const name = link.FullName || link.Username || this.user()?.Username || 'este empleado';
+    if (!confirm(`¿Regenerar el enlace de ${name}? El enlace anterior dejará de funcionar y se cerrará su sesión abierta.`)) return;
+    this.linkBusy.set(true);
+    this.linkError.set('');
+    this.linkNotice.set('');
+    this.linkCopied.set(false);
+    try {
+      const updated = await ShareService.RegenerateLink(link.UserID);
+      this.portalLink.set(updated);
+      this.linkNotice.set('Enlace regenerado. El anterior ya no funciona; comparte el nuevo.');
+    } catch (err) {
+      this.linkError.set(describeError(err));
+    } finally {
+      this.linkBusy.set(false);
+    }
+  }
+
+  protected goToShare(): void {
+    this.closePortalLink();
+    void this.router.navigate(['/compartir']);
   }
 
   protected async deleteUser(): Promise<void> {

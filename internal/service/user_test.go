@@ -4,7 +4,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Pacho-Chris/gestion-empleados/internal/auth"
 	"github.com/Pacho-Chris/gestion-empleados/internal/importer"
 	"github.com/Pacho-Chris/gestion-empleados/internal/model"
 )
@@ -21,24 +20,12 @@ func TestUserLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if created.User.Username != "ana.perez" {
-		t.Fatalf("username = %q", created.User.Username)
+	if created.Username != "ana.perez" {
+		t.Fatalf("username = %q", created.Username)
 	}
-	if created.User.CedulaNumber != "0102030405" || created.User.PassportNumber != "AB123456" {
-		t.Fatalf("numbers = %q / %q", created.User.CedulaNumber, created.User.PassportNumber)
+	if created.CedulaNumber != "0102030405" || created.PassportNumber != "AB123456" {
+		t.Fatalf("numbers = %q / %q", created.CedulaNumber, created.PassportNumber)
 	}
-	if len(created.Password) != 6 {
-		t.Fatalf("generated password length = %d", len(created.Password))
-	}
-	creds, err := st.GetCredentials("ana.perez")
-	if err != nil || !auth.VerifyPassword(created.Password, creds.PasswordHash) {
-		t.Fatal("stored password does not match")
-	}
-	revealed, err := users.RevealPassword(created.User.ID)
-	if err != nil || revealed.Password != created.Password {
-		t.Fatalf("revealed password = %+v, err = %v", revealed, err)
-	}
-
 	if _, err := users.Create(UserInput{Username: "ana.perez", FullName: "Otra", CedulaNumber: "1", PassportNumber: "P1"}); err == nil {
 		t.Fatal("duplicate username should fail")
 	}
@@ -54,11 +41,8 @@ func TestUserLifecycle(t *testing.T) {
 	if _, err := users.Create(UserInput{Username: "otro", FullName: "Otro", CedulaNumber: "3", PassportNumber: "AB123456"}); err == nil {
 		t.Fatal("duplicate passport should fail")
 	}
-	if _, err := users.Create(UserInput{Username: "corta", FullName: "Clave Corta", CedulaNumber: "4", PassportNumber: "P4", Password: "12345"}); err == nil {
-		t.Fatal("password shorter than 6 characters should fail")
-	}
 
-	updated, err := users.Update(created.User.ID, UserInput{
+	updated, err := users.Update(created.ID, UserInput{
 		Username:       "ana.perez",
 		FullName:       "Ana María Pérez",
 		CedulaNumber:   "0102030405",
@@ -72,29 +56,24 @@ func TestUserLifecycle(t *testing.T) {
 		t.Fatalf("update not applied: %+v", updated)
 	}
 
-	if err := users.SetStatus(created.User.ID, "disabled"); err != nil {
+	if err := users.SetStatus(created.ID, "disabled"); err != nil {
 		t.Fatal(err)
 	}
-	u, _ := users.Get(created.User.ID)
+	u, _ := users.Get(created.ID)
 	if u.Status != "disabled" {
 		t.Fatal("status not updated")
 	}
 
-	reset, err := users.ResetPassword(created.User.ID)
-	if err != nil || len(reset.Password) != 6 {
-		t.Fatalf("reset password: %+v %v", reset, err)
-	}
-
 	// Documents are captured by the employee and reviewed by the admin.
-	stored, hash, size, err := stg.Save(created.User.ID, []byte{0xFF, 0xD8, 0xFF, 0xDB, 0x00, 0x43})
+	stored, hash, size, err := stg.Save(created.ID, []byte{0xFF, 0xD8, 0xFF, 0xDB, 0x00, 0x43})
 	if err != nil {
 		t.Fatal(err)
 	}
-	doc, _, err := st.StageDocument(created.User.ID, "cedula_front", stored, "cedula_front.jpg", "image/jpeg", hash, size, "portal", model.ReviewPending)
+	doc, _, err := st.StageDocument(created.ID, "cedula_front", stored, "cedula_front.jpg", "image/jpeg", hash, size, "portal", model.ReviewPending)
 	if err != nil {
 		t.Fatal(err)
 	}
-	list, _ := files.List(created.User.ID)
+	list, _ := files.List(created.ID)
 	if len(list) != 1 || list[0].Category != "cedula_front" || list[0].ReviewStatus != model.ReviewPending {
 		t.Fatalf("documents = %+v", list)
 	}
@@ -102,7 +81,7 @@ func TestUserLifecycle(t *testing.T) {
 	if err != nil || !strings.HasPrefix(dataURL, "data:image/jpeg;base64,") {
 		t.Fatalf("data URL = %q, err = %v", dataURL, err)
 	}
-	if _, err := files.DocDataURL(created.User.ID, "other"); err == nil {
+	if _, err := files.DocDataURL(created.ID, "other"); err == nil {
 		t.Fatal("unknown category should fail")
 	}
 
@@ -110,7 +89,7 @@ func TestUserLifecycle(t *testing.T) {
 	if err != nil || reviewed.ReviewStatus != model.ReviewApproved {
 		t.Fatalf("review = %+v, err = %v", reviewed, err)
 	}
-	u, _ = users.Get(created.User.ID)
+	u, _ = users.Get(created.ID)
 	if u.DocsUploaded != 1 || u.DocsApproved != 1 {
 		t.Fatalf("document counts = %d/%d", u.DocsUploaded, u.DocsApproved)
 	}
@@ -122,29 +101,29 @@ func TestUserLifecycle(t *testing.T) {
 	}
 
 	// Non-single employees require the marriage certificate to be approved.
-	pdfStored, pdfHash, pdfSize, err := stg.Save(created.User.ID, []byte("%PDF-1.4 acta"))
+	pdfStored, pdfHash, pdfSize, err := stg.Save(created.ID, []byte("%PDF-1.4 acta"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	pdf, _, err := st.StageDocument(created.User.ID, "marriage_certificate", pdfStored, "marriage_certificate.pdf", "application/pdf", pdfHash, pdfSize, "portal", model.ReviewPending)
+	pdf, _, err := st.StageDocument(created.ID, "marriage_certificate", pdfStored, "marriage_certificate.pdf", "application/pdf", pdfHash, pdfSize, "portal", model.ReviewPending)
 	if err != nil {
 		t.Fatal(err)
 	}
-	u, _ = users.Get(created.User.ID)
+	u, _ = users.Get(created.ID)
 	if u.DocsUploaded != 2 || u.DocsApproved != 1 || u.DocsPending != 1 {
 		t.Fatalf("required document counts: uploaded=%d approved=%d pending=%d", u.DocsUploaded, u.DocsApproved, u.DocsPending)
 	}
-	if _, err := files.DocDataURL(created.User.ID, "marriage_certificate"); err == nil {
+	if _, err := files.DocDataURL(created.ID, "marriage_certificate"); err == nil {
 		t.Fatal("PDF documents should not produce image data URLs")
 	}
 	if pdf.Mime != "application/pdf" {
 		t.Fatalf("pdf mime = %q", pdf.Mime)
 	}
 
-	if err := users.Delete(created.User.ID); err != nil {
+	if err := users.Delete(created.ID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := users.Get(created.User.ID); err == nil {
+	if _, err := users.Get(created.ID); err == nil {
 		t.Fatal("user should be gone")
 	}
 }
@@ -161,14 +140,14 @@ func TestSingleEmployeeExemptFromMarriageCertificate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	stored, hash, size, err := stg.Save(created.User.ID, []byte("%PDF-1.4 acta"))
+	stored, hash, size, err := stg.Save(created.ID, []byte("%PDF-1.4 acta"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := st.StageDocument(created.User.ID, "marriage_certificate", stored, "marriage_certificate.pdf", "application/pdf", hash, size, "portal", model.ReviewPending); err != nil {
+	if _, _, err := st.StageDocument(created.ID, "marriage_certificate", stored, "marriage_certificate.pdf", "application/pdf", hash, size, "portal", model.ReviewPending); err != nil {
 		t.Fatal(err)
 	}
-	u, err := users.Get(created.User.ID)
+	u, err := users.Get(created.ID)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -15,7 +15,6 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/Pacho-Chris/gestion-empleados/internal/auth"
 	"github.com/Pacho-Chris/gestion-empleados/internal/brand"
 	"github.com/Pacho-Chris/gestion-empleados/internal/model"
 	"github.com/Pacho-Chris/gestion-empleados/internal/notify"
@@ -39,7 +38,6 @@ type Server struct {
 	storage   *storage.Storage
 	notifier  *notify.Service
 	addr      string
-	limiter   *auth.Limiter
 	templates *template.Template
 
 	sharing atomic.Bool
@@ -146,13 +144,12 @@ func New(st *store.Store, stg *storage.Storage, addr string) (*Server, error) {
 		store:     st,
 		storage:   stg,
 		addr:      addr,
-		limiter:   auth.NewLimiter(),
 		templates: tpl,
 	}, nil
 }
 
-// SetSharing enables or disables the public login/upload surface. It is
-// enabled only while cloudflared is alive and sharing.
+// SetSharing enables or disables the public portal surface. It is enabled
+// only while cloudflared is alive and sharing.
 func (s *Server) SetSharing(active bool) {
 	s.sharing.Store(active)
 }
@@ -230,8 +227,8 @@ func (s *Server) routes(mux *http.ServeMux) {
 
 	mux.HandleFunc("GET /__health", s.handleHealth)
 	mux.HandleFunc("GET /", s.handleRoot)
-	mux.HandleFunc("POST /login", s.handleLogin)
 	mux.HandleFunc("GET /portal", s.handleProfilePage)
+	mux.HandleFunc("GET /portal/{token}", s.handlePortalLink)
 	mux.HandleFunc("GET /portal/archivos", s.handleDocumentsPage)
 	mux.HandleFunc("GET /portal/cargas", s.handleDependentsPage)
 	mux.HandleFunc("GET /portal/roles", s.handleRolesPage)
@@ -268,9 +265,5 @@ func (s *Server) handleRoot(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/portal", http.StatusSeeOther)
 		return
 	}
-	s.render(w, "login.html", pageData{
-		Title:   "Acceso",
-		CSRF:    s.ensureLoginCSRF(w, r),
-		Sharing: true,
-	}, http.StatusOK)
+	s.render(w, "access.html", pageData{Title: "Acceso"}, http.StatusOK)
 }

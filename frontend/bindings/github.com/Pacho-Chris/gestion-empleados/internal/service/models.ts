@@ -31,5 +31,4 @@ export interface UserInput {
     "City": string;
     "OfficeAddress": string;
     "Notes": string;
-    "Password": string;
 }

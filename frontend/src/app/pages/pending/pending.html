@@ -1,0 +1,209 @@
+<div class="page-head">
+  <div>
+    <h1 class="page-title">Quién debe qué</h1>
+    <p class="page-sub">
+      Documentos, cargas y rol mensual pendientes por empleado
+      @if (overview()?.Period) {
+        · {{ periodLabel(overview()?.Period) }}
+      }
+    </p>
+  </div>
+  <div class="page-actions">
+    <button type="button" class="btn ghost" (click)="load()" [disabled]="loading()">
+      {{ loading() ? 'Actualizando…' : 'Actualizar' }}
+    </button>
+  </div>
+</div>
+
+@if (error()) {
+  <div class="alert error mb">{{ error() }}</div>
+}
+
+@if (loading() && !overview()) {
+  <div class="card loading">Cargando pendientes…</div>
+} @else {
+  <section class="pending-summary" aria-label="Resumen de pendientes">
+    <button
+      type="button"
+      class="summary-card"
+      [class.active]="responsibility() === 'all'"
+      [attr.aria-pressed]="responsibility() === 'all'"
+      (click)="setResponsibility('all')"
+    >
+      <strong>{{ stats().total }}</strong>
+      <span>Empleados</span>
+    </button>
+    <button
+      type="button"
+      class="summary-card ok"
+      [class.active]="responsibility() === 'complete'"
+      [attr.aria-pressed]="responsibility() === 'complete'"
+      (click)="setResponsibility('complete')"
+    >
+      <strong>{{ stats().complete }}</strong>
+      <span>Al día</span>
+    </button>
+    <button
+      type="button"
+      class="summary-card owed"
+      [class.active]="responsibility() === 'employee'"
+      [attr.aria-pressed]="responsibility() === 'employee'"
+      (click)="setResponsibility('employee')"
+    >
+      <strong>{{ stats().employee }}</strong>
+      <span>Debe el empleado</span>
+    </button>
+    <button
+      type="button"
+      class="summary-card review"
+      [class.active]="responsibility() === 'review'"
+      [attr.aria-pressed]="responsibility() === 'review'"
+      (click)="setResponsibility('review')"
+    >
+      <strong>{{ stats().review }}</strong>
+      <span>Por revisar</span>
+    </button>
+  </section>
+
+  <div class="card">
+    <div class="toolbar pending-toolbar">
+      <label class="search-box users-filter">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <circle cx="11" cy="11" r="7"></circle>
+          <path d="m20 20-3.5-3.5"></path>
+        </svg>
+        <input
+          type="search"
+          [value]="query()"
+          (input)="onQuery($event)"
+          placeholder="Nombre, cédula, cargo o área"
+          aria-label="Buscar empleados"
+        />
+      </label>
+      <div class="pending-filters">
+        <select class="select sm-select" [value]="area()" (change)="onArea($event)" aria-label="Filtrar por área">
+          <option value="">Todas las áreas</option>
+          @for (item of areas(); track item) {
+            <option [value]="item">{{ item }}</option>
+          }
+        </select>
+        <select
+          class="select sm-select"
+          [value]="statusFilter()"
+          (change)="onStatus($event)"
+          aria-label="Filtrar por tipo de pendiente"
+        >
+          <option value="all">Todos los tipos</option>
+          <option value="missing">Faltantes</option>
+          <option value="rejected">Rechazados</option>
+          <option value="pending">En revisión</option>
+        </select>
+        <select class="select sm-select" [value]="access()" (change)="onAccess($event)" aria-label="Filtrar por acceso al portal">
+          <option value="all">Cualquier acceso</option>
+          <option value="with">Con acceso al portal</option>
+          <option value="without">Sin acceso al portal</option>
+        </select>
+        @if (filtering()) {
+          <button type="button" class="btn ghost sm" (click)="clearFilters()">Limpiar filtros</button>
+        }
+      </div>
+    </div>
+
+    @if (filtered().length) {
+      <div class="table-wrap">
+        <table class="table pending-table">
+          <thead>
+            <tr>
+              <th>Empleado</th>
+              <th>Debe el empleado</th>
+              <th>Por revisar</th>
+              <th>Acceso</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (emp of filtered(); track emp.UserID) {
+              <tr>
+                <td class="col-person">
+                  <a class="cell-user" [routerLink]="['/usuarios', emp.UserID]">
+                    <span class="avatar">{{ initials(emp.FullName, emp.Username) }}</span>
+                    <span>
+                      <strong>{{ fullName(emp.FullName, emp.Username) }}</strong>
+                      <span class="cell-meta">
+                        <span>{{ emp.Position || 'Sin cargo' }}</span>
+                        @if (emp.FunctionalArea) {
+                          <span class="cell-meta-city">{{ emp.FunctionalArea }}</span>
+                        }
+                      </span>
+                    </span>
+                  </a>
+                </td>
+                <td class="col-obligations">
+                  @if (!(emp.Items?.length)) {
+                    <span class="badge green">Al día</span>
+                  } @else {
+                    @for (item of employeeItems(emp); track item.Kind + item.Key) {
+                      <a
+                        class="obligation-chip"
+                        [class.missing]="item.Status === 'missing'"
+                        [class.rejected]="item.Status === 'rejected'"
+                        [routerLink]="['/usuarios', emp.UserID]"
+                        [queryParams]="{ focus: focusParam(item) }"
+                        [title]="item.Note || item.Label"
+                      >
+                        <span class="obligation-status">{{ statusLabel(item.Status) }}</span>
+                        <span class="obligation-label">{{ item.Label }}</span>
+                        @if (item.Note) {
+                          <span class="obligation-note">{{ item.Note }}</span>
+                        }
+                      </a>
+                    }
+                    @if (employeeItems(emp).length === 0) {
+                      <span class="muted">—</span>
+                    }
+                  }
+                </td>
+                <td class="col-obligations">
+                  @for (item of reviewItems(emp); track item.Kind + item.Key) {
+                    <a
+                      class="obligation-chip pending"
+                      [routerLink]="['/usuarios', emp.UserID]"
+                      [queryParams]="{ focus: focusParam(item) }"
+                      [title]="item.UpdatedAt ? 'Subido ' + formatDate(item.UpdatedAt) : item.Label"
+                    >
+                      <span class="obligation-status">{{ statusLabel(item.Status) }}</span>
+                      <span class="obligation-label">{{ item.Label }}</span>
+                    </a>
+                  }
+                  @if (reviewItems(emp).length === 0) {
+                    <span class="muted">—</span>
+                  }
+                </td>
+                <td class="nowrap">
+                  @if (emp.PortalAccess) {
+                    <span class="badge green">Portal activo</span>
+                  } @else {
+                    <span class="badge gray" title="No puede iniciar sesión en el portal">Sin acceso</span>
+                  }
+                </td>
+                <td class="right nowrap">
+                  <a class="row-link" [routerLink]="['/usuarios', emp.UserID]">Ver ficha</a>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else {
+      <div class="empty">
+        @if (employees().length) {
+          <p>No hay empleados que coincidan con los filtros.</p>
+          <button type="button" class="btn ghost sm" (click)="clearFilters()">Limpiar filtros</button>
+        } @else {
+          <p>Aún no hay empleados. Crea o importa fichas para ver quién debe qué.</p>
+          <a class="btn sm" routerLink="/usuarios">Ir a Empleados</a>
+        }
+      </div>
+    }
+  </div>
+}

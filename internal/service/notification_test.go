@@ -106,18 +106,18 @@ func TestReviewCreatesUserNotification(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	stored, hash, size, err := stg.Save(created.User.ID, []byte{0xFF, 0xD8, 0xFF, 0xDB})
+	stored, hash, size, err := stg.Save(created.ID, []byte{0xFF, 0xD8, 0xFF, 0xDB})
 	if err != nil {
 		t.Fatal(err)
 	}
-	file, _, err := st.StageDocument(created.User.ID, "passport", stored, "passport.jpg", "image/jpeg", hash, size, "portal", model.ReviewPending)
+	file, _, err := st.StageDocument(created.ID, "passport", stored, "passport.jpg", "image/jpeg", hash, size, "portal", model.ReviewPending)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if _, err := files.Review(file.ID, model.ReviewRejected, "no se lee"); err != nil {
 		t.Fatal(err)
 	}
-	items, _ := st.ListNotifications(model.AudienceUser, created.User.ID, 10)
+	items, _ := st.ListNotifications(model.AudienceUser, created.ID, 10)
 	if len(items) != 1 || items[0].Kind != model.NotificationDocumentRejected {
 		t.Fatalf("review notifications = %+v", items)
 	}
@@ -168,21 +168,21 @@ func TestUpdateRequestCreatesUserNotification(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	stored, hash, size, err := stg.Save(created.User.ID, []byte{0xFF, 0xD8, 0xFF, 0xDB})
+	stored, hash, size, err := stg.Save(created.ID, []byte{0xFF, 0xD8, 0xFF, 0xDB})
 	if err != nil {
 		t.Fatal(err)
 	}
-	file, _, err := st.StageDocument(created.User.ID, "cedula_front", stored, "cedula_front.jpg", "image/jpeg", hash, size, "portal", model.ReviewPending)
+	file, _, err := st.StageDocument(created.ID, "cedula_front", stored, "cedula_front.jpg", "image/jpeg", hash, size, "portal", model.ReviewPending)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if _, err := files.Review(file.ID, model.ReviewApproved, ""); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := files.RequestUpdate(created.User.ID, "cedula_front", "La cédula está vencida"); err != nil {
+	if _, err := files.RequestUpdate(created.ID, "cedula_front", "La cédula está vencida"); err != nil {
 		t.Fatal(err)
 	}
-	items, _ := st.ListNotifications(model.AudienceUser, created.User.ID, 10)
+	items, _ := st.ListNotifications(model.AudienceUser, created.ID, 10)
 	if len(items) == 0 || items[0].Kind != model.NotificationDocumentUpdateNeeded {
 		t.Fatalf("update request notifications = %+v", items)
 	}

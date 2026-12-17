@@ -8,17 +8,13 @@ import {
   UserService,
   bytesToBase64,
   copyText,
-  credentialsMessage,
   describeError,
   fichaComplete,
   formatDate,
   fullName,
   initials,
   requiredDocCount,
-  shareCredentialsWhatsApp,
-  whatsappDigits,
   type Catalog,
-  type CreatedUser,
   type ImportPreview,
   type ImportStatus,
   type User,
@@ -41,8 +37,7 @@ export class Users implements OnInit {
   protected readonly query = signal('');
   protected readonly createOpen = signal(false);
   protected readonly busy = signal(false);
-  protected readonly created = signal<CreatedUser | null>(null);
-  protected readonly copied = signal(false);
+  protected readonly notice = signal('');
   protected readonly exportBusy = signal(false);
   protected readonly exportNotice = signal('');
 
@@ -72,7 +67,6 @@ export class Users implements OnInit {
   protected readonly formatDate = formatDate;
   protected readonly fullName = fullName;
   protected readonly initials = initials;
-  protected readonly whatsappDigits = whatsappDigits;
 
   protected requiredDocsFor(user: User): number {
     return requiredDocCount(this.catalog(), user);
@@ -139,10 +133,11 @@ export class Users implements OnInit {
   protected async create(input: UserInput): Promise<void> {
     this.busy.set(true);
     this.error.set('');
+    this.notice.set('');
     try {
-      const result = await UserService.Create(input);
-      this.created.set(result);
+      const user = await UserService.Create(input);
       this.createOpen.set(false);
+      this.notice.set(`Empleado creado: ${user.FullName || user.Username}. Abre su ficha y pulsa el botón Portal para copiar o compartir su enlace.`);
       await this.load();
       void this.router.navigate([], { queryParams: { nuevo: null }, queryParamsHandling: 'merge', replaceUrl: true });
     } catch (err) {
@@ -150,28 +145,6 @@ export class Users implements OnInit {
     } finally {
       this.busy.set(false);
     }
-  }
-
-  protected async copyCredentials(): Promise<void> {
-    const created = this.created();
-    if (!created) return;
-    await copyText(credentialsMessage(created.User.Username, created.Password));
-    this.copied.set(true);
-    setTimeout(() => this.copied.set(false), 1800);
-  }
-
-  protected async shareCredentials(): Promise<void> {
-    const created = this.created();
-    if (!created || !whatsappDigits(created.User.Phone)) return;
-    try {
-      await shareCredentialsWhatsApp(created.User.Phone, created.User.Username, created.Password);
-    } catch (err) {
-      this.error.set(describeError(err));
-    }
-  }
-
-  protected closeCreated(): void {
-    this.created.set(null);
   }
 
   protected async exportExcel(): Promise<void> {

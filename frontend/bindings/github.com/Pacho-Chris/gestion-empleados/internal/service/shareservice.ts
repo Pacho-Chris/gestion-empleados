@@ -13,6 +13,24 @@ export function Create(ttlHours: number): $CancellablePromise<model$0.ShareState
     return $Call.ByID(52126848, ttlHours);
 }
 
+/**
+ * Links returns each employee's fixed portal suffix and, when a base URL is
+ * available, the full personal access link. The base is the active tunnel
+ * link while sharing, or the configured named-tunnel public URL otherwise.
+ */
+export function Links(): $CancellablePromise<model$0.PortalLink[] | null> {
+    return $Call.ByID(3942143925);
+}
+
+/**
+ * RegenerateLink replaces an employee's fixed portal token. The previous link
+ * stops working immediately and any open portal session for that employee is
+ * closed.
+ */
+export function RegenerateLink(userID: number): $CancellablePromise<model$0.PortalLink> {
+    return $Call.ByID(2772171930, userID);
+}
+
 export function State(): $CancellablePromise<model$0.ShareState> {
     return $Call.ByID(2536349769);
 }

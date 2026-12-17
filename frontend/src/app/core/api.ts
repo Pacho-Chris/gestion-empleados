@@ -16,7 +16,6 @@ export {
 
 export type {
   Catalog,
-  CreatedUser,
   Dependent,
   DependentDocument,
   DependentInput,
@@ -30,9 +29,11 @@ export type {
   ImportRowPreview,
   ImportStatus,
   Notification,
-  PortalCredentials,
+  PendingEmployee,
+  PendingItem,
+  PendingOverview,
+  PortalLink,
   PortalPolicy,
-  ResetPasswordResult,
   ShareState,
   TunnelBinaryStatus,
   TunnelConfigInput,
@@ -215,8 +216,9 @@ export function whatsappURL(value: string | null | undefined, text = ''): string
   return `https://wa.me/${digits}${query}`;
 }
 
-export function credentialsMessage(username: string, password: string): string {
-  return `Credenciales de acceso al portal\nUsuario: ${username}\nContraseña: ${password}`;
+export function portalLinkMessage(name: string, link: string): string {
+  const label = name.trim();
+  return `Acceso al portal del empleado${label ? `\nEmpleado: ${label}` : ''}\n${link}\n\nGuarda este enlace: es personal y solo funciona mientras el administrador comparte el portal.`;
 }
 
 export async function openExternal(url: string): Promise<void> {
@@ -227,12 +229,12 @@ export async function openExternal(url: string): Promise<void> {
   }
 }
 
-export async function shareCredentialsWhatsApp(
+export async function sharePortalLinkWhatsApp(
   phone: string | null | undefined,
-  username: string,
-  password: string,
+  name: string,
+  link: string,
 ): Promise<boolean> {
-  const url = whatsappURL(phone, credentialsMessage(username, password));
+  const url = whatsappURL(phone, portalLinkMessage(name, link));
   if (!url) return false;
   await openExternal(url);
   return true;
