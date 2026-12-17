@@ -216,8 +216,7 @@ El historial de cambios del esquema vive en la tabla `schema_migrations` (`versi
 
 - Las migraciones ya publicadas no se editan ni se reordenan: cualquier cambio de columnas, índices o datos se añade como una migración nueva.
 - Antes de aplicar migraciones pendientes sobre una base existente se crea una copia consistente `data.db.bak-AAAAMMDD-HHMMSS` y se conservan las 3 últimas.
-- Si la base tiene migraciones más nuevas que las que conoce la app, si el nombre registrado no coincide o si usa un esquema antiguo no soportado, la app **no modifica nada** y muestra el error. Las bases de prueba antiguas deben eliminarse manualmente.
-- Una base creada con la versión 0.2.0 sin tabla `schema_migrations` se adopta como migración 1 sin tocar sus datos.
+- Si la base tiene migraciones más nuevas que las que conoce la app, si el nombre registrado no coincide o si contiene tablas sin la tabla `schema_migrations`, la app **no modifica nada** y muestra el error. Las bases antiguas o de prueba sin migraciones deben eliminarse manualmente.
 
 ## Seguridad
 
@@ -280,7 +279,7 @@ cd frontend && npx ng test --watch=false
 cd frontend && npx ng build
 ```
 
-Se prueba: importación única con JSON, cédula/pasaporte obligatorios, cargas familiares, duplicados, fechas inválidas, campos desconocidos, política del portal, actualización de perfil permitida/ignorada, captura con validación de imagen y CSRF, acceso por enlace personal (válido, inválido, deshabilitado o sin compartir), regeneración de token con cierre de sesiones, versionado de documentos (pendiente, vigente, historial, rechazo y solicitud de actualización), ocultamiento de documentos al empleado, notificaciones (creación, dedupe, lecturas, aislamiento por usuario) y migraciones incrementales (registro, adopción de esquema 0.2.0, copia previa, retención y rechazo de esquemas antiguos o futuros).
+Se prueba: importación única con JSON, cédula/pasaporte obligatorios, cargas familiares, duplicados, fechas inválidas, campos desconocidos, política del portal, actualización de perfil permitida/ignorada, captura con validación de imagen y CSRF, acceso por enlace personal (válido, inválido, deshabilitado o sin compartir), regeneración de token con cierre de sesiones, versionado de documentos (pendiente, vigente, historial, rechazo y solicitud de actualización), ocultamiento de documentos al empleado, notificaciones (creación, dedupe, lecturas, aislamiento por usuario) y migraciones incrementales (registro, copia previa, retención y rechazo de bases sin migraciones o con migraciones futuras).
 
 Prueba manual recomendada: abrir el enlace personal del empleado desde el móvil, capturar los cuatro documentos, aprobar/rechazar desde la ficha y comprobar que el empleado no puede descargarlos.
 
