@@ -2,8 +2,11 @@
   <div>
     <h1 class="page-title">Empleados</h1>
     <p class="page-sub">
-      @if (query()) {
+      @if (query() || incompleteOnly()) {
         {{ filtered().length }} de {{ users().length }} {{ users().length === 1 ? 'ficha' : 'fichas' }}
+        @if (incompleteOnly()) {
+          · solo incompletas
+        }
       } @else {
         {{ users().length }} {{ users().length === 1 ? 'ficha' : 'fichas' }} · datos personales, laborales y cargas familiares
       }
@@ -68,7 +71,14 @@
       </svg>
       <input type="search" [value]="query()" (input)="onSearch($event)" placeholder="Nombre, cédula, cargo o ciudad" aria-label="Buscar empleados" />
     </label>
-    <span class="toolbar-meta">Fichas ordenadas por nombre</span>
+    @if (incompleteOnly()) {
+      <span class="toolbar-meta">
+        <span class="badge red">Solo fichas incompletas</span>
+        <button type="button" class="btn ghost sm" (click)="clearIncompleteFilter()">Quitar filtro</button>
+      </span>
+    } @else {
+      <span class="toolbar-meta">Fichas ordenadas por nombre</span>
+    }
   </div>
 
   @if (loading()) {

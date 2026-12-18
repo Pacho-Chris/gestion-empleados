@@ -6,6 +6,8 @@ Panel de administración con **Wails v3 + Angular 22**; portal público con **Go
 
 ## Qué hace
 
+- **Inicio visual y accionable**: indicadores clicables de la plantilla (fichas completas, empleados al día, faltantes, pendientes por revisar), barras segmentadas de roles, documentos y cargas, cumplimiento por área funcional con acceso directo a Pendientes filtrado y lista **Requieren atención** con los empleados que tienen obligaciones o revisiones pendientes.
+- **Respaldos**: crea un `.zip` manual donde elijas con una instantánea consistente de la base y todos los documentos; restaura un respaldo validando hashes, integridad y migraciones, con respaldo de seguridad previo y aplicación al reiniciar; y comprueba integridad de la base y archivos faltantes o huérfanos.
 - Ficha completa por empleado: identificación, datos personales, contacto, emergencia y datos laborales.
 - **Cédula y pasaporte obligatorios** en el alta/edición manual, con unicidad.
 - **Importación inicial desde JSON** con vista previa y una sola carga permitida.
@@ -207,13 +209,14 @@ En Linux:
 ~/.config/gestion-empleados/
 ├── data.db                  # SQLite: empleados, cargas, documentos, política, sesiones, auditoría
 ├── data.db.bak-*            # copias automáticas antes de aplicar migraciones (se conservan las 3 últimas)
+├── backups/                 # copias de seguridad previas a una restauración
 ├── startup.log              # errores fatales de arranque, si ocurren
 ├── cloudflared-quick.yml    # configuración aislada del quick tunnel
 └── uploads/
     └── <userID>/            # documentos con nombre aleatorio
 ```
 
-En macOS y Windows se usa el directorio de configuración del usuario del sistema. Para respaldar, copia esa carpeta con la app cerrada.
+En macOS y Windows se usa el directorio de configuración del usuario del sistema. Para respaldar usa **Respaldos → Crear respaldo**; si prefieres copiar la carpeta manualmente, hazlo con la app cerrada.
 
 Al arrancar por primera vez, si existe la carpeta antigua `hipertronics-usuarios`, la app la renombra a `gestion-empleados` conservando fichas, cargas y política. Si el renombrado falla, sigue usando la antigua para no perder datos.
 
@@ -224,6 +227,13 @@ El historial de cambios del esquema vive en la tabla `schema_migrations` (`versi
 - Las migraciones ya publicadas no se editan ni se reordenan: cualquier cambio de columnas, índices o datos se añade como una migración nueva.
 - Antes de aplicar migraciones pendientes sobre una base existente se crea una copia consistente `data.db.bak-AAAAMMDD-HHMMSS` y se conservan las 3 últimas.
 - Si la base tiene migraciones más nuevas que las que conoce la app, si el nombre registrado no coincide o si contiene tablas sin la tabla `schema_migrations`, la app **no modifica nada** y muestra el error. Las bases antiguas o de prueba sin migraciones deben eliminarse manualmente.
+
+## Respaldos y restauración
+
+- **Crear respaldo**: abre el diálogo para elegir dónde guardar el `.zip`. Incluye `manifest.json` (formato, versión de la app, fecha, conteos y SHA-256 de cada archivo), `data.db` generado con `VACUUM INTO` y todo `uploads/`.
+- **Restaurar respaldo**: selecciona un `.zip` y muéstralo en un modal con el resumen y advertencias antes de confirmar. Se validan rutas seguras, hashes, `PRAGMA integrity_check` y que las migraciones no sean más nuevas que la app. Después se guarda una copia de seguridad de los datos actuales en `backups/seguridad-pre-restauracion-AAAAMMDD-HHMMSS.zip`, se prepara la restauración y la app se cierra para aplicarla en el siguiente arranque antes de abrir SQLite.
+- **Comprobar integridad**: verifica la base de datos viva y compara los archivos referenciados con los presentes en `uploads/`, informando faltantes y huérfanos sin eliminar ni modificar nada.
+- Los respaldos son manuales: no hay copias automáticas programadas además de las de migraciones y de la previa a restaurar.
 
 ## Seguridad
 
@@ -258,20 +268,23 @@ gestion-empleados/
 ├── internal/
 │   ├── app/                    # resolución del directorio de datos (con override para dev)
 │   ├── auth/                   # tokens de sesión y tokens personales del portal
+│   ├── backup/                 # creación, validación y restauración de respaldos .zip
 │   ├── importer/               # parseo y validación del JSON (sin DB)
 │   ├── model/                  # tipos compartidos + catálogo de documentos y campos
 │   ├── notify/                 # textos y creación de notificaciones
 │   ├── portal/                 # servidor HTTP, handlers por área, vistas, plantillas y HTMX
-│   ├── service/                # servicios Wails por dominio (user, file, import, export, settings, share, tunnel, updater)
+│   ├── service/                # servicios Wails por dominio (user, file, import, export, dashboard, backup, settings, share, tunnel, updater)
 │   ├── storage/                # guardado de documentos
-│   ├── store/                  # SQLite, migraciones y consultas por dominio (usuarios, cargas, roles, archivos, notificaciones, sesiones)
+│   ├── store/                  # SQLite, migraciones, integridad y consultas por dominio
 │   └── tunnel/                 # cloudflared, detección, túneles y verificación
 ├── frontend/src/app/
+│   ├── pages/dashboard/        # panel inicial accionable, cumplimiento por área y atención requerida
 │   ├── pages/users/            # listado e importador JSON
 │   ├── pages/user-detail/      # ficha, documentos, cargas y enlace del portal
 │   ├── pages/share/            # configuración del portal, túnel y URL base
 │   ├── pages/pending/          # vista «quién debe qué»
 │   ├── pages/notifications/    # bandeja del admin
+│   ├── pages/backups/          # crear/restaurar respaldos y comprobar integridad
 │   └── components/
 │       └── user-form/          # alta y edición de fichas
 ├── .github/workflows/          # CI y publicación de releases
@@ -286,7 +299,7 @@ cd frontend && npx ng test --watch=false
 cd frontend && npx ng build
 ```
 
-Se prueba: importación única con JSON, cédula/pasaporte obligatorios, cargas familiares, duplicados, fechas inválidas, campos desconocidos, política del portal, actualización de perfil permitida/ignorada, captura con validación de imagen y CSRF, acceso por enlace personal (válido, inválido, deshabilitado o sin compartir), regeneración de token con cierre de sesiones, versionado de documentos (pendiente, vigente, historial, rechazo y solicitud de actualización), ocultamiento de documentos al empleado, notificaciones (creación, dedupe, lecturas, aislamiento por usuario) y migraciones incrementales (registro, copia previa, retención y rechazo de bases sin migraciones o con migraciones futuras).
+Se prueba: importación única con JSON, cédula/pasaporte obligatorios, cargas familiares, duplicados, fechas inválidas, campos desconocidos, política del portal, actualización de perfil permitida/ignorada, captura con validación de imagen y CSRF, acceso por enlace personal (válido, inválido, deshabilitado o sin compartir), regeneración de token con cierre de sesiones, versionado de documentos (pendiente, vigente, historial, rechazo y solicitud de actualización), ocultamiento de documentos al empleado, notificaciones (creación, dedupe, lecturas, aislamiento por usuario), migraciones incrementales (registro, copia previa, retención y rechazo de bases sin migraciones o con migraciones futuras), respaldos (creación, inspección, alteración, path traversal, migraciones futuras, restauración, respaldo de seguridad e integridad con faltantes/huérfanos) y panel Inicio (métricas, cumplimiento por área, orden y límite de la lista de atención requerida).
 
 Prueba manual recomendada: abrir el enlace personal del empleado desde el móvil, capturar los cuatro documentos, aprobar/rechazar desde la ficha y comprobar que el empleado no puede descargarlos.
 
@@ -295,5 +308,6 @@ Prueba manual recomendada: abrir el enlace personal del empleado desde el móvil
 - La importación inicial es global y única; para rehacerla hay que borrar la base de datos.
 - Sin autenticación adicional: quien tenga el enlace personal entra como ese empleado; si se filtra, hay que regenerarlo desde la ficha.
 - Sin cifrado de la base de datos local ni de las imágenes de identidad.
+- Los respaldos son manuales; no hay copia automática programada.
 - Sin modo headless 24/7.
 - El portal requiere HTMX y JavaScript local para la cámara.

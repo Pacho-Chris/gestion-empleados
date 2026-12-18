@@ -1,0 +1,300 @@
+<div class="page-head">
+  <div>
+    <h1 class="page-title">Inicio</h1>
+    <p class="page-sub">
+      Cumplimiento documental y pendientes de la plantilla
+      @if (overview()?.Period) {
+        · Rol de {{ periodLabel(overview()?.Period) }}
+      }
+    </p>
+  </div>
+  <div class="page-actions">
+    <button type="button" class="btn ghost" (click)="load()" [disabled]="loading()">
+      {{ loading() ? 'Actualizando…' : 'Actualizar' }}
+    </button>
+  </div>
+</div>
+
+@if (error()) {
+  <div class="alert error mb">{{ error() }}</div>
+}
+
+@if (loading() && !overview()) {
+  <div class="card loading">Cargando indicadores…</div>
+} @else if (overview(); as ov) {
+  <section class="dash-kpis" aria-label="Indicadores principales">
+    <a class="dash-kpi" routerLink="/usuarios">
+      <span class="kpi-label">Empleados</span>
+      <strong class="kpi-value">{{ ov.TotalEmployees }}</strong>
+      <span class="kpi-meta">{{ ov.ActiveEmployees }} activos · {{ ov.DisabledEmployees }} deshabilitados</span>
+    </a>
+    <a class="dash-kpi complete" routerLink="/usuarios" [queryParams]="{ filtro: 'incompletas' }">
+      <span class="kpi-label">Fichas completas</span>
+      <div class="kpi-line">
+        <strong class="kpi-value">{{ ov.CompleteFichas }}</strong>
+        <span class="kpi-tag">{{ percent(ov.CompleteFichas, ov.TotalEmployees) }}</span>
+      </div>
+      <div class="kpi-track" aria-hidden="true">
+        <span [style.width.%]="percentValue(ov.CompleteFichas, ov.TotalEmployees)"></span>
+      </div>
+      <span class="kpi-meta">Cédula, pasaporte y documentos obligatorios · ver incompletas</span>
+    </a>
+    <a class="dash-kpi uptodate" routerLink="/pendientes" [queryParams]="{ responsabilidad: 'complete' }">
+      <span class="kpi-label">Al día</span>
+      <strong class="kpi-value">{{ ov.EmployeesUpToDate }}</strong>
+      <div class="kpi-track" aria-hidden="true">
+        <span [style.width.%]="percentValue(ov.EmployeesUpToDate, ov.TotalEmployees)"></span>
+      </div>
+      <span class="kpi-meta">{{ percent(ov.EmployeesUpToDate, ov.TotalEmployees) }} sin obligaciones ni revisiones</span>
+    </a>
+    <a class="dash-kpi review" routerLink="/pendientes" [queryParams]="{ responsabilidad: 'review' }">
+      <span class="kpi-label">Por revisar</span>
+      <strong class="kpi-value">{{ ov.PendingReviewItems }}</strong>
+      <span class="kpi-meta">
+        {{ ov.EmployeesPendingReview }} {{ ov.EmployeesPendingReview === 1 ? 'empleado' : 'empleados' }} con documentos o roles en espera
+      </span>
+    </a>
+  </section>
+
+  <div class="dash-grid">
+    <section class="card dash-areas">
+      <div class="card-head">
+        <div>
+          <h2 class="section-title">Cumplimiento por área</h2>
+          <p class="section-sub">Fichas completas, obligaciones y revisiones agrupadas por área funcional</p>
+        </div>
+        <span class="toolbar-meta">{{ ov.TotalEmployees }} {{ ov.TotalEmployees === 1 ? 'empleado' : 'empleados' }}</span>
+      </div>
+      @if (areas().length) {
+        <div class="table-wrap">
+          <table class="table dash-table">
+            <thead>
+              <tr>
+                <th>Área funcional</th>
+                <th>Empleados</th>
+                <th>Fichas completas</th>
+                <th>Al día</th>
+                <th>Con faltantes</th>
+                <th>Por revisar</th>
+                <th>Rol del mes</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (area of areas(); track area.Area) {
+                <tr>
+                  <td>
+                    <a
+                      class="area-link"
+                      [routerLink]="['/pendientes']"
+                      [queryParams]="{ area: areaName(area) }"
+                      title="Ver pendientes de esta área"
+                    >
+                      {{ areaName(area) }}
+                    </a>
+                    <span class="cell-sub">{{ area.ActiveEmployees }} con acceso al portal</span>
+                  </td>
+                  <td class="num">{{ area.TotalEmployees }}</td>
+                  <td class="area-progress">
+                    <div class="area-progress-line">
+                      <strong class="num">{{ area.CompleteFichas }}</strong>
+                      <span class="muted">{{ percent(area.CompleteFichas, area.TotalEmployees) }}</span>
+                    </div>
+                    <div class="kpi-track" aria-hidden="true">
+                      <span [style.width.%]="percentValue(area.CompleteFichas, area.TotalEmployees)"></span>
+                    </div>
+                  </td>
+                  <td class="num">{{ area.UpToDate }}</td>
+                  <td class="num">
+                    @if (area.WithDebt) {
+                      <a
+                        class="count-link"
+                        [routerLink]="['/pendientes']"
+                        [queryParams]="{ area: areaName(area), responsabilidad: 'employee' }"
+                        title="Ver empleados con faltantes o rechazos"
+                      >
+                        <span class="count-badge debt">{{ area.WithDebt }}</span>
+                      </a>
+                    } @else {
+                      <span class="muted">—</span>
+                    }
+                  </td>
+                  <td class="num">
+                    @if (area.PendingReview) {
+                      <a
+                        class="count-link"
+                        [routerLink]="['/pendientes']"
+                        [queryParams]="{ area: areaName(area), responsabilidad: 'review' }"
+                        title="Ver documentos pendientes de revisión"
+                      >
+                        <span class="count-badge review">{{ area.PendingReview }}</span>
+                      </a>
+                      <span class="cell-sub">{{ area.PendingReviewItems }} {{ area.PendingReviewItems === 1 ? 'ítem' : 'ítems' }}</span>
+                    } @else {
+                      <span class="muted">—</span>
+                    }
+                  </td>
+                  <td>
+                    <div class="role-pills">
+                      @if (area.RolesApproved) {
+                        <span class="badge green">{{ area.RolesApproved }} ok</span>
+                      }
+                      @if (area.RolesMissing) {
+                        <span class="badge gray">{{ area.RolesMissing }} falta</span>
+                      }
+                      @if (area.RolesPending) {
+                        <span class="badge ochre">{{ area.RolesPending }} pend.</span>
+                      }
+                      @if (area.RolesRejected) {
+                        <span class="badge red">{{ area.RolesRejected }} rech.</span>
+                      }
+                    </div>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <div class="empty">
+          <p>Aún no hay empleados para calcular el cumplimiento por área.</p>
+          <a class="btn sm" routerLink="/usuarios">Ir a Empleados</a>
+        </div>
+      }
+    </section>
+
+    <div class="dash-side">
+      <section class="card">
+        <div class="card-head">
+          <div>
+            <h2 class="section-title">Obligaciones del mes</h2>
+            <p class="section-sub">Rol de {{ periodLabel(ov.Period) }}</p>
+          </div>
+        </div>
+        <div class="card-body side-list">
+          <div class="seg-bar" role="img" aria-label="Distribución de roles del mes por estado">
+            @if (ov.RolesApproved) {
+              <span class="seg approved" [style.width.%]="percentValue(ov.RolesApproved, rolesTotal(ov))"></span>
+            }
+            @if (ov.RolesPending) {
+              <span class="seg pending" [style.width.%]="percentValue(ov.RolesPending, rolesTotal(ov))"></span>
+            }
+            @if (ov.RolesRejected) {
+              <span class="seg rejected" [style.width.%]="percentValue(ov.RolesRejected, rolesTotal(ov))"></span>
+            }
+            @if (ov.RolesMissing) {
+              <span class="seg missing" [style.width.%]="percentValue(ov.RolesMissing, rolesTotal(ov))"></span>
+            }
+          </div>
+          <div class="side-row">
+            <span><i class="dot green"></i>Aprobados</span>
+            <strong class="num">{{ ov.RolesApproved }}</strong>
+          </div>
+          <div class="side-row">
+            <span><i class="dot ochre"></i>Pendientes de revisión</span>
+            <strong class="num">{{ ov.RolesPending }}</strong>
+          </div>
+          <div class="side-row">
+            <span><i class="dot red"></i>Rechazados</span>
+            <strong class="num">{{ ov.RolesRejected }}</strong>
+          </div>
+          <div class="side-row">
+            <span><i class="dot muted"></i>Faltantes</span>
+            <strong class="num">{{ ov.RolesMissing }}</strong>
+          </div>
+          <div class="side-actions">
+            <a class="row-link" routerLink="/pendientes" [queryParams]="{ responsabilidad: 'employee' }">
+              {{ ov.EmployeesWithDebt }} {{ ov.EmployeesWithDebt === 1 ? 'empleado debe' : 'empleados deben' }} documentos o cargas →
+            </a>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <div>
+            <h2 class="section-title">Documentos y cargas</h2>
+            <p class="section-sub">Estado vigente y pendientes de revisión</p>
+          </div>
+        </div>
+        <div class="card-body side-list">
+          <div class="seg-bar" role="img" aria-label="Distribución de documentos por estado">
+            @if (ov.DocumentsApproved) {
+              <span class="seg approved" [style.width.%]="percentValue(ov.DocumentsApproved, documentsTotal(ov))"></span>
+            }
+            @if (ov.DocumentsPending) {
+              <span class="seg pending" [style.width.%]="percentValue(ov.DocumentsPending, documentsTotal(ov))"></span>
+            }
+            @if (ov.DocumentsRejected) {
+              <span class="seg rejected" [style.width.%]="percentValue(ov.DocumentsRejected, documentsTotal(ov))"></span>
+            }
+          </div>
+          <div class="side-row">
+            <span><i class="dot green"></i>Documentos vigentes aprobados</span>
+            <strong class="num">{{ ov.DocumentsApproved }}</strong>
+          </div>
+          <div class="side-row">
+            <span><i class="dot ochre"></i>Documentos en revisión</span>
+            <strong class="num">{{ ov.DocumentsPending }}</strong>
+          </div>
+          <div class="side-row">
+            <span><i class="dot red"></i>Documentos rechazados</span>
+            <strong class="num">{{ ov.DocumentsRejected }}</strong>
+          </div>
+          <div class="side-row dependents-row">
+            <span><i class="dot muted"></i>Cargas con documento aprobado</span>
+            <strong class="num">{{ ov.DependentsWithDocument }} / {{ ov.DependentsTotal }}</strong>
+          </div>
+          <div class="kpi-track dependents-track" aria-hidden="true">
+            <span [style.width.%]="percentValue(ov.DependentsWithDocument, ov.DependentsTotal)"></span>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <section class="card attention-card">
+    <div class="card-head">
+      <div>
+        <h2 class="section-title">Requieren atención</h2>
+        <p class="section-sub">Empleados con faltantes, rechazos o documentos esperando revisión</p>
+      </div>
+      <a class="row-link" routerLink="/pendientes">Ver todos en Pendientes →</a>
+    </div>
+    @if ((ov.AttentionEmployees ?? []).length) {
+      <div class="attention-list">
+        @for (emp of ov.AttentionEmployees ?? []; track emp.UserID) {
+          <a class="attention-row" [routerLink]="['/usuarios', emp.UserID]">
+            <span class="avatar">{{ initials(emp.FullName, emp.Username) }}</span>
+            <span class="attention-main">
+              <strong>{{ fullName(emp.FullName, emp.Username) }}</strong>
+              <span class="cell-meta">
+                <span>{{ emp.Position || 'Sin cargo' }}</span>
+                @if (emp.FunctionalArea) {
+                  <span class="cell-meta-city">{{ emp.FunctionalArea }}</span>
+                }
+              </span>
+            </span>
+            <span class="attention-badges">
+              @if (emp.DebtItems) {
+                <span class="badge red">{{ emp.DebtItems }} {{ emp.DebtItems === 1 ? 'faltante o rechazo' : 'faltantes o rechazos' }}</span>
+              }
+              @if (emp.PendingReviewItems) {
+                <span class="badge ochre">{{ emp.PendingReviewItems }} por revisar</span>
+              }
+              @if (!emp.PortalAccess) {
+                <span class="badge gray">Sin acceso al portal</span>
+              }
+            </span>
+            <span class="row-link attention-link">Ver ficha →</span>
+          </a>
+        }
+      </div>
+    } @else {
+      <div class="empty">
+        <p>No hay empleados con obligaciones pendientes ni documentos por revisar.</p>
+      </div>
+    }
+  </section>
+
+  <p class="dash-foot">Última actualización: {{ formatDate(ov.GeneratedAt) }}</p>
+}

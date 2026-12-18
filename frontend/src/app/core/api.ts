@@ -2,6 +2,8 @@ import { Browser, Clipboard } from '@wailsio/runtime';
 import type { Catalog, DocumentDef, User } from '../../../bindings/github.com/Pacho-Chris/gestion-empleados/internal/model/models';
 
 export {
+  BackupService,
+  DashboardService,
   ExportService,
   FileService,
   ImportService,
@@ -15,7 +17,10 @@ export {
 } from '../../../bindings/github.com/Pacho-Chris/gestion-empleados/internal/service/index';
 
 export type {
+  BackupInfo,
   Catalog,
+  DashboardArea,
+  DashboardOverview,
   Dependent,
   DependentDocument,
   DependentInput,
@@ -28,12 +33,14 @@ export type {
   ImportResult,
   ImportRowPreview,
   ImportStatus,
+  IntegrityReport,
   Notification,
   PendingEmployee,
   PendingItem,
   PendingOverview,
   PortalLink,
   PortalPolicy,
+  RestoreResult,
   ShareState,
   TunnelBinaryStatus,
   TunnelConfigInput,

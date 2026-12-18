@@ -35,6 +35,7 @@ export class Users implements OnInit {
   protected readonly loading = signal(true);
   protected readonly error = signal('');
   protected readonly query = signal('');
+  protected readonly incompleteOnly = signal(false);
   protected readonly createOpen = signal(false);
   protected readonly busy = signal(false);
   protected readonly notice = signal('');
@@ -54,14 +55,15 @@ export class Users implements OnInit {
 
   protected readonly filtered = computed(() => {
     const q = this.query().trim().toLowerCase();
-    const list = this.users();
-    if (!q) return list;
-    return list.filter((user) =>
-      [user.Username, user.FullName, user.Email, user.PersonalEmail, user.CedulaNumber, user.PassportNumber, user.Position, user.City, user.FunctionalArea]
+    const incomplete = this.incompleteOnly();
+    return this.users().filter((user) => {
+      if (incomplete && this.complete(user)) return false;
+      if (!q) return true;
+      return [user.Username, user.FullName, user.Email, user.PersonalEmail, user.CedulaNumber, user.PassportNumber, user.Position, user.City, user.FunctionalArea]
         .join(' ')
         .toLowerCase()
-        .includes(q),
-    );
+        .includes(q);
+    });
   });
 
   protected readonly formatDate = formatDate;
@@ -79,6 +81,7 @@ export class Users implements OnInit {
   ngOnInit(): void {
     this.route.queryParamMap.subscribe((params) => {
       this.query.set(params.get('q') ?? '');
+      this.incompleteOnly.set(params.get('filtro') === 'incompletas');
       if (params.get('nuevo') === '1') {
         this.createOpen.set(true);
       }
@@ -118,6 +121,14 @@ export class Users implements OnInit {
 
   protected onSearch(event: Event): void {
     this.query.set((event.target as HTMLInputElement).value);
+  }
+
+  protected clearIncompleteFilter(): void {
+    void this.router.navigate([], {
+      queryParams: { filtro: null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
   }
 
   protected openCreate(): void {
