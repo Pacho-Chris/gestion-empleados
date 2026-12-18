@@ -28,20 +28,21 @@ const portalAddr = "127.0.0.1:8787"
 func main() {
 	configDir, err := os.UserConfigDir()
 	if err != nil {
-		log.Fatalf("no se pudo obtener el directorio de configuración: %v", err)
+		failStartup("", "No se pudo obtener el directorio de configuración: %v", err)
 	}
 	dataDir := app.ResolveDataDir(configDir)
 	if err := os.MkdirAll(dataDir, 0o700); err != nil {
-		log.Fatalf("no se pudo crear el directorio de datos: %v", err)
+		failStartup(dataDir, "No se pudo crear el directorio de datos %s: %v", dataDir, err)
 	}
 
-	st, err := store.Open(filepath.Join(dataDir, "data.db"))
+	dbPath := filepath.Join(dataDir, "data.db")
+	st, err := store.Open(dbPath)
 	if err != nil {
-		log.Fatalf("no se pudo abrir la base de datos: %v", err)
+		failStartup(dataDir, "No se pudo abrir la base de datos %s:\n%v\n\nSi es una base de una versión anterior o de pruebas, respáldala y elimínala para empezar de nuevo.", dbPath, err)
 	}
 	stg, err := storage.New(filepath.Join(dataDir, "uploads"))
 	if err != nil {
-		log.Fatalf("no se pudo preparar el almacenamiento: %v", err)
+		failStartup(dataDir, "No se pudo preparar el almacenamiento de documentos: %v", err)
 	}
 
 	_ = st.CleanupReadNotifications(time.Now().AddDate(0, 0, -90))
@@ -49,7 +50,7 @@ func main() {
 
 	portalSrv, err := portal.New(st, stg, portalAddr)
 	if err != nil {
-		log.Fatalf("no se pudo preparar el portal: %v", err)
+		failStartup(dataDir, "No se pudo preparar el portal: %v", err)
 	}
 	portalSrv.SetNotifier(notifier)
 	portalSrv.SetSharing(false)
@@ -130,6 +131,6 @@ func main() {
 	})
 
 	if err := app.Run(); err != nil {
-		log.Fatal(err)
+		failStartup(dataDir, "La aplicación se cerró con un error inesperado: %v", err)
 	}
 }

@@ -201,6 +201,7 @@ En Linux:
 ~/.config/gestion-empleados/
 ├── data.db                  # SQLite: empleados, cargas, documentos, política, sesiones, auditoría
 ├── data.db.bak-*            # copias automáticas antes de aplicar migraciones (se conservan las 3 últimas)
+├── startup.log              # errores fatales de arranque, si ocurren
 ├── cloudflared-quick.yml    # configuración aislada del quick tunnel
 └── uploads/
     └── <userID>/            # documentos con nombre aleatorio
