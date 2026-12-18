@@ -23,6 +23,9 @@ import (
 //go:embed frontend/dist
 var assets embed.FS
 
+//go:embed build/appicon.png
+var appIcon []byte
+
 const portalAddr = "127.0.0.1:8787"
 
 func main() {
@@ -77,6 +80,7 @@ func main() {
 	app := application.New(application.Options{
 		Name:        brand.Name,
 		Description: brand.Description,
+		Icon:        appIcon,
 		Services: []application.Service{
 			application.NewService(service.NewUserService(st, stg)),
 			application.NewService(service.NewExportService(st, stg)),

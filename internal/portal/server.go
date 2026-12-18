@@ -114,7 +114,14 @@ type pageData struct {
 
 func staticAssetVersion() string {
 	h := sha256.New()
-	for _, name := range []string{"static/portal.css", "static/docs.js", "static/htmx.min.js"} {
+	for _, name := range []string{
+		"static/portal.css",
+		"static/docs.js",
+		"static/htmx.min.js",
+		"static/brand-icon.svg",
+		"static/favicon.svg",
+		"static/favicon.ico",
+	} {
 		if data, err := fs.ReadFile(staticFS, name); err == nil {
 			_, _ = h.Write(data)
 		}
@@ -130,7 +137,6 @@ func New(st *store.Store, stg *storage.Storage, addr string) (*Server, error) {
 		"day":             formatDay,
 		"short":           shortName,
 		"brandName":       func() string { return brand.Name },
-		"brandLogo":       func() string { return brand.Logo },
 		"docTypeLabel":    model.DependentDocumentLabel,
 		"rolePeriodLabel": formatRolePeriod,
 		"roleStatusLabel": roleStatusLabel,
@@ -224,6 +230,7 @@ func (s *Server) routes(mux *http.ServeMux) {
 		panic(err)
 	}
 	mux.Handle("GET /static/", http.StripPrefix("/static/", cacheStatic(http.FileServer(http.FS(sub)))))
+	mux.HandleFunc("GET /favicon.ico", s.handleFavicon)
 
 	mux.HandleFunc("GET /__health", s.handleHealth)
 	mux.HandleFunc("GET /", s.handleRoot)
@@ -242,6 +249,18 @@ func (s *Server) routes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /portal/roles", s.handleRoleUpload)
 	mux.HandleFunc("GET /portal/roles/{id}/archivo", s.handleRoleFile)
 	mux.HandleFunc("POST /portal/logout", s.handleLogout)
+}
+
+// handleFavicon serves the portal icon at the browser's default path.
+func (s *Server) handleFavicon(w http.ResponseWriter, r *http.Request) {
+	data, err := fs.ReadFile(staticFS, "static/favicon.ico")
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	w.Header().Set("Content-Type", "image/x-icon")
+	w.Header().Set("Cache-Control", "public, max-age=86400")
+	_, _ = w.Write(data)
 }
 
 // handleHealth is used to verify that a public tunnel really reaches this

@@ -96,6 +96,12 @@ El updater usa el provider `github` de Wails contra los releases de `Pacho-Chris
 
 Los tags se crean siempre sobre `main`. Las ramas `main` y `develop` están protegidas: se trabaja en ramas hijas de `develop` y se integra con pull requests.
 
+### Icono y empaquetado
+
+- Las fuentes SVG de la marca viven en `build/brand/` y `./build/brand/generate-assets.sh` regenera el icono de la app, los `.ico`/`.icns`, los favicons, los gráficos del instalador NSIS y el fondo del DMG.
+- En Windows el instalador NSIS usa español, gráficos de marca y metadatos sincronizados desde `build/config.yml`.
+- En Linux solo se empaqueta AppImage (`wails3 task linux:package`).
+
 ## Licencia
 
 Este proyecto se distribuye bajo licencia [MIT](LICENSE).

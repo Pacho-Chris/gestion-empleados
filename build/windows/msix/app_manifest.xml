@@ -10,13 +10,13 @@
   <Identity 
     Name="com.gestion.empleados"
     Publisher="CN=Gestión de Empleados"
-    Version="0.1.0.0" 
+    Version="0.4.0.0"
     ProcessorArchitecture="x64" />
   
   <Properties>
     <DisplayName>Gestión de Empleados</DisplayName>
     <PublisherDisplayName>Gestión de Empleados</PublisherDisplayName>
-    <Description>Desktop app built with Wails and Angular</Description>
+    <Description>Gestión de fichas, documentos y portal del empleado</Description>
     <Logo>Assets\StoreLogo.png</Logo>
   </Properties>
   
@@ -32,7 +32,7 @@
     <Application Id="com.gestion.empleados" Executable="gestion-empleados" EntryPoint="Windows.FullTrustApplication">
       <uap:VisualElements
         DisplayName="Gestión de Empleados"
-        Description="Desktop app built with Wails and Angular"
+        Description="Gestión de fichas, documentos y portal del empleado"
         BackgroundColor="transparent"
         Square150x150Logo="Assets\Square150x150Logo.png"
         Square44x44Logo="Assets\Square44x44Logo.png">

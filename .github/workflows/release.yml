@@ -145,9 +145,19 @@ jobs:
           set -euo pipefail
           PREV_TAG=$(git describe --tags --abbrev=0 "${GITHUB_SHA}^" 2>/dev/null || true)
           if [ -n "$PREV_TAG" ]; then
-            git log --pretty=format:'- %s' "${PREV_TAG}..${GITHUB_SHA}" > release-notes.md
+            NOTES_RANGE="${PREV_TAG}..${GITHUB_SHA}"
           else
-            git log --pretty=format:'- %s' "$GITHUB_SHA" > release-notes.md
+            NOTES_RANGE="${GITHUB_SHA}"
+          fi
+          # Solo cambios reales: fuera commits de merge y actualizaciones de versión.
+          git log --no-merges \
+            --grep='^Merge ' \
+            --grep='^Actualiza la versión a ' \
+            --invert-grep \
+            --pretty=format:'- %s' \
+            "$NOTES_RANGE" > release-notes.md
+          if [ ! -s release-notes.md ]; then
+            printf '%s\n' '- Sin cambios registrados.' > release-notes.md
           fi
           printf '\n' >> release-notes.md
 

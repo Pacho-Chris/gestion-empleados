@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 164 314" width="164" height="314">
+  <rect width="164" height="314" fill="#15211d"/>
+  <rect x="5" y="5" width="154" height="304" fill="none" stroke="#2a3b33" stroke-width="1"/>
+
+  <g transform="translate(23 16) scale(0.185) translate(-194 -148)">
+    <path d="M266 176h370l108 108v506c0 22-18 40-40 40H266c-22 0-40-18-40-40V216c0-22 18-40 40-40Z" fill="#fbfaf4"/>
+    <path d="M636 176l108 108h-72c-20 0-36-16-36-36v-72Z" fill="#dfe3d8"/>
+    <path d="M636 176v72c0 20 16 36 36 36h72" fill="none" stroke="#c7cfc0" stroke-width="6" stroke-linejoin="round"/>
+    <path d="M306 286h268v82H394v24h158v82H394v24h180v82H306V286Z" fill="#1b2320"/>
+    <rect x="306" y="632" width="156" height="22" rx="11" fill="#cbd1c4"/>
+    <rect x="306" y="678" width="104" height="22" rx="11" fill="#cbd1c4"/>
+    <circle cx="712" cy="710" r="148" fill="#204a6b"/>
+    <circle cx="712" cy="710" r="120" fill="none" stroke="#fbfaf4" stroke-width="9"/>
+    <path d="M648 716l44 44 86-88" fill="none" stroke="#fbfaf4" stroke-width="32" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+
+  <text x="82" y="190" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, sans-serif" font-size="18" font-weight="700" letter-spacing="-0.2" fill="#fbfaf4">Gestión de</text>
+  <text x="82" y="210" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, sans-serif" font-size="18" font-weight="700" letter-spacing="-0.2" fill="#fbfaf4">Empleados</text>
+  <rect x="68" y="223" width="28" height="2" fill="#6f9ab8"/>
+  <text x="82" y="241" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, sans-serif" font-size="9" font-weight="500" fill="#d9e0d9">Fichas y documentos</text>
+
+  <line x1="24" y1="268" x2="140" y2="268" stroke="#2a3b33" stroke-width="1"/>
+  <text x="82" y="285" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, sans-serif" font-size="7.5" fill="#93a49a">Fichas · Documentos</text>
+  <text x="82" y="297" text-anchor="middle" font-family="Noto Sans, DejaVu Sans, sans-serif" font-size="7.5" fill="#93a49a">Portal del empleado</text>
+</svg>

@@ -7,6 +7,8 @@
   <meta name="color-scheme" content="light">
   <meta name="theme-color" content="#15211d">
   <title>{{.Title}} · {{brandName}}</title>
+  <link rel="icon" href="/static/favicon.ico?v={{assetVersion}}" sizes="any">
+  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg?v={{assetVersion}}">
   <link rel="stylesheet" href="/static/portal.css?v={{assetVersion}}">
   <script src="/static/htmx.min.js?v={{assetVersion}}" defer></script>
   <script src="/static/docs.js?v={{assetVersion}}" defer></script>
@@ -18,7 +20,7 @@
 <header class="topbar">
   <div class="topbar-inner">
     <a class="brand" href="/">
-      <span class="logo">{{brandLogo}}</span>
+      <img class="logo" src="/static/brand-icon.svg?v={{assetVersion}}" alt="" width="32" height="32">
       <span class="brand-text">
         <strong>{{brandName}}</strong>
         <span>Portal del empleado</span>
