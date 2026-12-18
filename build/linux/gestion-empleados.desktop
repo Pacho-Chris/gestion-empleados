@@ -9,3 +9,4 @@ Terminal=false
 Keywords=empleados;documentos;fichas;rrhh;
 Version=1.0
 StartupNotify=false
+StartupWMClass=gestion-empleados

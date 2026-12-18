@@ -164,6 +164,42 @@ func postDoc(t *testing.T, client *http.Client, base, category, csrf string, dat
 	return resp.StatusCode, string(body)
 }
 
+func TestPortalBrandAssets(t *testing.T) {
+	_, srv, _, _ := setup(t)
+	client := newClient(t)
+	base := srv.URL
+
+	resp, err := client.Get(base + "/favicon.ico")
+	if err != nil {
+		t.Fatal(err)
+	}
+	favicon, err := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != http.StatusOK || resp.Header.Get("Content-Type") != "image/x-icon" {
+		t.Fatalf("favicon: status=%d content-type=%q", resp.StatusCode, resp.Header.Get("Content-Type"))
+	}
+	if len(favicon) < 4 || !bytes.Equal(favicon[:4], []byte{0, 0, 1, 0}) {
+		t.Fatal("favicon response is not an ICO file")
+	}
+
+	code, body := getBody(t, client, base+"/")
+	if code != http.StatusOK {
+		t.Fatalf("access page: code=%d", code)
+	}
+	for _, fragment := range []string{
+		`rel="icon" href="/static/favicon.ico?v=`,
+		`type="image/svg+xml" href="/static/favicon.svg?v=`,
+		`src="/static/brand-icon.svg?v=`,
+	} {
+		if !strings.Contains(body, fragment) {
+			t.Fatalf("portal page is missing brand asset %q", fragment)
+		}
+	}
+}
+
 func TestPortalLoginProfileAndDocuments(t *testing.T) {
 	p, srv, st, userID := setup(t)
 	client := newClient(t)
