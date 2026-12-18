@@ -11,7 +11,7 @@ info:
   description: "Gestión de fichas, documentos y portal del empleado" # The application description
   copyright: "© 2026, Gestión de Empleados" # Copyright text
   comments: "Gestión de Empleados — Fichas y documentos" # Comments
-  version: "0.4.0" # The application version
+  version: "0.4.1" # The application version
 
 # iOS build configuration (uncomment to customise iOS project generation)
 # Note: Keys under `ios` OVERRIDE values under `info` when set.
