@@ -17,8 +17,8 @@
         PackageDisplayName="Gestión de Empleados"
         PublisherName="CN=Gestión de Empleados"
         PublisherDisplayName="Gestión de Empleados"
-        Version="0.1.0.0"
-        PackageDescription="Desktop app built with Wails and Angular">
+        Version="0.4.0.0"
+        PackageDescription="Gestión de fichas, documentos y portal del empleado">
         <Capabilities>
             <Capability Name="runFullTrust" />
             
@@ -26,7 +26,7 @@
         <Applications>
             <Application
                 Id="com.gestion.empleados"
-                Description="Desktop app built with Wails and Angular"
+                Description="Gestión de fichas, documentos y portal del empleado"
                 DisplayName="Gestión de Empleados"
                 ExecutableName="gestion-empleados"
                 EntryPoint="Windows.FullTrustApplication">
@@ -43,7 +43,7 @@
             <Framework>false</Framework>
             <DisplayName>Gestión de Empleados</DisplayName>
             <PublisherDisplayName>Gestión de Empleados</PublisherDisplayName>
-            <Description>Desktop app built with Wails and Angular</Description>
+            <Description>Gestión de fichas, documentos y portal del empleado</Description>
             <Logo>Assets\AppIcon.png</Logo>
         </Properties>
     </PackageInformation>

@@ -40,7 +40,7 @@ VIProductVersion "${INFO_PRODUCTVERSION}.0"
 VIFileVersion    "${INFO_PRODUCTVERSION}.0"
 
 VIAddVersionKey "CompanyName"     "${INFO_COMPANYNAME}"
-VIAddVersionKey "FileDescription" "${INFO_PRODUCTNAME} Installer"
+VIAddVersionKey "FileDescription" "Instalador de ${INFO_PRODUCTNAME}"
 VIAddVersionKey "ProductVersion"  "${INFO_PRODUCTVERSION}"
 VIAddVersionKey "FileVersion"     "${INFO_PRODUCTVERSION}"
 VIAddVersionKey "LegalCopyright"  "${INFO_COPYRIGHT}"
@@ -53,8 +53,20 @@ ManifestDPIAware true
 
 !define MUI_ICON "..\icon.ico"
 !define MUI_UNICON "..\icon.ico"
-# !define MUI_WELCOMEFINISHPAGE_BITMAP "resources\leftimage.bmp" #Include this to add a bitmap on the left side of the Welcome Page. Must be a size of 164x314
+
+!define MUI_WELCOMEFINISHPAGE_BITMAP "resources\welcome.bmp"
+!define MUI_HEADERIMAGE
+!define MUI_HEADERIMAGE_RIGHT
+!define MUI_HEADERIMAGE_BITMAP "resources\header.bmp"
+
+!define MUI_WELCOMEPAGE_TITLE "Instalar Gestión de Empleados"
+!define MUI_WELCOMEPAGE_TEXT "Este asistente instalará Gestión de Empleados en tu equipo.$\r$\n$\r$\nLa aplicación reúne fichas de empleados, documentos y el portal del empleado. Los datos y documentos se guardan únicamente en este equipo.$\r$\n$\r$\nHaz clic en Siguiente para continuar."
+!define MUI_DIRECTORYPAGE_TEXT_TOP "Elige la carpeta donde se instalará Gestión de Empleados. La instalación es por usuario y no requiere permisos de administrador."
 !define MUI_FINISHPAGE_NOAUTOCLOSE # Wait on the INSTFILES page so the user can take a look into the details of the installation steps
+!define MUI_FINISHPAGE_TITLE "Gestión de Empleados está listo"
+!define MUI_FINISHPAGE_TEXT "Gestión de Empleados se instaló correctamente.$\r$\n$\r$\nPuedes abrirla desde el acceso directo del escritorio o del menú Inicio."
+!define MUI_FINISHPAGE_RUN "$INSTDIR\${PRODUCT_EXECUTABLE}"
+!define MUI_FINISHPAGE_RUN_TEXT "Iniciar Gestión de Empleados"
 !define MUI_ABORTWARNING # This will warn the user if they exit from the installer.
 
 !insertmacro MUI_PAGE_WELCOME # Welcome to the installer page.
@@ -65,7 +77,9 @@ ManifestDPIAware true
 
 !insertmacro MUI_UNPAGE_INSTFILES # Uninstalling page
 
-!insertmacro MUI_LANGUAGE "English" # Set the Language of the installer
+!insertmacro MUI_LANGUAGE "Spanish" # Set the Language of the installer
+
+BrandingText "Gestión de Empleados"
 
 ## The following two statements can be used to sign the installer and the uninstaller. The path to the binaries are provided in %1
 #!uninstfinalize 'signtool --file "%1"'
@@ -93,13 +107,27 @@ Section
     
     !insertmacro wails.files
 
-    CreateShortcut "$SMPROGRAMS\${INFO_PRODUCTNAME}.lnk" "$INSTDIR\${PRODUCT_EXECUTABLE}"
-    CreateShortCut "$DESKTOP\${INFO_PRODUCTNAME}.lnk" "$INSTDIR\${PRODUCT_EXECUTABLE}"
+    CreateShortcut "$SMPROGRAMS\${INFO_PRODUCTNAME}.lnk" "$INSTDIR\${PRODUCT_EXECUTABLE}" "" "$INSTDIR\${PRODUCT_EXECUTABLE}" 0 SW_SHOWNORMAL "" "Gestión de fichas, documentos y portal del empleado"
+    CreateShortCut "$DESKTOP\${INFO_PRODUCTNAME}.lnk" "$INSTDIR\${PRODUCT_EXECUTABLE}" "" "$INSTDIR\${PRODUCT_EXECUTABLE}" 0 SW_SHOWNORMAL "" "Gestión de fichas, documentos y portal del empleado"
 
     !insertmacro wails.associateFiles
     !insertmacro wails.associateCustomProtocols
     
     !insertmacro wails.writeUninstaller
+
+    !if "${WAILS_INSTALL_SCOPE}" == "user"
+        WriteRegStr HKCU "${UNINST_KEY}" "InstallLocation" "$INSTDIR"
+        WriteRegStr HKCU "${UNINST_KEY}" "DisplayIcon" "$INSTDIR\${PRODUCT_EXECUTABLE},0"
+        WriteRegStr HKCU "${UNINST_KEY}" "URLInfoAbout" "https://github.com/Pacho-Chris/gestion-empleados"
+        WriteRegDWORD HKCU "${UNINST_KEY}" "NoModify" 1
+        WriteRegDWORD HKCU "${UNINST_KEY}" "NoRepair" 1
+    !else
+        WriteRegStr HKLM "${UNINST_KEY}" "InstallLocation" "$INSTDIR"
+        WriteRegStr HKLM "${UNINST_KEY}" "DisplayIcon" "$INSTDIR\${PRODUCT_EXECUTABLE},0"
+        WriteRegStr HKLM "${UNINST_KEY}" "URLInfoAbout" "https://github.com/Pacho-Chris/gestion-empleados"
+        WriteRegDWORD HKLM "${UNINST_KEY}" "NoModify" 1
+        WriteRegDWORD HKLM "${UNINST_KEY}" "NoRepair" 1
+    !endif
 SectionEnd
 
 Section "uninstall" 
