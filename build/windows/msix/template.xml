@@ -17,7 +17,7 @@
         PackageDisplayName="Gestión de Empleados"
         PublisherName="CN=Gestión de Empleados"
         PublisherDisplayName="Gestión de Empleados"
-        Version="0.4.0.0"
+        Version="0.4.1.0"
         PackageDescription="Gestión de fichas, documentos y portal del empleado">
         <Capabilities>
             <Capability Name="runFullTrust" />
