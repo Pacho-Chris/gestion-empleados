@@ -30,7 +30,13 @@ func (s *UserService) PendingOverview() (model.PendingOverview, error) {
 	if err != nil {
 		return model.PendingOverview{}, err
 	}
+	return buildPendingOverview(users, files, dependents, roles, period), nil
+}
 
+// buildPendingOverview derives the obligation overview from already-loaded
+// data. It is shared by the Pendientes page and the dashboard so both use the
+// same rules for complete, missing, rejected and pending items.
+func buildPendingOverview(users []model.User, files []model.File, dependents []model.Dependent, roles []model.EmployeeRole, period string) model.PendingOverview {
 	filesByUser := make(map[int64][]model.File, len(users))
 	for _, file := range files {
 		filesByUser[file.UserID] = append(filesByUser[file.UserID], file)
@@ -68,7 +74,7 @@ func (s *UserService) PendingOverview() (model.PendingOverview, error) {
 			Items:          items,
 		})
 	}
-	return overview, nil
+	return overview
 }
 
 // documentPendingItems mirrors the portal slot logic: an approved current

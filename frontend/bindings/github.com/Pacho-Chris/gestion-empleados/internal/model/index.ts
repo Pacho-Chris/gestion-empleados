@@ -8,7 +8,11 @@ export {
 } from "./models.js";
 
 export type {
+    BackupInfo,
     Catalog,
+    DashboardArea,
+    DashboardAttentionEmployee,
+    DashboardOverview,
     Dependent,
     DependentDocument,
     DependentInput,
@@ -21,12 +25,14 @@ export type {
     ImportResult,
     ImportRowPreview,
     ImportStatus,
+    IntegrityReport,
     Notification,
     PendingEmployee,
     PendingItem,
     PendingOverview,
     PortalLink,
     PortalPolicy,
+    RestoreResult,
     ShareState,
     TunnelBinaryStatus,
     TunnelConfigInput,

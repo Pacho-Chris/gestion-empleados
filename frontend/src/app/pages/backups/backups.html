@@ -1,0 +1,249 @@
+<div class="page-head">
+  <div>
+    <h1 class="page-title">Respaldos</h1>
+    <p class="page-sub">Copia y restaura la base de datos y los documentos de los empleados en un archivo .zip</p>
+  </div>
+  <div class="page-actions">
+    <button type="button" class="btn ghost" (click)="checkIntegrity()" [disabled]="integrityBusy()">
+      {{ integrityBusy() ? 'Comprobando…' : 'Comprobar integridad' }}
+    </button>
+  </div>
+</div>
+
+@if (error()) {
+  <div class="alert error mb">{{ error() }}</div>
+}
+@if (notice()) {
+  <div class="alert success mb">{{ notice() }}</div>
+}
+@if (restoreResult(); as result) {
+  <div class="restore-ready mb">
+    <strong>La restauración se aplicará al volver a abrir la aplicación.</strong>
+    <span>La app se cerrará automáticamente. Al iniciarla de nuevo, los datos del respaldo {{ result.Source }} reemplazarán a los actuales.</span>
+    <span class="mono">Copia de seguridad: {{ result.SafetyBackupPath }}</span>
+  </div>
+}
+
+<div class="backup-grid">
+  <section class="card">
+    <div class="card-head">
+      <div>
+        <h2 class="section-title">Crear respaldo</h2>
+        <p class="section-sub">Elige dónde guardar el archivo .zip</p>
+      </div>
+      <span class="backup-icon" aria-hidden="true">↓</span>
+    </div>
+    <div class="card-body">
+      <ul class="backup-points">
+        <li>Incluye la base de datos completa (empleados, cargas, roles, configuración y tokens).</li>
+        <li>Incluye todos los documentos y fotos guardados en <code>uploads/</code>.</li>
+        <li>La base se copia con una instantánea consistente y el archivo lleva un manifiesto con SHA-256.</li>
+        <li>El archivo se guarda donde elijas; no se crean copias automáticas adicionales.</li>
+      </ul>
+      <div class="backup-action">
+        <button type="button" class="btn" (click)="createBackup()" [disabled]="createBusy() || restoreBusy()">
+          {{ createBusy() ? 'Creando respaldo…' : 'Crear respaldo (.zip)' }}
+        </button>
+      </div>
+
+      @if (created(); as info) {
+        <div class="backup-result">
+          <div class="backup-result-head">
+            <span class="badge green">Respaldo listo</span>
+            <span class="muted">{{ formatDate(info.CreatedAt) }}</span>
+          </div>
+          <p class="backup-path mono">{{ info.Path }}</p>
+          <div class="metrics backup-metrics">
+            <div class="metric">
+              <strong>{{ formatBytes(info.Size) }}</strong>
+              <span>Tamaño</span>
+            </div>
+            <div class="metric">
+              <strong>{{ info.Employees }}</strong>
+              <span>Empleados</span>
+            </div>
+            <div class="metric">
+              <strong>{{ info.UploadFiles }}</strong>
+              <span>Archivos</span>
+            </div>
+          </div>
+        </div>
+      }
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-head">
+      <div>
+        <h2 class="section-title">Restaurar respaldo</h2>
+        <p class="section-sub">Reemplaza los datos actuales por un .zip creado por la app</p>
+      </div>
+      <span class="backup-icon restore" aria-hidden="true">↺</span>
+    </div>
+    <div class="card-body">
+      <ul class="backup-points">
+        <li>Antes de restaurar se guarda automáticamente una copia de seguridad de los datos actuales.</li>
+        <li>Se validan el manifiesto, los hashes, la integridad de la base y la compatibilidad de migraciones.</li>
+        <li>La restauración se aplica al reiniciar; la aplicación se cerrará automáticamente.</li>
+      </ul>
+      <div class="backup-action">
+        <button type="button" class="btn ghost" (click)="selectBackup()" [disabled]="selectBusy() || restoreBusy()">
+          {{ selectBusy() ? 'Validando respaldo…' : 'Seleccionar respaldo…' }}
+        </button>
+      </div>
+    </div>
+  </section>
+</div>
+
+<section class="card integrity-card">
+  <div class="card-head">
+    <div>
+      <h2 class="section-title">Integridad de los datos</h2>
+      <p class="section-sub">Comprueba la base de datos y que cada documento referenciado exista en disco</p>
+    </div>
+    @if (integrity(); as report) {
+      <span class="badge" [class.green]="report.DatabaseOK" [class.red]="!report.DatabaseOK">
+        {{ report.DatabaseOK ? 'Base íntegra' : 'Revisar base' }}
+      </span>
+    }
+  </div>
+  <div class="card-body">
+    @if (integrity(); as report) {
+      @if (!report.DatabaseOK) {
+        <div class="issue-box error mb">
+          <strong>La comprobación de la base de datos falló.</strong>
+          <p>{{ report.DatabaseMessage }}</p>
+        </div>
+      } @else {
+        <div class="metrics integrity-metrics">
+          <div class="metric">
+            <strong>{{ report.Employees }}</strong>
+            <span>Empleados</span>
+          </div>
+          <div class="metric">
+            <strong>{{ report.Dependents }}</strong>
+            <span>Cargas</span>
+          </div>
+          <div class="metric">
+            <strong>{{ report.Documents }}</strong>
+            <span>Registros de documentos</span>
+          </div>
+          <div class="metric">
+            <strong>{{ report.Roles }}</strong>
+            <span>Roles</span>
+          </div>
+          <div class="metric">
+            <strong>{{ report.ReferencedFiles }}</strong>
+            <span>Archivos referenciados</span>
+          </div>
+          <div class="metric">
+            <strong>{{ report.DiskFiles }}</strong>
+            <span>Archivos en disco</span>
+          </div>
+        </div>
+
+        @if (report.MissingCount > 0) {
+          <div class="issue-box error mt">
+            <strong>Faltan {{ report.MissingCount }} archivo(s) referenciados por la base de datos:</strong>
+            <ul class="issue-list mono">
+              @for (file of report.MissingFiles ?? []; track file) {
+                <li>{{ file }}</li>
+              }
+            </ul>
+            @if (moreCount(report.MissingCount, report.MissingFiles) > 0) {
+              <p class="issue-more">y {{ moreCount(report.MissingCount, report.MissingFiles) }} más</p>
+            }
+          </div>
+        }
+        @if (report.OrphanCount > 0) {
+          <div class="issue-box warning mt">
+            <strong>Hay {{ report.OrphanCount }} archivo(s) en disco sin registro en la base de datos:</strong>
+            <ul class="issue-list mono">
+              @for (file of report.OrphanFiles ?? []; track file) {
+                <li>{{ file }}</li>
+              }
+            </ul>
+            @if (moreCount(report.OrphanCount, report.OrphanFiles) > 0) {
+              <p class="issue-more">y {{ moreCount(report.OrphanCount, report.OrphanFiles) }} más</p>
+            }
+          </div>
+        }
+        @if (report.MissingCount === 0 && report.OrphanCount === 0) {
+          <div class="alert success mt">Todo coincide: la base de datos es íntegra y no faltan archivos ni hay archivos huérfanos.</div>
+        }
+        <p class="hint mt-s">Esta comprobación solo lee los archivos: no elimina ni modifica datos.</p>
+      }
+    } @else {
+      <div class="empty">
+        <p>Pulsa «Comprobar integridad» para revisar la base de datos y los documentos en disco.</p>
+        <button type="button" class="btn ghost sm" (click)="checkIntegrity()" [disabled]="integrityBusy()">
+          {{ integrityBusy() ? 'Comprobando…' : 'Comprobar ahora' }}
+        </button>
+      </div>
+    }
+  </div>
+</section>
+
+@if (restoreModalOpen()) {
+  @if (selected(); as info) {
+    <div class="modal-backdrop" (click)="closeRestoreModal()">
+      <div class="modal restore-modal" role="dialog" aria-modal="true" aria-labelledby="restore-modal-title" (click)="$event.stopPropagation()">
+        <div class="modal-head">
+          <div>
+            <h2 class="modal-title" id="restore-modal-title">Confirmar restauración</h2>
+            <p class="modal-sub">Revisa el contenido del respaldo antes de reemplazar los datos actuales</p>
+          </div>
+          <button type="button" class="icon-btn" aria-label="Cerrar" (click)="closeRestoreModal()" [disabled]="restoreBusy()">✕</button>
+        </div>
+        <div class="modal-body">
+          <div class="issue-box warning mb">
+            <strong>Se reemplazarán la base de datos y los documentos actuales por los de este respaldo.</strong>
+            <p>Antes de aplicar el cambio se guardará una copia de seguridad de los datos actuales y la aplicación se cerrará para completar la restauración.</p>
+          </div>
+
+          <p class="backup-path mono">{{ info.Path }}</p>
+          <div class="metrics restore-metrics">
+            <div class="metric">
+              <strong>{{ info.Employees }}</strong>
+              <span>Empleados</span>
+            </div>
+            <div class="metric">
+              <strong>{{ info.UploadFiles }}</strong>
+              <span>Archivos</span>
+            </div>
+            <div class="metric">
+              <strong>{{ formatBytes(info.Size) }}</strong>
+              <span>Tamaño</span>
+            </div>
+          </div>
+          <dl class="restore-details">
+            <div>
+              <dt>Fecha del respaldo</dt>
+              <dd>{{ formatDate(info.CreatedAt) }}</dd>
+            </div>
+            <div>
+              <dt>Versión que lo creó</dt>
+              <dd class="mono">{{ info.AppVersion || '—' }}</dd>
+            </div>
+            <div>
+              <dt>Migraciones de la base</dt>
+              <dd class="mono">{{ info.Migrations }}</dd>
+            </div>
+          </dl>
+
+          @if ((info.Warnings ?? []).length) {
+            @for (warning of info.Warnings ?? []; track warning) {
+              <div class="issue-box warning mt">{{ warning }}</div>
+            }
+          }
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="btn ghost" (click)="closeRestoreModal()" [disabled]="restoreBusy()">Cancelar</button>
+          <button type="button" class="btn danger" (click)="confirmRestore()" [disabled]="restoreBusy()">
+            {{ restoreBusy() ? 'Preparando restauración…' : 'Restaurar respaldo' }}
+          </button>
+        </div>
+      </div>
+    </div>
+  }
+}
