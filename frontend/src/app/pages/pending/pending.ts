@@ -1,5 +1,5 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import {
   UserService,
   describeError,
@@ -10,6 +10,8 @@ import {
   type PendingItem,
   type PendingOverview,
 } from '../../core/api';
+
+const NO_AREA = 'Sin área';
 
 type ResponsibilityFilter = 'all' | 'employee' | 'review' | 'complete';
 type StatusFilter = 'all' | 'missing' | 'rejected' | 'pending';
@@ -22,6 +24,8 @@ type AccessFilter = 'all' | 'with' | 'without';
   styleUrl: './pending.css',
 })
 export class Pending implements OnInit {
+  private readonly route = inject(ActivatedRoute);
+
   protected readonly overview = signal<PendingOverview | null>(null);
   protected readonly loading = signal(true);
   protected readonly error = signal('');
@@ -34,11 +38,21 @@ export class Pending implements OnInit {
 
   protected readonly employees = computed<PendingEmployee[]>(() => this.overview()?.Employees ?? []);
 
-  protected readonly areas = computed(() =>
-    Array.from(new Set(this.employees().map((emp) => emp.FunctionalArea).filter(Boolean))).sort((a, b) =>
-      a.localeCompare(b),
-    ),
-  );
+  protected readonly areas = computed(() => {
+    const names = new Set<string>();
+    let hasEmpty = false;
+    for (const emp of this.employees()) {
+      const name = (emp.FunctionalArea ?? '').trim();
+      if (name) {
+        names.add(name);
+      } else {
+        hasEmpty = true;
+      }
+    }
+    const list = Array.from(names).sort((a, b) => a.localeCompare(b));
+    if (hasEmpty) list.push(NO_AREA);
+    return list;
+  });
 
   protected readonly stats = computed(() => {
     const list = this.employees();
@@ -77,7 +91,14 @@ export class Pending implements OnInit {
       ) {
         return false;
       }
-      if (area && emp.FunctionalArea !== area) return false;
+      if (area) {
+        const empArea = (emp.FunctionalArea ?? '').trim();
+        if (area === NO_AREA) {
+          if (empArea) return false;
+        } else if (empArea !== area) {
+          return false;
+        }
+      }
       if (access === 'with' && !emp.PortalAccess) return false;
       if (access === 'without' && emp.PortalAccess) return false;
       if (responsibility === 'complete' && items.length > 0) return false;
@@ -93,6 +114,15 @@ export class Pending implements OnInit {
   protected readonly initials = initials;
 
   ngOnInit(): void {
+    this.route.queryParamMap.subscribe((params) => {
+      const responsibility = params.get('responsabilidad');
+      if (responsibility === 'employee' || responsibility === 'review' || responsibility === 'complete' || responsibility === 'all') {
+        this.responsibility.set(responsibility);
+      } else {
+        this.responsibility.set('all');
+      }
+      this.area.set((params.get('area') ?? '').trim());
+    });
     void this.load();
   }
 

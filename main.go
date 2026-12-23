@@ -10,6 +10,7 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 
 	"github.com/Pacho-Chris/gestion-empleados/internal/app"
+	"github.com/Pacho-Chris/gestion-empleados/internal/backup"
 	"github.com/Pacho-Chris/gestion-empleados/internal/brand"
 	"github.com/Pacho-Chris/gestion-empleados/internal/model"
 	"github.com/Pacho-Chris/gestion-empleados/internal/notify"
@@ -38,10 +39,18 @@ func main() {
 		failStartup(dataDir, "No se pudo crear el directorio de datos %s: %v", dataDir, err)
 	}
 
+	restoreMarker, restored, err := backup.ApplyPendingRestore(dataDir)
+	if err != nil {
+		failStartup(dataDir, "No se pudo aplicar la restauración pendiente: %v", err)
+	}
+
 	dbPath := filepath.Join(dataDir, "data.db")
 	st, err := store.Open(dbPath)
 	if err != nil {
 		failStartup(dataDir, "No se pudo abrir la base de datos %s:\n%v\n\nSi es una base de una versión anterior o de pruebas, respáldala y elimínala para empezar de nuevo.", dbPath, err)
+	}
+	if restored {
+		_ = st.AddAudit("system", "backup.restore", "backup", restoreMarker.Source)
 	}
 	stg, err := storage.New(filepath.Join(dataDir, "uploads"))
 	if err != nil {
@@ -71,11 +80,19 @@ func main() {
 		}
 	})
 	tunnelSvc := service.NewTunnelService(st, tunnelMgr, portalSrv, shareSvc)
+	currentVersion := appVersion()
+	backupSvc := service.NewBackupService(st, stg, dataDir, currentVersion, func() {
+		go func() {
+			time.Sleep(1500 * time.Millisecond)
+			if wailsApp != nil {
+				wailsApp.Quit()
+			}
+		}()
+	})
 
 	application.RegisterEvent[model.ShareState]("share-state")
 	application.RegisterEvent[model.Notification]("notification")
 
-	currentVersion := appVersion()
 	updaterSvc := service.NewUpdaterService()
 	app := application.New(application.Options{
 		Name:        brand.Name,
@@ -84,6 +101,8 @@ func main() {
 		Services: []application.Service{
 			application.NewService(service.NewUserService(st, stg)),
 			application.NewService(service.NewExportService(st, stg)),
+			application.NewService(service.NewDashboardService(st)),
+			application.NewService(backupSvc),
 			application.NewService(service.NewFileService(st, stg, notifier)),
 			application.NewService(service.NewImportService(st)),
 			application.NewService(service.NewSettingsService(st)),

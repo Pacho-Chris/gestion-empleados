@@ -2,7 +2,12 @@ import { Routes } from '@angular/router';
 import { BRAND } from './core/brand';
 
 export const routes: Routes = [
-  { path: '', pathMatch: 'full', redirectTo: 'usuarios' },
+  { path: '', pathMatch: 'full', redirectTo: 'inicio' },
+  {
+    path: 'inicio',
+    title: `Inicio · ${BRAND.name}`,
+    loadComponent: () => import('./pages/dashboard/dashboard').then((m) => m.Dashboard),
+  },
   {
     path: 'usuarios',
     title: `${BRAND.short} · ${BRAND.name}`,
@@ -28,5 +33,10 @@ export const routes: Routes = [
     title: `Notificaciones · ${BRAND.name}`,
     loadComponent: () => import('./pages/notifications/notifications').then((m) => m.Notifications),
   },
-  { path: '**', redirectTo: 'usuarios' },
+  {
+    path: 'respaldos',
+    title: `Respaldos · ${BRAND.name}`,
+    loadComponent: () => import('./pages/backups/backups').then((m) => m.Backups),
+  },
+  { path: '**', redirectTo: 'inicio' },
 ];
